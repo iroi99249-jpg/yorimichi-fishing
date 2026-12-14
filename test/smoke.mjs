@@ -1,5 +1,6 @@
 // スモークテスト: サーバーをテストポートで起動し、2人入室→自由移動(x/z/向き)→
-// 範囲外・テレポートのクランプ→広場キャスト拒否→桟橋で釣り一連→チャット/スタンプ→health を検証
+// 範囲外・テレポートのクランプ→広場キャスト拒否→竿/餌/パワー付きキャスト→Shake短縮→
+// フッキング→釣果（レアリティ/変異/重さ/XP）→チャット/スタンプ→health を検証
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const server = spawn('node', ['server.js'], {
   cwd: root,
-  env: { ...process.env, PORT: String(PORT), FISHING_BITE_MIN_MS: '300', FISHING_BITE_MAX_MS: '500' },
+  env: { ...process.env, PORT: String(PORT), FISHING_BITE_MIN_MS: '2200', FISHING_BITE_MAX_MS: '2600' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let serverLog = '';
@@ -94,10 +95,11 @@ try {
   check('トップページ配信', page.includes('よりみち釣り桟橋'));
 
   // 2人入室
-  const a = (await post('/api/join', { name: 'テストA' })).data;
+  const a = (await post('/api/join', { name: 'テストA', rodId: 'carbon', level: 4 })).data;
   const b = (await post('/api/join', { name: 'テストB<script>' })).data;
-  check('A入室（広場スポーン＋z/向き）',
-    a.ok && a.playerId && a.token && a.color && a.z > 5 && a.rotY === 0,
+  check('A入室（広場スポーン＋z/向き＋竿/レベル）',
+    a.ok && a.playerId && a.token && a.color && a.z > 5 && a.rotY === 0
+    && a.rodId === 'carbon' && a.level === 4,
     JSON.stringify(a));
   check('B入室＋名前サニタイズ', b.ok && !b.name.includes('<') && b.z > 5, b.name);
   const subA = subscribe(a);
@@ -105,7 +107,7 @@ try {
   const snap = await subB.waitFor((e) => e.event === 'snapshot');
   check('SSE snapshot（2人・z/向き含む）',
     snap.data.players.length === 2 && snap.data.count === 2
-    && snap.data.players.every((p) => Number.isFinite(p.z) && Number.isFinite(p.rotY)));
+    && snap.data.players.every((p) => Number.isFinite(p.z) && Number.isFinite(p.rotY) && p.rodId && p.level >= 1));
 
   const act = (p, type, extra = {}) =>
     post('/api/action', { playerId: p.playerId, token: p.token, type, ...extra });
@@ -173,22 +175,52 @@ try {
   const bad = await post('/api/action', { playerId: a.playerId, token: 'wrong', type: 'cast' });
   check('不正トークン拒否', bad.status === 401);
 
+  // 不正rodId/baitIdはフォールバック、パワーはクランプされる
+  const badCast = await act(b, 'cast', { rodId: 'bogus-rod', baitId: 'bogus-bait', power: 999 });
+  check('不正rodId/baitIdフォールバック＋パワークランプ',
+    badCast.data.ok === true && badCast.data.rodId === 'wood'
+    && badCast.data.baitId === null && badCast.data.power === 100,
+    JSON.stringify(badCast.data));
   // 早合わせで逃げる
-  await act(b, 'cast');
   const early = await act(b, 'hook');
   check('早合わせは逃げ', early.data.hooked === false && early.data.reason === 'early');
   await sleep(150);
 
-  // Aがキャスト→アタリ→フッキング→リール成功
-  const cast = await act(a, 'cast');
-  check('キャスト受付＋ウキ位置', cast.data.ok && cast.data.bobber && cast.data.bobber.z < 0);
+  // profile同期（装備竿・レベルが他者に配信）
+  await act(b, 'profile', { rodId: 'sky', level: 7 });
+  const profEv = await subA.waitFor((e) => e.event === 'state' && e.data.id === b.playerId
+    && e.data.rodId === 'sky' && e.data.level === 7);
+  check('profile（竿/レベル）配信', !!profEv);
+
+  // Aが竿/餌/パワー付きキャスト→Shakeで短縮→アタリ→フッキング→リール成功
+  const cast = await act(a, 'cast', { rodId: 'carbon', baitId: 'squid', power: 90, level: 4 });
+  check('キャスト受付＋遠投ウキ位置＋竿/餌反映',
+    cast.data.ok && cast.data.bobber && cast.data.bobber.z < -8
+    && cast.data.rodId === 'carbon' && cast.data.baitId === 'squid' && cast.data.power === 90,
+    JSON.stringify(cast.data));
   check('魚は秘匿（応答に含まれない）', !('fish' in cast.data));
+  const castAt = Date.now();
+  const shake1 = await act(a, 'shake');
+  check('Shakeでアタリ短縮',
+    shake1.data.ok === true && shake1.data.reducedMs > 0
+    && shake1.data.remainingMs < cast.data.biteInMs,
+    JSON.stringify({ shake: shake1.data, biteInMs: cast.data.biteInMs }));
+  await sleep(240);
+  const shake2 = await act(a, 'shake');
+  check('Shake連打も受付（下限あり）',
+    shake2.data.ok === true && shake2.data.remainingMs >= 350,
+    JSON.stringify(shake2.data));
   const moveWhileFishing = await act(a, 'move', { x: 0, z: 1.5, rotY: 0, moving: true });
   check('釣り中の移動は拒否', moveWhileFishing.status === 409);
   const biteEv = await subA.waitFor((e) => e.event === 'bite' && e.data.id === a.playerId);
-  check('アタリ通知', !!biteEv);
+  check('アタリ通知（Shakeで通常より早い）',
+    !!biteEv && Date.now() - castAt < cast.data.biteInMs,
+    `${Date.now() - castAt}ms vs biteInMs ${cast.data.biteInMs}`);
   const hook = await act(a, 'hook');
-  check('フッキング成功＋強さ提示', hook.data.hooked === true && hook.data.minReelMs > 0,
+  check('フッキング成功＋強さ/竿性能提示',
+    hook.data.hooked === true && hook.data.minReelMs > 0
+    && hook.data.control === 10 && hook.data.resilience === 22
+    && typeof hook.data.heavy === 'boolean',
     JSON.stringify(hook.data));
 
   // 最低時間未満の成功報告は拒否される
@@ -202,8 +234,13 @@ try {
   const catchEv = await subB.waitFor((e) => e.event === 'catch' && e.data.id === a.playerId);
   check('釣果が他者に配信', catchEv.data.fish.name === reelRes.data.fish.name);
   const f = catchEv.data.fish;
-  const expectPrice = Math.max(1, Math.round(f.value * f.sizeFactor * f.variantMult));
+  const expectPrice = Math.max(1, Math.round(f.value * f.sizeFactor * f.mutationMult));
   check('価格計算が式通り', f.price === expectPrice, `${f.price} vs ${expectPrice}`);
+  check('釣果にレアリティ/変異/重さ/XP',
+    typeof f.rarity === 'string' && f.rarity.length > 0
+    && typeof f.mutation === 'string' && f.mutationMult >= 1
+    && f.weightKg > 0 && f.xp === Math.round(5 + f.price / 20),
+    JSON.stringify(f));
 
   // 後から入った人にも全員の位置と向きが見える
   const c = (await post('/api/join', { name: 'テストC' })).data;

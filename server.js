@@ -45,51 +45,83 @@ const BITE_MIN_MS = Number(process.env.FISHING_BITE_MIN_MS || 2500);
 const BITE_MAX_MS = Number(process.env.FISHING_BITE_MAX_MS || 7000);
 const BODY_LIMIT = 4096;
 
-// 既存Discord釣りと同一テーブル: [名前, 基本価格, 出現重み, 最小cm, 最大cm]
+// 既存Discord釣りと同一テーブル: [名前, 基本価格, 出現重み, 最小cm, 最大cm, レアリティ, 重さ係数]
+// 重さkg = 係数 × (size/100)^3（タイ45cm≈1.5kg、マグロ150cm≈54kg）
 const FISH = [
-  ['長靴', 5, 8, 20, 30],
-  ['イワシ', 15, 22, 10, 20],
-  ['アジ', 20, 20, 15, 30],
-  ['サバ', 25, 16, 20, 40],
-  ['イカ', 40, 10, 20, 45],
-  ['カニ', 60, 8, 10, 25],
-  ['フグ', 70, 6, 20, 40],
-  ['タイ', 90, 5, 30, 60],
-  ['ヒラメ', 100, 3, 40, 80],
-  ['タコ', 120, 1.5, 30, 70],
-  ['マグロ', 350, 0.4, 100, 200],
-  ['金の魚', 1000, 0.08, 20, 30],
-  ['伝説のクマ魚', 5000, 0.02, 50, 50],
+  ['長靴', 5, 8, 20, 30, 'コモン', 8],
+  ['イワシ', 15, 22, 10, 20, 'コモン', 14],
+  ['アジ', 20, 20, 15, 30, 'コモン', 14],
+  ['サバ', 25, 16, 20, 40, 'アンコモン', 15],
+  ['イカ', 40, 10, 20, 45, 'アンコモン', 10],
+  ['カニ', 60, 8, 10, 25, 'アンコモン', 45],
+  ['フグ', 70, 6, 20, 40, 'レア', 13],
+  ['タイ', 90, 5, 30, 60, 'レア', 16],
+  ['ヒラメ', 100, 3, 40, 80, 'レア', 16],
+  ['タコ', 120, 1.5, 30, 70, 'エピック', 16],
+  ['マグロ', 350, 0.4, 100, 200, 'レジェンダリー', 16],
+  ['金の魚', 1000, 0.08, 20, 30, 'ミシック', 14],
+  ['伝説のクマ魚', 5000, 0.02, 50, 50, 'シークレット', 20],
 ];
+// 変異（旧・品種）: [名前, 価格倍率, 出現重み%]
 const VARIANTS = [
-  ['通常', 1.0, 70],
+  ['なし', 1.0, 68],
   ['良型', 1.5, 20],
   ['大物', 2.5, 7],
-  ['黄金', 5.0, 2.5],
+  ['発光', 3.0, 2.5],
+  ['黄金', 5.0, 2],
   ['虹色', 10.0, 0.5],
 ];
+// 竿カタログ（独自名称）: luck=レア魚の出やすさ / lure=アタリ短縮 /
+// control=リールバー幅 / resilience=進捗の減りにくさ / maxKg=耐荷重
+const RODS = {
+  wood:   { name: '木の竿',       price: 0,    level: 1,  luck: 0,  lure: 0,  control: 0,  resilience: 0,  maxKg: 10 },
+  bamboo: { name: '竹の竿',       price: 300,  level: 2,  luck: 10, lure: 10, control: 5,  resilience: 6,  maxKg: 25 },
+  carbon: { name: 'カーボン竿',   price: 800,  level: 4,  luck: 25, lure: 20, control: 10, resilience: 12, maxKg: 60 },
+  sky:    { name: '水色の竿',     price: 2000, level: 7,  luck: 45, lure: 35, control: 18, resilience: 22, maxKg: 150 },
+  kuma:   { name: '伝説のクマ竿', price: 5000, level: 10, luck: 80, lure: 50, control: 28, resilience: 35, maxKg: 999 },
+};
+// 餌カタログ（1個あたりの価格。購入は5個単位）
+const BAITS = {
+  worm:   { name: 'ミミズ',       price: 10, luck: 10, lure: 0,  resilience: 0 },
+  shrimp: { name: 'エビ',         price: 25, luck: 0,  lure: 15, resilience: 0 },
+  squid:  { name: 'イカの切り身', price: 60, luck: 25, lure: 0,  resilience: 10 },
+};
+function validRodId(id) { return Object.prototype.hasOwnProperty.call(RODS, id) ? id : 'wood'; }
+function validBaitId(id) { return Object.prototype.hasOwnProperty.call(BAITS, id) ? id : null; }
+function validLevel(v) {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.max(1, Math.min(99, n)) : 1;
+}
 const COLORS = [
   '#55D6F5', '#FF8FA3', '#FFD166', '#8CE99A', '#B197FC', '#FFA94D',
   '#63E6BE', '#F783AC', '#74C0FC', '#E599F7', '#A9E34B', '#FFC078',
 ];
 const STAMPS = ['👍', '🎣', '🎉', '😆', '👏', '🐟', '✨', '💦'];
 
-function drawFish() {
-  const totalW = FISH.reduce((s, f) => s + f[2], 0);
+function drawFish(luck = 0) {
+  const luckMult = 1 + Math.max(0, luck) / 100;
+  // Luckは基本価格90以上の魚（レア以上）の出現重みに乗算
+  const weights = FISH.map((f) => f[2] * (f[1] >= 90 ? luckMult : 1));
+  const totalW = weights.reduce((sum, w) => sum + w, 0);
   let r = Math.random() * totalW;
   let fish = FISH[0];
-  for (const f of FISH) { r -= f[2]; if (r <= 0) { fish = f; break; } }
-  const [name, value, , lo, hi] = fish;
+  for (let i = 0; i < FISH.length; i++) { r -= weights[i]; if (r <= 0) { fish = FISH[i]; break; } }
+  const [name, value, , lo, hi, rarity, weightCoef] = fish;
   const size = lo + Math.floor(Math.random() * (hi - lo + 1));
-  const totalV = VARIANTS.reduce((s, v) => s + v[2], 0);
+  const totalV = VARIANTS.reduce((sum, v) => sum + v[2], 0);
   let rv = Math.random() * totalV;
   let variant = VARIANTS[0];
   for (const v of VARIANTS) { rv -= v[2]; if (rv <= 0) { variant = v; break; } }
   const sizeFactor = 0.7 + ((size - lo) / Math.max(1, hi - lo)) * 0.9;
   const price = Math.max(1, Math.round(value * sizeFactor * variant[1]));
+  const weightKg = Math.max(0.01, Math.round(weightCoef * (size / 100) ** 3 * 1000) / 1000);
+  const xp = Math.round(5 + price / 20);
   return {
     name, value, size, sizeFactor: Math.round(sizeFactor * 100) / 100,
-    variant: variant[0], variantMult: variant[1], price,
+    rarity, weightKg, xp,
+    variant: variant[0], variantMult: variant[1],
+    mutation: variant[0], mutationMult: variant[1],
+    price,
   };
 }
 
@@ -99,7 +131,7 @@ function fishPower(fish) {
   return Math.round(p * 100) / 100; // 0〜4程度
 }
 function minReelMs(fish) {
-  return Math.round(1600 + fishPower(fish) * 1400);
+  return Math.round(2000 + fishPower(fish) * 1800);
 }
 const MAX_REEL_MS = 60000;
 
@@ -117,6 +149,7 @@ function publicPlayer(p) {
     id: p.id, name: p.name, color: p.color,
     x: p.x, z: p.z, rotY: p.rotY, moving: !!p.moving, running: !!p.running,
     state: p.state, bobber: p.bobber || null,
+    rodId: p.rodId || 'wood', level: p.level || 1,
   };
 }
 
@@ -148,12 +181,28 @@ function setIdle(p) {
   p.bobber = null;
   p.biteAt = 0;
   p.hookAt = 0;
+  p.shakeCount = 0;
 }
 
 function escape(p, reason) {
   setIdle(p);
   broadcast('escape', { id: p.id, reason });
   broadcast('state', publicPlayer(p));
+}
+
+// アタリタイマーを p.biteAt に合わせて（再）設定する。Shakeの前倒しでも使う
+function scheduleBite(p) {
+  if (p.biteTimer) clearTimeout(p.biteTimer);
+  const delay = Math.max(0, p.biteAt - Date.now());
+  p.biteTimer = setTimeout(() => {
+    if (p.state !== 'waiting' || !players.has(p.id)) return;
+    p.state = 'bite';
+    broadcast('bite', { id: p.id });
+    broadcast('state', publicPlayer(p));
+    p.escapeTimer = setTimeout(() => {
+      if (p.state === 'bite' && players.has(p.id)) escape(p, 'late');
+    }, HOOK_WINDOW_MS + HOOK_GRACE_MS);
+  }, delay);
 }
 
 function removePlayer(p, silent) {
@@ -283,6 +332,7 @@ const server = http.createServer(async (req, res) => {
         token: crypto.randomBytes(16).toString('hex'),
         name, color, x, z, rotY: 0, moving: false, running: false,
         state: 'idle', fish: null, bobber: null,
+        rodId: validRodId(body.rodId), level: validLevel(body.level), shakeCount: 0,
         biteAt: 0, hookAt: 0, sse: null, lastSeen: Date.now(),
         lastMoveAt: Date.now(), rate: {},
         biteTimer: null, escapeTimer: null, reelTimer: null,
@@ -291,7 +341,7 @@ const server = http.createServer(async (req, res) => {
       broadcast('join', { player: publicPlayer(p), count: players.size });
       return sendJson(res, 200, {
         ok: true, playerId: p.id, token: p.token, name: p.name, color: p.color,
-        x: p.x, z: p.z, rotY: p.rotY,
+        x: p.x, z: p.z, rotY: p.rotY, rodId: p.rodId, level: p.level,
       });
     }
 
@@ -338,14 +388,24 @@ const server = http.createServer(async (req, res) => {
         if (Number.isFinite(rotY)) {
           p.rotY = Math.round(normalizeAngle(rotY) * 1000) / 1000;
         }
+        if (body.rodId !== undefined) p.rodId = validRodId(body.rodId);
+        if (body.level !== undefined) p.level = validLevel(body.level);
         p.moving = body.moving === true;
         p.running = body.running === true && p.moving;
         p.lastMoveAt = now;
         broadcast('move', {
           id: p.id, x: p.x, z: p.z, rotY: p.rotY,
-          moving: p.moving, running: p.running,
+          moving: p.moving, running: p.running, rodId: p.rodId, level: p.level,
         });
         return sendJson(res, 200, { ok: true, x: p.x, z: p.z, rotY: p.rotY });
+      }
+
+      if (type === 'profile') {
+        // 装備竿・レベルの同期（所有チェックはクライアント保存のため行わない）
+        if (body.rodId !== undefined) p.rodId = validRodId(body.rodId);
+        if (body.level !== undefined) p.level = validLevel(body.level);
+        broadcast('state', publicPlayer(p));
+        return sendJson(res, 200, { ok: true, rodId: p.rodId, level: p.level });
       }
 
       if (type === 'cast') {
@@ -354,29 +414,62 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 409, { ok: false, error: '桟橋へ行こう' });
         }
         if (!rateOk(p, 'cast', 800)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        // 竿・餌・パワーはカタログで検証（不正IDは初期竿／餌なしにフォールバック）
+        const rodId = validRodId(body.rodId);
+        const baitId = validBaitId(body.baitId);
+        const rod = RODS[rodId];
+        const bait = baitId ? BAITS[baitId] : { luck: 0, lure: 0, resilience: 0 };
+        let power = Number(body.power);
+        if (!Number.isFinite(power)) power = 50;
+        power = Math.max(0, Math.min(100, power));
+        p.rodId = rodId;
+        if (body.level !== undefined) p.level = validLevel(body.level);
+        p.castRod = rod;
+        p.castResilience = rod.resilience + bait.resilience;
+        const luck = rod.luck + bait.luck + (power >= 75 ? 10 : 0); // 遠投ボーナス
+        const lure = rod.lure + bait.lure;
         p.rotY = 0; // 海向きに直す
         p.moving = false;
         p.running = false;
-        p.fish = drawFish(); // 秘匿抽選（クライアントには送らない）
+        p.fish = drawFish(luck); // 秘匿抽選（クライアントには送らない）
         p.state = 'waiting';
+        p.shakeCount = 0;
+        // パワーでウキの距離が変わる（短距離〜遠投）
         p.bobber = {
-          x: Math.round((p.x + (Math.random() * 3 - 1.5)) * 100) / 100,
-          z: Math.round((-6 - Math.random() * 4) * 100) / 100,
+          x: Math.round((p.x + (Math.random() * 2.4 - 1.2)) * 100) / 100,
+          z: Math.round((-(3.5 + (power / 100) * 7) - Math.random() * 1.2) * 100) / 100,
         };
-        const delay = BITE_MIN_MS + Math.random() * Math.max(0, BITE_MAX_MS - BITE_MIN_MS);
+        const baseDelay = BITE_MIN_MS + Math.random() * Math.max(0, BITE_MAX_MS - BITE_MIN_MS);
+        const delay = Math.round(baseDelay * 100 / (100 + lure)); // Lureで短縮
         p.biteAt = Date.now() + delay;
         clearTimers(p);
-        p.biteTimer = setTimeout(() => {
-          if (p.state !== 'waiting' || !players.has(p.id)) return;
-          p.state = 'bite';
-          broadcast('bite', { id: p.id });
-          broadcast('state', publicPlayer(p));
-          p.escapeTimer = setTimeout(() => {
-            if (p.state === 'bite' && players.has(p.id)) escape(p, 'late');
-          }, HOOK_WINDOW_MS + HOOK_GRACE_MS);
-        }, delay);
+        scheduleBite(p);
         broadcast('state', publicPlayer(p));
-        return sendJson(res, 200, { ok: true, bobber: p.bobber });
+        return sendJson(res, 200, {
+          ok: true, bobber: p.bobber, rodId, baitId, power,
+          biteInMs: delay,
+        });
+      }
+
+      if (type === 'shake') {
+        if (p.state !== 'waiting') return sendJson(res, 409, { ok: false, error: 'not waiting' });
+        if (!rateOk(p, 'shake', 200)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        if (p.shakeCount >= 14) {
+          return sendJson(res, 200, { ok: true, reducedMs: 0, remainingMs: Math.max(0, p.biteAt - Date.now()) });
+        }
+        p.shakeCount += 1;
+        const now = Date.now();
+        const want = 500 + Math.random() * 500; // 0.5〜1.0秒前倒し
+        // 即時アタリにはならないよう、最低400msは残す
+        const newBiteAt = Math.max(now + 400, p.biteAt - want);
+        const reducedMs = Math.max(0, p.biteAt - newBiteAt);
+        p.biteAt = newBiteAt;
+        scheduleBite(p);
+        broadcast('shake', { id: p.id });
+        return sendJson(res, 200, {
+          ok: true, reducedMs: Math.round(reducedMs),
+          remainingMs: Math.max(0, p.biteAt - now),
+        });
       }
 
       if (type === 'hook') {
@@ -396,9 +489,13 @@ const server = http.createServer(async (req, res) => {
           if (p.state === 'reeling' && players.has(p.id)) escape(p, 'timeout');
         }, MAX_REEL_MS);
         broadcast('state', publicPlayer(p));
+        const rod = p.castRod || RODS.wood;
         return sendJson(res, 200, {
           ok: true, hooked: true,
           power: fishPower(p.fish), minReelMs: minReelMs(p.fish),
+          heavy: p.fish.weightKg > rod.maxKg,
+          control: rod.control,
+          resilience: p.castResilience || rod.resilience,
         });
       }
 
@@ -464,4 +561,4 @@ if (require.main === module) {
     console.log(`yorimichi-fishing listening on :${PORT}`);
   });
 }
-module.exports = { server, drawFish, FISH, VARIANTS, WALK_RECTS, inWalkArea, clampToWalkArea };
+module.exports = { server, drawFish, FISH, VARIANTS, RODS, BAITS, WALK_RECTS, inWalkArea, clampToWalkArea };
