@@ -301,6 +301,23 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   #booklist .undiscovered { opacity: .45; }
   .closebtn { margin-top: 14px; }
   #loaderror { color: #FFB3C1; font-weight: 700; }
+  /* 音設定パネル */
+  .setrow { text-align: left; margin: 14px 0; }
+  .sethead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .setlabel { font-size: 15px; font-weight: 900; }
+  .setval { font-size: 13px; font-weight: 800; opacity: .85; min-width: 44px; text-align: right; }
+  .settoggle {
+    border: 1px solid rgba(255,255,255,0.3); cursor: pointer; font-family: inherit;
+    background: rgba(255,255,255,0.1); color: #fff; font-size: 13px; font-weight: 900;
+    padding: 7px 16px; border-radius: 999px; min-width: 76px;
+  }
+  .settoggle.on { background: #55D6F5; color: #0b2b38; border-color: transparent; }
+  .settoggle:active { transform: scale(0.96); }
+  .setslider {
+    width: 100%; margin: 10px 0 2px; accent-color: #55D6F5;
+    height: 32px; cursor: pointer; touch-action: pan-y;
+  }
+  .setslider:disabled { opacity: .35; cursor: default; }
 
   /* 右下ステータス（レベル・コイン）。アクション群の最上段に置く */
   #statusbox {
@@ -574,7 +591,8 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   </div>
   <div id="topright">
     <span class="chip" id="peoplechip">👥 0人</span>
-    <button class="iconbtn" id="mutebtn">🔊</button>
+    <button class="iconbtn" id="mutebtn" title="全体ミュート">🔊</button>
+    <button class="iconbtn" id="settingsbtn" title="音の設定">⚙</button>
     <button class="iconbtn" id="helpbtn" title="遊び方">？</button>
     <!-- 旧ボタンはホットバーへ統合。IDはJS互換のため残す -->
     <button class="iconbtn hudhidden" id="bagbtn">🎒 0/40</button>
@@ -714,9 +732,39 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
     <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から別の島へ行ける。安い船は遅く、高い船は速い。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜）。レベルが足りない島では全く釣れないけど、移動と商人の利用はできるよ。新しい島や魚がプレイ中に追加されることもある。</p>
     <p>桟橋と後ろの広場を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りができるのは桟橋の上だけ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。</p>
-    <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。</p>
+    <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。BGMと効果音の音量は右上の⚙から調整でき、島ごとにBGMの雰囲気が変わるよ。右上の🔊は全体ミュート。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
     <button class="bigbtn closebtn" data-close="helpoverlay">閉じる</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="settingsoverlay">
+  <div class="panel glass">
+    <h2>⚙ 音の設定</h2>
+    <div class="setrow">
+      <div class="sethead">
+        <span class="setlabel">🎵 BGM</span>
+        <span class="setval" id="bgmval"></span>
+        <button class="settoggle" id="bgmtoggle">ON</button>
+      </div>
+      <input type="range" class="setslider" id="bgmslider" min="0" max="100" step="1" aria-label="BGM音量">
+    </div>
+    <div class="setrow">
+      <div class="sethead">
+        <span class="setlabel">🔔 効果音（SE）</span>
+        <span class="setval" id="seval"></span>
+        <button class="settoggle" id="setoggle">ON</button>
+      </div>
+      <input type="range" class="setslider" id="seslider" min="0" max="100" step="1" aria-label="効果音の音量">
+    </div>
+    <div class="setrow">
+      <div class="sethead">
+        <span class="setlabel">🔇 全体ミュート</span>
+        <button class="settoggle" id="mutetoggle">OFF</button>
+      </div>
+      <p class="sub" style="text-align:left">右上の🔊ボタンと同じ。ONの間はBGMも効果音も鳴らないよ。設定はこの端末に保存される。</p>
+    </div>
+    <button class="bigbtn closebtn" data-close="settingsoverlay">閉じる</button>
   </div>
 </div>
 
@@ -1363,19 +1411,215 @@ function gainXp(amount) {
   return leveled;
 }
 
-// ---- 効果音（WebAudio生成） ----
-let audioCtx = null;
-function beep(freq, dur, type, vol, slideTo) {
-  if (store.muted) return;
+// ---- 音（BGM＋効果音。WebAudio生成、外部ファイルなし） ----
+// 設定は端末に保存。全体ミュート（右上の🔊）が最優先で、BGM/SEの
+// ON/OFF・音量はその下で個別に効く。
+const AUDIO_KEY = 'fishing-audio-settings';
+const audioSettings = (() => {
+  const d = { bgmOn: true, bgmVol: 50, seOn: true, seVol: 80 };
   try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const raw = JSON.parse(localStorage.getItem(AUDIO_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      if (typeof raw.bgmOn === 'boolean') d.bgmOn = raw.bgmOn;
+      if (typeof raw.seOn === 'boolean') d.seOn = raw.seOn;
+      if (Number.isFinite(raw.bgmVol)) d.bgmVol = Math.max(0, Math.min(100, raw.bgmVol));
+      if (Number.isFinite(raw.seVol)) d.seVol = Math.max(0, Math.min(100, raw.seVol));
+    }
+  } catch (_) {}
+  return d;
+})();
+function saveAudioSettings() {
+  try { localStorage.setItem(AUDIO_KEY, JSON.stringify(audioSettings)); } catch (_) {}
+}
+
+let audioCtx = null, masterGain = null, bgmGain = null, seGain = null;
+let audioUnlocked = false;
+// AudioContextとバス（master > bgm/se）を作る。自動再生制限のため
+// 最初のユーザー操作（タップ・キー・入室ボタン）で呼ぶ。
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    masterGain.connect(audioCtx.destination);
+    bgmGain = audioCtx.createGain();
+    bgmGain.connect(masterGain);
+    seGain = audioCtx.createGain();
+    seGain.connect(masterGain);
+    applyAudioSettings(true);
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  return true;
+}
+function unlockAudio() {
+  if (!ensureAudio()) return;
+  audioUnlocked = true;
+  startBgm();
+}
+// 設定をバスのゲインへ反映（instant=trueで即時、それ以外は短くフェード）
+function applyAudioSettings(instant) {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const set = (node, v) => {
+    if (instant) node.gain.setValueAtTime(v, t);
+    else node.gain.setTargetAtTime(v, t, 0.08);
+  };
+  set(masterGain, store.muted ? 0 : 1);
+  // 音量スライダーは知覚に合わせて二乗寄りのカーブにする
+  set(bgmGain, audioSettings.bgmOn ? Math.pow(audioSettings.bgmVol / 100, 1.6) * 0.85 : 0);
+  set(seGain, audioSettings.seOn ? audioSettings.seVol / 100 : 0);
+}
+
+// ---- BGM ----
+// ゆったりしたコードパッド＋まばらなメロディ＋薄い波のノイズ。
+// 島ごとに調・テンポ・音色を変え、移動すると次のコードから自然に切り替わる。
+const BGM_MOODS = {
+  // よりみち島：明るい昼の海（Cメジャー）
+  home: {
+    chordDur: 4.0, wave: 0.020, filter: 1400, melodyProb: 0.42, melodyType: 'triangle',
+    chords: [[48, 52, 55, 59], [45, 48, 52, 55], [41, 45, 48, 52], [43, 47, 50, 55]],
+    scale: [72, 74, 76, 79, 81, 84],
+  },
+  // 夕凪島：夕焼けっぽく温かく遅め（Fメジャー）
+  yunagi: {
+    chordDur: 4.8, wave: 0.024, filter: 1100, melodyProb: 0.36, melodyType: 'sine',
+    chords: [[41, 45, 48, 52], [38, 41, 45, 48], [46, 50, 53, 57], [43, 47, 48, 52]],
+    scale: [69, 72, 74, 77, 79, 81],
+  },
+  // 星屑島：夜の深海。低く静かで、たまに高い音が光る（Aマイナー）
+  hoshikuzu: {
+    chordDur: 5.6, wave: 0.014, filter: 800, melodyProb: 0.26, melodyType: 'sine',
+    chords: [[45, 48, 52, 55], [41, 45, 48, 52], [48, 52, 55, 59], [40, 43, 47, 50]],
+    scale: [76, 79, 81, 84, 88],
+  },
+  // 珊瑚島：南国らしく明るく少し速め（Dメジャー）
+  sango: {
+    chordDur: 3.4, wave: 0.026, filter: 1700, melodyProb: 0.52, melodyType: 'triangle',
+    chords: [[50, 54, 57, 61], [47, 50, 54, 57], [43, 47, 50, 54], [45, 49, 52, 57]],
+    scale: [74, 76, 78, 81, 83, 86],
+  },
+  // 火山島：暗く重い（Dマイナー）
+  kazan: {
+    chordDur: 5.0, wave: 0.012, filter: 650, melodyProb: 0.3, melodyType: 'sine',
+    chords: [[38, 41, 45, 48], [46, 50, 53, 57], [41, 45, 48, 53], [43, 46, 50, 53]],
+    scale: [69, 72, 74, 77, 81],
+  },
+};
+function bgmMoodFor(islandId) {
+  if (BGM_MOODS[islandId]) return BGM_MOODS[islandId];
+  // リアルタイム追加島はIDのハッシュで既存ムードから選ぶ
+  const keys = Object.keys(BGM_MOODS);
+  let h = 0;
+  for (const c of String(islandId || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return BGM_MOODS[keys[h % keys.length]];
+}
+const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+let bgmTimer = null, bgmNextAt = 0, bgmChordIdx = 0, bgmMood = null, bgmMelodyIdx = 2;
+let waveGain = null;
+function startWaveNoise() {
+  if (waveGain || !audioCtx) return;
+  const len = audioCtx.sampleRate * 2;
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { // ブラウンノイズ寄りにして波っぽく
+    const white = Math.random() * 2 - 1;
+    last = (last + 0.02 * white) / 1.02;
+    data[i] = last * 3.2;
+  }
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf; src.loop = true;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass'; filter.frequency.value = 420;
+  waveGain = audioCtx.createGain();
+  waveGain.gain.value = 0.02;
+  // 波の寄せては返すうねり（約9秒周期）
+  const lfo = audioCtx.createOscillator();
+  lfo.frequency.value = 0.11;
+  const lfoGain = audioCtx.createGain();
+  lfoGain.gain.value = 0.011;
+  lfo.connect(lfoGain).connect(waveGain.gain);
+  src.connect(filter).connect(waveGain).connect(bgmGain);
+  src.start(); lfo.start();
+}
+function schedulePadNote(midi, at, dur, mood, vol) {
+  const o = audioCtx.createOscillator();
+  o.type = 'triangle';
+  o.frequency.value = midiHz(midi);
+  o.detune.value = (Math.random() * 6 - 3);
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass'; filter.frequency.value = mood.filter;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(vol, at + dur * 0.32);
+  g.gain.setValueAtTime(vol, at + dur * 0.62);
+  g.gain.linearRampToValueAtTime(0, at + dur * 1.25); // 次のコードと重なってクロスフェード
+  o.connect(filter).connect(g).connect(bgmGain);
+  o.start(at); o.stop(at + dur * 1.3);
+}
+function scheduleMelodyNote(midi, at, mood) {
+  const o = audioCtx.createOscillator();
+  o.type = mood.melodyType;
+  o.frequency.value = midiHz(midi);
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(0.055, at + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.001, at + 1.6);
+  o.connect(g).connect(bgmGain);
+  o.start(at); o.stop(at + 1.7);
+}
+function scheduleChord(at) {
+  const isl = currentIsland();
+  const mood = bgmMoodFor(isl && isl.id);
+  if (mood !== bgmMood) { bgmMood = mood; bgmChordIdx = 0; }
+  const chord = mood.chords[bgmChordIdx % mood.chords.length];
+  bgmChordIdx += 1;
+  for (const m of chord) schedulePadNote(m, at, mood.chordDur, mood, 0.042);
+  schedulePadNote(chord[0] - 12, at, mood.chordDur, mood, 0.05); // ルートの低音
+  // メロディはコードを4分割した位置にまばらに置く
+  for (let step = 0; step < 4; step++) {
+    if (Math.random() >= mood.melodyProb) continue;
+    bgmMelodyIdx = Math.max(0, Math.min(mood.scale.length - 1,
+      bgmMelodyIdx + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]));
+    scheduleMelodyNote(mood.scale[bgmMelodyIdx],
+      at + (mood.chordDur / 4) * step + Math.random() * 0.15, mood);
+  }
+  if (waveGain) waveGain.gain.setTargetAtTime(mood.wave, at, 1.2);
+  return mood.chordDur;
+}
+function startBgm() {
+  if (!audioCtx || bgmTimer || !audioSettings.bgmOn) return;
+  startWaveNoise();
+  bgmNextAt = Math.max(bgmNextAt, audioCtx.currentTime + 0.1);
+  const tick = () => {
+    if (!audioCtx) return;
+    // バックグラウンド復帰などで大きく遅れたら現在時刻へ寄せる
+    if (bgmNextAt < audioCtx.currentTime - 0.5) bgmNextAt = audioCtx.currentTime + 0.1;
+    while (bgmNextAt < audioCtx.currentTime + 1.4) {
+      bgmNextAt += scheduleChord(bgmNextAt);
+    }
+  };
+  tick();
+  bgmTimer = setInterval(tick, 300);
+}
+function stopBgm() {
+  if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+  bgmNextAt = 0;
+}
+
+// ---- 効果音（既存のbeep生成。SEバス経由で音量・ON/OFFが効く） ----
+function beep(freq, dur, type, vol, slideTo) {
+  if (store.muted || !audioSettings.seOn) return;
+  try {
+    if (!ensureAudio()) return;
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
     o.type = type || 'sine'; o.frequency.value = freq;
     if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
     g.gain.setValueAtTime(vol || 0.12, audioCtx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-    o.connect(g).connect(audioCtx.destination);
+    o.connect(g).connect(seGain);
     o.start(); o.stop(audioCtx.currentTime + dur);
   } catch (_) {}
 }
@@ -1392,6 +1636,73 @@ const sfx = {
   sell: () => [1320, 1100, 880].forEach((f, i) => setTimeout(() => beep(f, 0.14, 'triangle', 0.1), i * 80)),
   levelup: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.26, 'triangle', 0.12), i * 120)),
 };
+
+// ---- 音設定UI（⚙ボタンとパネル） ----
+function syncMuteBtn() { $('mutebtn').textContent = store.muted ? '🔇' : '🔊'; }
+function syncSettingsUi() {
+  const bgmT = $('bgmtoggle'), seT = $('setoggle'), muteT = $('mutetoggle');
+  bgmT.textContent = audioSettings.bgmOn ? 'ON' : 'OFF';
+  bgmT.classList.toggle('on', audioSettings.bgmOn);
+  seT.textContent = audioSettings.seOn ? 'ON' : 'OFF';
+  seT.classList.toggle('on', audioSettings.seOn);
+  muteT.textContent = store.muted ? 'ON' : 'OFF';
+  muteT.classList.toggle('on', store.muted);
+  $('bgmslider').value = audioSettings.bgmVol;
+  $('bgmslider').disabled = !audioSettings.bgmOn;
+  $('bgmval').textContent = audioSettings.bgmOn ? audioSettings.bgmVol + '%' : '';
+  $('seslider').value = audioSettings.seVol;
+  $('seslider').disabled = !audioSettings.seOn;
+  $('seval').textContent = audioSettings.seOn ? audioSettings.seVol + '%' : '';
+  syncMuteBtn();
+}
+function setMuted(v) {
+  store.muted = v;
+  applyAudioSettings();
+  syncSettingsUi();
+}
+$('settingsbtn').addEventListener('click', () => {
+  unlockAudio();
+  syncSettingsUi();
+  $('settingsoverlay').classList.remove('hidden');
+});
+$('bgmtoggle').addEventListener('click', () => {
+  audioSettings.bgmOn = !audioSettings.bgmOn;
+  saveAudioSettings();
+  unlockAudio();
+  if (audioSettings.bgmOn) startBgm(); else stopBgm();
+  applyAudioSettings();
+  syncSettingsUi();
+});
+$('bgmslider').addEventListener('input', (e) => {
+  audioSettings.bgmVol = Number(e.target.value);
+  saveAudioSettings();
+  applyAudioSettings();
+  $('bgmval').textContent = audioSettings.bgmVol + '%';
+});
+$('setoggle').addEventListener('click', () => {
+  audioSettings.seOn = !audioSettings.seOn;
+  saveAudioSettings();
+  applyAudioSettings();
+  syncSettingsUi();
+  if (audioSettings.seOn) sfx.buy();
+});
+$('seslider').addEventListener('input', (e) => {
+  audioSettings.seVol = Number(e.target.value);
+  saveAudioSettings();
+  applyAudioSettings();
+  $('seval').textContent = audioSettings.seVol + '%';
+});
+$('seslider').addEventListener('change', () => sfx.buy()); // 離したときに試聴
+$('mutetoggle').addEventListener('click', () => setMuted(!store.muted));
+syncSettingsUi();
+
+// 自動再生制限対策：最初の操作でAudioContextを開始し、
+// iPhoneでバックグラウンド復帰後に止まっていたら再開する。
+document.addEventListener('pointerdown', unlockAudio, { passive: true });
+document.addEventListener('keydown', unlockAudio);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && audioUnlocked) unlockAudio();
+});
 
 
 // ================= 3Dシーン =================
@@ -3346,10 +3657,9 @@ function bindInput() {
     location.reload();
   });
 
-  const muteBtn = $('mutebtn');
-  const syncMute = () => { muteBtn.textContent = store.muted ? '🔇' : '🔊'; };
-  muteBtn.addEventListener('click', () => { store.muted = !store.muted; syncMute(); });
-  syncMute();
+  // 全体ミュート（BGM・SE両方に効く。設定パネル側とも同期）
+  $('mutebtn').addEventListener('click', () => { unlockAudio(); setMuted(!store.muted); });
+  syncMuteBtn();
 
   window.addEventListener('beforeunload', () => {
     if (me) {
