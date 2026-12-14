@@ -2060,9 +2060,17 @@ async function post(path, body) {
   const data = await res.json().catch(() => ({}));
   return { status: res.status, data };
 }
-function action(type, extra) {
-  if (!me) return Promise.resolve({ status: 0, data: {} });
-  return post('/api/action', Object.assign({ playerId: me.playerId, token: me.token, type }, extra || {}));
+async function action(type, extra) {
+  if (!me) return { status: 0, data: {} };
+  const playerId = me.playerId;
+  const r = await post('/api/action', Object.assign({ playerId, token: me.token, type }, extra || {}));
+  // 別端末入室で切断されていたら、SSEのkickedイベントを取りこぼしていても
+  // ここで入室パネルへ戻す（heartbeat 401→自動再入室の奪い合い防止）。
+  // 手動再入室後に届いた旧ID宛の応答では発動しないようIDを照合する。
+  if (r.data && r.data.kicked && joined && !kickedOut && me && me.playerId === playerId) {
+    handleKicked(r.data.message);
+  }
+  return r;
 }
 
 async function join(name) {
@@ -2245,16 +2253,20 @@ function connectEvents() {
   });
   on('chat', (d) => { addChatLine(d); if (d.id !== me.playerId) sfx.chat(); });
   on('stamp', (d) => showStamp(d.id, d.stamp));
+  const src = es;
   es.onerror = () => {
+    if (es !== src) return; // 張り替え済みの旧接続の遅延エラーは無視
     es.close();
     // 別端末ログインで切断された場合は再接続しない（奪い合い防止）
     if (!joined || kickedOut) return;
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(async () => {
       if (kickedOut) return;
-      // プレイヤーが掃除されていたら再入室
-      const { status } = await action('heartbeat').catch(() => ({ status: 0 }));
+      // プレイヤーが掃除されていたら再入室。ただし別端末入室で
+      // 切断されていた場合（kicked応答）は再入室せず入室パネルへ戻す
+      const { status, data } = await action('heartbeat').catch(() => ({ status: 0, data: {} }));
       if (kickedOut) return;
+      if (data && data.kicked) { handleKicked(data.message); return; }
       if (status === 401) {
         try { await join(me.name); addFeed('再接続したよ', '#55D6F5'); }
         catch (_) { reconnectTimer = setTimeout(connectEvents, 3000); }

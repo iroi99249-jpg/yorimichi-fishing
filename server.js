@@ -198,6 +198,13 @@ const RARITY_TIER = {
 const MAX_REEL_MS = 60000;
 
 const players = new Map(); // id -> player
+// 別端末入室で切断した旧プレイヤーの記録（id -> {token, message, expiresAt}）。
+// kickedイベントがクライアントに届く前にSSE切断のonerrorが走ると、
+// heartbeat 401→自動再入室→相手を切断、の奪い合いループになるため、
+// 切断済みIDへのactionには通常401ではなく切断理由つき409を返して止める。
+const kickedPlayers = new Map();
+const KICKED_TTL_MS = 5 * 60 * 1000;
+const KICKED_SSE_GRACE_MS = 500; // kicked送信後SSEを閉じるまでの猶予
 const feed = []; // 釣果フィード（直近20）
 const chatLog = []; // 直近30
 
@@ -311,16 +318,44 @@ function removePlayer(p, silent, replaced) {
 // 釣り中・航海中でもタイマーを止めてから消すので、ウキや船の表示は
 // 他クライアント側でアバターごと消え、残らない。
 function kickPlayer(p) {
-  sendTo(p, 'kicked', {
-    reason: 'another_device',
-    message: '別の端末でログインしたため切断されました',
+  const message = '別の端末でログインしたため切断されました';
+  kickedPlayers.set(p.id, {
+    token: p.token, message, expiresAt: Date.now() + KICKED_TTL_MS,
   });
+  sendTo(p, 'kicked', { reason: 'another_device', message });
+  // kickedイベントをクライアントが処理できるよう、SSEを閉じるまでに
+  // 短い猶予を置く（即閉じるとonerrorが先に走り再入室ループの原因になる）。
+  // プレイヤー自体は即削除するので人数・アバター表示には影響しない。
+  const sse = p.sse;
+  p.sse = null;
   removePlayer(p, false, true);
+  if (sse) {
+    setTimeout(() => { try { sse.end(); } catch (_) {} }, KICKED_SSE_GRACE_MS).unref();
+  }
+}
+
+// 切断済みプレイヤーIDへのアクセスか（トークン一致＋期限内のみ）
+function kickedRecord(body) {
+  if (!body || typeof body.playerId !== 'string' || typeof body.token !== 'string') return null;
+  const rec = kickedPlayers.get(body.playerId);
+  if (!rec) return null;
+  if (rec.expiresAt <= Date.now()) { kickedPlayers.delete(body.playerId); return null; }
+  if (rec.token !== body.token) return null;
+  return rec;
+}
+function sendKicked(res, rec) {
+  return sendJson(res, 409, {
+    ok: false, kicked: true, reason: 'another_device',
+    message: rec.message, error: rec.message,
+  });
 }
 
 // 切断・無応答プレイヤーの掃除
 setInterval(() => {
   const now = Date.now();
+  for (const [id, rec] of kickedPlayers) {
+    if (rec.expiresAt <= now) kickedPlayers.delete(id);
+  }
   for (const p of [...players.values()]) {
     const idleMs = now - p.lastSeen;
     if (!p.sse && idleMs > 20000) removePlayer(p);
@@ -799,7 +834,14 @@ const server = http.createServer(async (req, res) => {
         playerId: url.searchParams.get('playerId'),
         token: url.searchParams.get('token'),
       });
-      if (!p) return sendJson(res, 401, { ok: false, error: 'unknown player' });
+      if (!p) {
+        const rec = kickedRecord({
+          playerId: url.searchParams.get('playerId'),
+          token: url.searchParams.get('token'),
+        });
+        if (rec) return sendKicked(res, rec);
+        return sendJson(res, 401, { ok: false, error: 'unknown player' });
+      }
       if (p.sse) { try { p.sse.end(); } catch (_) {} }
       res.writeHead(200, {
         'Content-Type': 'text/event-stream; charset=utf-8',
@@ -879,7 +921,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/action') {
       const body = await readBody(req);
       const p = authPlayer(body);
-      if (!p) return sendJson(res, 401, { ok: false, error: 'unknown player' });
+      if (!p) {
+        const rec = kickedRecord(body);
+        if (rec) return sendKicked(res, rec);
+        return sendJson(res, 401, { ok: false, error: 'unknown player' });
+      }
       p.lastSeen = Date.now();
       const type = body.type;
 

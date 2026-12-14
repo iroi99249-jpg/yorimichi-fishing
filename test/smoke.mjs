@@ -279,7 +279,35 @@ try {
         playerId: joinValid.playerId, token: joinValid.token, type: 'heartbeat',
       }),
     });
-    check('切断された旧プレイヤーの操作は401', oldHeartbeat.status === 401);
+    const oldHeartbeatBody = await oldHeartbeat.json().catch(() => ({}));
+    check('切断された旧プレイヤーのheartbeatは409＋kicked応答（再入室ループ防止）',
+      oldHeartbeat.status === 409 && oldHeartbeatBody.kicked === true
+      && typeof oldHeartbeatBody.message === 'string',
+      JSON.stringify(oldHeartbeatBody));
+    // heartbeat以外（move等）でも切断応答になる
+    const oldMove = await fetch(AUTH_BASE + '/api/action', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        playerId: joinValid.playerId, token: joinValid.token, type: 'move', x: 0, z: 8,
+      }),
+    });
+    const oldMoveBody = await oldMove.json().catch(() => ({}));
+    check('切断された旧プレイヤーのmoveも409＋kicked応答',
+      oldMove.status === 409 && oldMoveBody.kicked === true);
+    // トークンが違う場合は切断応答を出さず通常401（存在を漏らさない）
+    const oldBadToken = await fetch(AUTH_BASE + '/api/action', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        playerId: joinValid.playerId, token: 'wrong-token', type: 'heartbeat',
+      }),
+    });
+    check('切断済みIDでもトークン不一致は通常401', oldBadToken.status === 401);
+    // SSE再接続（/api/events）でも切断応答になる
+    const oldEvents = await fetch(
+      `${AUTH_BASE}/api/events?playerId=${joinValid.playerId}&token=${joinValid.token}`);
+    const oldEventsBody = await oldEvents.json().catch(() => ({}));
+    check('切断された旧プレイヤーのSSE再接続は409＋kicked応答',
+      oldEvents.status === 409 && oldEventsBody.kicked === true);
     const leaveReplaced = await subOther.waitFor(
       (e) => e.event === 'leave' && e.data.id === joinValid.playerId).catch(() => null);
     const joinNewEv = await subOther.waitFor(
