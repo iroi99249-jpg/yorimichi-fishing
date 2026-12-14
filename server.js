@@ -190,6 +190,11 @@ function fishPower(fish) {
 function minReelMs(fish) {
   return Math.round(1500 + fishPower(fish) * 1200);
 }
+// レアリティの段階（リール難易度用。魚名は伏せてティア数値だけクライアントへ渡す）
+const RARITY_TIER = {
+  'コモン': 0, 'アンコモン': 1, 'レア': 2, 'エピック': 3,
+  'レジェンダリー': 4, 'ミシック': 5, 'シークレット': 6,
+};
 const MAX_REEL_MS = 60000;
 
 const players = new Map(); // id -> player
@@ -1088,6 +1093,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, {
           ok: true, hooked: true,
           power: fishPower(p.fish), minReelMs: minReelMs(p.fish),
+          tier: RARITY_TIER[p.fish.rarity] ?? 0,
           heavy: p.fish.weightKg > rod.maxKg,
           control: rod.control,
           resilience: p.castResilience || rod.resilience,

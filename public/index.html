@@ -2359,6 +2359,18 @@ async function doShake() {
   if (myState === 'waiting') scheduleShake();
 }
 
+// リール難易度（レアリティ別）: decay=外れ時の進捗減少/秒、speed=魚の速さ、
+// turnMin/Max=方向転換間隔ms。魚はバーを避けて逃げる向きに転換しやすい。
+const REEL_TIERS = [
+  { decay: 15, speed: 0.26, turnMin: 900, turnMax: 1500 }, // コモン
+  { decay: 17, speed: 0.29, turnMin: 850, turnMax: 1400 }, // アンコモン
+  { decay: 20, speed: 0.32, turnMin: 750, turnMax: 1250 }, // レア
+  { decay: 21, speed: 0.35, turnMin: 650, turnMax: 1100 }, // エピック
+  { decay: 22, speed: 0.38, turnMin: 550, turnMax: 950 },  // レジェンダリー
+  { decay: 24, speed: 0.41, turnMin: 480, turnMax: 850 },  // ミシック
+  { decay: 26, speed: 0.44, turnMin: 420, turnMax: 750 },  // シークレット
+];
+
 async function doHook() {
   if (myState !== 'waiting' && myState !== 'bite') return;
   hideShake();
@@ -2367,13 +2379,14 @@ async function doHook() {
   const { status, data } = await action('hook');
   if (status === 200 && data.hooked) {
     sfx.hook();
-    const zoneWidth = Math.min(0.45, 0.30 + (data.control || 0) * 0.006);
+    const tier = REEL_TIERS[Math.max(0, Math.min(6, data.tier | 0))];
+    const zoneWidth = Math.min(0.34, 0.255 + (data.control || 0) * 0.002);
     reel = {
-      power: data.power, minReelMs: data.minReelMs,
-      startedAt: performance.now(), progress: 45,
+      power: data.power, minReelMs: data.minReelMs, tier,
+      startedAt: performance.now(), progress: 35,
       zonePos: 0.5, zoneVel: 0, zoneWidth,
-      fishPos: 0.5, fishVel: (Math.random() < 0.5 ? -1 : 1) * (0.22 + data.power * 0.10),
-      nextTurnAt: performance.now() + 1100 + Math.random() * 700,
+      fishPos: 0.5, fishVel: (Math.random() < 0.5 ? -1 : 1) * tier.speed,
+      nextTurnAt: performance.now() + tier.turnMin + Math.random() * (tier.turnMax - tier.turnMin),
       holding: pressHeld, heavy: !!data.heavy,
       resilience: data.resilience || 0, control: data.control || 0, done: false,
     };
@@ -3403,9 +3416,11 @@ function updateReel(dt, now) {
   if (!reel || reel.done) return;
   // 魚アイコンの動き（レア・重いほど速く不規則）
   if (now >= reel.nextTurnAt) {
-    const speed = 0.22 + reel.power * 0.10;
-    reel.fishVel = (Math.random() < 0.5 ? -1 : 1) * speed * (0.7 + Math.random() * 0.6);
-    reel.nextTurnAt = now + 1100 + Math.random() * 700;
+    // 魚はバーの反対側へ逃げる向きに転換しやすい（放置で溜まらない）
+    const fleeDir = reel.fishPos >= reel.zonePos ? 1 : -1;
+    const dir = Math.random() < 0.8 ? fleeDir : (Math.random() < 0.5 ? -1 : 1);
+    reel.fishVel = dir * reel.tier.speed * (0.7 + Math.random() * 0.6) * (reel.heavy ? 1.1 : 1);
+    reel.nextTurnAt = now + reel.tier.turnMin + Math.random() * (reel.tier.turnMax - reel.tier.turnMin);
     const av = avatars.get(me.playerId);
     if (av && av.bobberTarget && Math.random() < 0.6) {
       spawnSplash(av.bobberTarget.x, av.bobberTarget.z, 7, 1.0);
@@ -3415,20 +3430,23 @@ function updateReel(dt, now) {
   if (reel.fishPos < 0.03) { reel.fishPos = 0.03; reel.fishVel = Math.abs(reel.fishVel); }
   if (reel.fishPos > 0.97) { reel.fishPos = 0.97; reel.fishVel = -Math.abs(reel.fishVel); }
   // 白ゾーン: 長押しで右、離すと左。加減速で滑らかに反転する
-  const zoneTarget = (reel.holding ? 1 : -1) * 0.55;
-  const accel = 3.0 * dt;
+  const zoneTarget = (reel.holding ? 1 : -1) * 0.68;
+  const accel = 3.6 * dt;
   reel.zoneVel += Math.max(-accel, Math.min(accel, zoneTarget - reel.zoneVel));
   reel.zonePos += reel.zoneVel * dt;
   const half = reel.zoneWidth / 2;
   reel.zonePos = Math.max(half, Math.min(1 - half, reel.zonePos));
   // 進捗: 重なると溜まり、外れると減る（粘りで緩和、耐荷重オーバーで不利）
   const overlapping = Math.abs(reel.fishPos - reel.zonePos) <= half;
-  const gain = (24 - Math.min(6, reel.power * 1.5)) * (reel.heavy ? 0.85 : 1);
-  const decay = Math.max(2.5, 5 - reel.resilience * 0.08) * (reel.heavy ? 1.15 : 1);
-  // 開始直後1.2秒は進捗が減らない（合わせのタップ直後でも不利にならない）
-  if (overlapping) reel.progress += gain * dt;
-  else if (now - reel.startedAt >= 1200) reel.progress -= decay * dt;
   const elapsed = now - reel.startedAt;
+  // 進捗が高いほど減りやすい。18秒を超えると魚が疲れて減りが弱まる
+  const gain = 24 * (reel.heavy ? 0.8 : 1);
+  const fatigue = elapsed > 18000 ? Math.max(0.7, 1 - (elapsed / 1000 - 18) * 0.02) : 1;
+  const decay = reel.tier.decay * (0.6 + reel.progress / 80) * fatigue
+    * (1 - Math.min(0.18, reel.resilience * 0.004)) * (reel.heavy ? 1.35 : 1);
+  // 開始直後0.6秒は進捗が減らない（合わせのタップ直後でも不利にならない）
+  if (overlapping) reel.progress += gain * dt;
+  else if (elapsed >= 600) reel.progress -= decay * dt;
   if (reel.progress >= 100 && elapsed < reel.minReelMs) reel.progress = 97;
   reel.progress = Math.max(0, Math.min(100, reel.progress));
   $('reelprogress').style.width = reel.progress + '%';
