@@ -604,22 +604,23 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/auth/discord/callback') {
       const cfg = authConfig();
       const { origin, secure } = requestOrigin(req);
-      const fail = () => {
+      const fail = (reason) => {
+        console.error('discord auth failed:', reason || 'unknown');
         res.writeHead(302, {
-          Location: '/?auth=error',
+          Location: '/?auth=error&reason=' + encodeURIComponent(reason || 'unknown'),
           'Set-Cookie': cookieHeader(STATE_COOKIE, '', 0, secure),
           'Cache-Control': 'no-store',
         });
         return res.end();
       };
-      if (!cfg.configured) return fail();
+      if (!cfg.configured) return fail('config');
       const code = url.searchParams.get('code') || '';
       const state = url.searchParams.get('state') || '';
       const cookieState = parseCookies(req)[STATE_COOKIE] || '';
       const stateOk = state && cookieState
         && state.length === cookieState.length
         && crypto.timingSafeEqual(Buffer.from(state), Buffer.from(cookieState));
-      if (!code || !stateOk) return fail();
+      if (!code || !stateOk) return fail('state');
       try {
         const tokenRes = await fetchWithTimeout('https://discord.com/api/oauth2/token', {
           method: 'POST',
@@ -632,15 +633,15 @@ const server = http.createServer(async (req, res) => {
             redirect_uri: origin + '/auth/discord/callback',
           }).toString(),
         });
-        if (!tokenRes.ok) return fail();
+        if (!tokenRes.ok) return fail('token' + tokenRes.status);
         const tokenData = await tokenRes.json().catch(() => null);
-        if (!tokenData || !tokenData.access_token) return fail();
+        if (!tokenData || !tokenData.access_token) return fail('token');
         const meRes = await fetchWithTimeout('https://discord.com/api/users/@me', {
           headers: { Authorization: 'Bearer ' + tokenData.access_token },
         });
-        if (!meRes.ok) return fail();
+        if (!meRes.ok) return fail('user' + meRes.status);
         const me = await meRes.json().catch(() => null);
-        if (!me || !/^\d{5,25}$/.test(String(me.id || ''))) return fail();
+        if (!me || !/^\d{5,25}$/.test(String(me.id || ''))) return fail('user');
         const user = {
           id: String(me.id),
           name: sanitizeText(me.global_name || me.username || '', 32) || 'ゲスト',
@@ -662,7 +663,7 @@ const server = http.createServer(async (req, res) => {
         });
         return res.end();
       } catch (_) {
-        return fail();
+        return fail('db');
       }
     }
 
