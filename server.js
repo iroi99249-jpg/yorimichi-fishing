@@ -387,11 +387,11 @@ const STATE_COOKIE = 'fishing_oauth_state';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 function authConfig() {
-  const clientId = process.env.DISCORD_CLIENT_ID || '';
-  const clientSecret = process.env.DISCORD_CLIENT_SECRET || '';
-  const tursoUrl = (process.env.TURSO_DATABASE_URL || '')
+  const clientId = (process.env.DISCORD_CLIENT_ID || '').trim();
+  const clientSecret = (process.env.DISCORD_CLIENT_SECRET || '').trim();
+  const tursoUrl = (process.env.TURSO_DATABASE_URL || '').trim()
     .replace(/^libsql:\/\//, 'https://').replace(/\/+$/, '');
-  const tursoToken = process.env.TURSO_AUTH_TOKEN || '';
+  const tursoToken = (process.env.TURSO_AUTH_TOKEN || '').trim();
   const sessionSecret = process.env.SESSION_SECRET
     || (clientSecret ? crypto.createHash('sha256').update('fishing-session:' + clientSecret).digest('hex') : '');
   // Discordへの通信をCloudflare Worker（auth-relay）経由にする場合のURL。
@@ -511,7 +511,8 @@ async function tursoExec(cfg, sql, args) {
   }
   const r = data && data.results && data.results[0];
   if (!r || r.type !== 'ok' || !r.response || r.response.type !== 'execute') {
-    throw new Error('db sql error');
+    const msg = r && r.error && r.error.message ? String(r.error.message).slice(0, 80) : '';
+    throw new Error('db sql ' + msg);
   }
   const result = r.response.result || {};
   return {
@@ -699,8 +700,11 @@ const server = http.createServer(async (req, res) => {
         });
         return res.end();
       } catch (err) {
-        const m = /db http (\d+)/.exec(String(err && err.message || ''));
-        return fail(m ? 'db' + m[1] : 'db');
+        const em = String(err && err.message || '');
+        const m = /db http (\d+)/.exec(em);
+        if (m) return fail('db' + m[1]);
+        const slug = em.replace(/^db sql\s*/, '').replace(/[^a-zA-Z0-9]+/g, '-').slice(0, 40);
+        return fail(slug ? 'db-' + slug : 'db');
       }
     }
 
