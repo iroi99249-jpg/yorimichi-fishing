@@ -78,19 +78,6 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     position: absolute; left: 50%; top: 13px; transform: translateX(-50%);
     color: #55D6F5; font-size: 10px; line-height: 1; text-shadow: 0 1px 4px rgba(0,0,0,.8);
   }
-  /* 上部タブ */
-  #toptabs {
-    display: flex; pointer-events: auto; overflow: hidden; border-radius: 6px;
-    background: rgba(10,14,20,0.72); border: 1px solid rgba(255,255,255,0.16);
-  }
-  #toptabs button {
-    flex: 1; border: none; border-bottom: 3px solid transparent; cursor: pointer;
-    background: transparent; color: #fff; font-family: inherit;
-    font-size: 14px; font-weight: 900; padding: 7px 2px 5px; white-space: nowrap;
-  }
-  #toptabs button + button { border-left: 1px solid rgba(255,255,255,0.14); }
-  #toptabs button.sel { color: #55D6F5; border-bottom-color: #55D6F5; }
-  #toptabs button:active { background: rgba(255,255,255,0.1); }
   /* チャット開閉ボタン */
   #chattoggle {
     position: relative; pointer-events: auto; cursor: pointer; font-family: inherit;
@@ -105,9 +92,9 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     border: 2px solid rgba(10,14,20,0.85);
   }
   #chatbadge.hidden { display: none; }
-  /* お知らせ（釣果フィード）: タブの下に枠なしアナウンス風 */
+  /* お知らせ（釣果フィード）: コンパスの下に枠なしアナウンス風 */
   #feed {
-    position: fixed; top: calc(80px + env(safe-area-inset-top)); left: 50%;
+    position: fixed; top: calc(52px + env(safe-area-inset-top)); left: 50%;
     transform: translateX(-50%); z-index: 15; width: min(560px, 62vw);
     display: flex; flex-direction: column; align-items: center; gap: 3px;
     pointer-events: none; text-align: center;
@@ -121,7 +108,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   @keyframes feedin { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
   /* 左側スタック: チャット（開閉）＋目標トラッカー */
   #leftstack {
-    position: fixed; left: 10px; top: calc(166px + env(safe-area-inset-top)); z-index: 20;
+    position: fixed; left: 10px; top: calc(124px + env(safe-area-inset-top)); z-index: 20;
     display: flex; flex-direction: column; gap: 12px; align-items: flex-start;
     pointer-events: none;
   }
@@ -371,6 +358,20 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   }
   .panel.wide h2 { text-align: center; margin-bottom: 10px; font-size: 23px; }
+  /* バッグは横レイアウト：広いパネル＋カード2列グリッド */
+  #bagoverlay .panel.wide { width: min(880px, 97vw); max-width: min(880px, 97vw); }
+  #bagcontent {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: start;
+  }
+  #bagcontent .sectiontitle, #bagcontent .emptycard { grid-column: 1 / -1; }
+  #bagcontent .card { padding: 10px; gap: 8px; flex-wrap: wrap; }
+  #bagcontent .card .act { flex-basis: 100%; }
+  #bagcontent .card .name { font-size: 15px; }
+  #bagcontent .card .sub { font-size: 12px; }
+  #bagcontent .card .icon { flex-basis: 42px; width: 42px; height: 42px; font-size: 22px; }
+  #bagcontent .shopbtn { min-width: 92px; padding: 10px; font-size: 13.5px; }
+  #bagoverlay .statsbar { flex-wrap: nowrap; }
+  #bagoverlay .statsbar .stat { font-size: 13.5px; padding: 5px 11px; }
   .statsbar {
     display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 12px;
   }
@@ -462,7 +463,6 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     .chip { padding: 4px 6px; font-size: 11.5px; }
     #topbar { gap: 5px; left: 8px; right: 8px; }
     .iconbtn { padding: 4px 7px; font-size: 12px; }
-    #toptabs button { font-size: 13px; padding: 6px 1px 4px; }
     #feed .line { font-size: 13.5px; }
     #lvchip, #coinchip { font-size: 15px; }
     .hotslot { width: 52px; height: 56px; }
@@ -479,19 +479,14 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   </div>
   <div id="topcenter">
     <div id="compass" aria-hidden="true"><div id="compassstrip"></div><div id="compassmarker">▼</div></div>
-    <nav id="toptabs">
-      <button data-toptab="shop">ショップ</button>
-      <button data-toptab="menu" class="sel">メニュー</button>
-      <button data-toptab="book">図鑑</button>
-    </nav>
   </div>
   <div id="topright">
     <span class="chip" id="peoplechip">👥 0人</span>
     <button class="iconbtn" id="mutebtn">🔊</button>
-    <!-- 旧ボタンはタブ／ホットバーへ統合。IDはJS互換のため残す -->
+    <button class="iconbtn" id="helpbtn" title="遊び方">？</button>
+    <!-- 旧ボタンはホットバーへ統合。IDはJS互換のため残す -->
     <button class="iconbtn hudhidden" id="bagbtn">🎒 0/40</button>
     <button class="iconbtn hudhidden" id="bookbtn">図鑑</button>
-    <button class="iconbtn hudhidden" id="helpbtn">？</button>
   </div>
 </div>
 
@@ -538,8 +533,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   <button class="hotslot sel" id="hotrod" title="装備中の竿（タップでバッグ）"><span class="hotnum">1</span><span class="hoticon">🎣</span><span class="hotname" id="hotrodname">木の竿</span></button>
   <button class="hotslot" id="hotbag" title="バッグ"><span class="hotnum">2</span><span class="hoticon">🎒</span><span class="hotname" id="hotbagname">バッグ</span></button>
   <button class="hotslot" id="hotbook" title="図鑑"><span class="hotnum">3</span><span class="hoticon">📖</span><span class="hotname">図鑑</span></button>
-  <button class="hotslot" id="hotshop" title="ショップ"><span class="hotnum">4</span><span class="hoticon">🪙</span><span class="hotname">ショップ</span></button>
-  <button class="hotslot" id="hotbait" title="餌（装備はバッグから）"><span class="hotnum">5</span><span class="hoticon" id="hotbaiticon">🪱</span><span class="hotname" id="hotbaitname">餌なし</span></button>
+  <button class="hotslot" id="hotbait" title="餌（装備はバッグから）"><span class="hotnum">4</span><span class="hoticon" id="hotbaiticon">🪱</span><span class="hotname" id="hotbaitname">餌なし</span></button>
 </div>
 
 <button id="shakebtn">Shake!</button>
@@ -1997,25 +1991,10 @@ function bindHud() {
   setChatOpen(!window.matchMedia('(pointer: coarse)').matches);
   $('chattoggle').addEventListener('click', () => setChatOpen(!chatOpen));
 
-  // 上部タブ
-  const tabActions = {
-    shop: () => openShop('sell'),
-    menu: openHelp,
-    book: openBook,
-  };
-  document.querySelectorAll('#toptabs button').forEach((b) => {
-    b.addEventListener('click', () => {
-      document.querySelectorAll('#toptabs button').forEach((x) =>
-        x.classList.toggle('sel', x === b));
-      tabActions[b.dataset.toptab]();
-    });
-  });
-
-  // ホットバー（餌スロットはバッグを開くだけ。装備変更はバッグから）
+  // ホットバー（餌スロットはバッグを開くだけ。装備変更はバッグから。お店は商人まるから）
   $('hotrod').addEventListener('click', openBag);
   $('hotbag').addEventListener('click', openBag);
   $('hotbook').addEventListener('click', openBook);
-  $('hotshop').addEventListener('click', () => openShop('sell'));
   $('hotbait').addEventListener('click', openBag);
 }
 
@@ -2072,9 +2051,9 @@ function bindInput() {
     if (document.activeElement === $('chatinput') || document.activeElement === $('nameinput')) return;
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) pressDown('space'); }
     if (e.code === 'KeyE' && !e.repeat) tryTalk();
-    // ホットバーの数字キー（1:竿 2:バッグ 3:図鑑 4:ショップ 5:餌）
-    if (joined && !e.repeat && /^Digit[1-5]$/.test(e.code)) {
-      [openBag, openBag, openBook, () => openShop('sell'), openBag][Number(e.code.slice(5)) - 1]();
+    // ホットバーの数字キー（1:竿 2:バッグ 3:図鑑 4:餌）
+    if (joined && !e.repeat && /^Digit[1-4]$/.test(e.code)) {
+      [openBag, openBag, openBook, openBag][Number(e.code.slice(5)) - 1]();
     }
     if (MOVE_KEYS.includes(e.code)) {
       if (e.code.startsWith('Arrow')) e.preventDefault();
@@ -2484,7 +2463,9 @@ function renderBag() {
   const box = $('bagcontent');
   box.innerHTML = '';
   renderStats($('bagstats'));
-  $('bagmsg').textContent = '魚はショップタブ（ホットバー4）から売れるよ';
+  $('bagmsg').textContent = nearMerchant()
+    ? '商人まるの近くにいるよ。下の魚はお店で売れる'
+    : '魚の売却は広場の商人まるの近くでできるよ';
 
   // 餌セクション（装備はここから）
   box.appendChild(sectionTitle('🪱 餌', '装備する餌を選んでね（キャストごとに1個消費）'));
