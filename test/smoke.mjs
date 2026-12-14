@@ -514,6 +514,7 @@ try {
       FISHING_WALLET_STORE: 'memory',
       COIN_SYNC_SECRET: 'test-sync-secret',
       FISHING_BITE_MIN_MS: '300', FISHING_BITE_MAX_MS: '400',
+      FISHING_BOAT_SPEED_MULT: '20',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -711,6 +712,137 @@ try {
       && walletFinal.data.balance === sellAll.data.balance
       && walletFinal.data.pendingDelta === 0,
       JSON.stringify({ pending3, walletFinal: walletFinal.data }));
+    // ---- ワールド定義のリアルタイム追加（島・魚） ----
+    const world0 = await (await fetch(WALLET_BASE + '/api/world')).json();
+    check('ワールド定義配信（5島・必要レベル・魚数）',
+      world0.ok === true && world0.islands.length === 5
+      && world0.islands.find((i) => i.id === 'home').requiredLevel === 1
+      && world0.islands.find((i) => i.id === 'yunagi').requiredLevel === 3
+      && world0.islands.find((i) => i.id === 'hoshikuzu').requiredLevel === 6
+      && world0.islands.find((i) => i.id === 'sango').requiredLevel === 8
+      && world0.islands.find((i) => i.id === 'kazan').requiredLevel === 12
+      && world0.islands.find((i) => i.id === 'home').fish.length === 17
+      && world0.islands.find((i) => i.id === 'sango').fish.length === 8,
+      JSON.stringify(world0.islands && world0.islands.map((i) => [i.id, i.requiredLevel, i.fish.length])));
+    const subW = subscribe(wp, WALLET_BASE);
+    await subW.waitFor((e) => e.event === 'snapshot');
+    // 権限なし（一般セッションのみ・秘密なし）は追加拒否
+    const addDenied = await wFetch('/api/admin/world/islands', {
+      method: 'POST',
+      body: JSON.stringify({ island: { id: 'testisle', name: 'テスト島', ox: 0, oz: -120, fish: [{ name: 'テスト魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア' }] } }),
+    });
+    check('権限なしの島追加は403', addDenied.status === 403, JSON.stringify(addDenied));
+    // 座標が既存島と重なる定義は400
+    const addOverlap = await fetch(WALLET_BASE + '/api/admin/world/islands', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...syncHeaders },
+      body: JSON.stringify({ island: { id: 'overlap', name: '重なり島', ox: 5, oz: 5, fish: [{ name: '重なり魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア' }] } }),
+    });
+    check('既存島と重なる島追加は400', addOverlap.status === 400);
+    // 共有秘密で島を追加するとSSEで全員へ配信される
+    const addIsland = await fetch(WALLET_BASE + '/api/admin/world/islands', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...syncHeaders },
+      body: JSON.stringify({
+        island: {
+          id: 'testisle', name: 'テスト島', icon: '🧪', ox: 0, oz: -120,
+          requiredLevel: 1, merchant: '商人テスト', desc: 'リアルタイム追加テスト',
+          fish: [{ name: 'テスト魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア', color: '#55d6f5', model: 'fish' }],
+        },
+      }),
+    });
+    const addIslandBody = await addIsland.json().catch(() => ({}));
+    const worldEv = await subW.waitFor(
+      (e) => e.event === 'world' && e.data.islands.some((i) => i.id === 'testisle'),
+    ).catch(() => null);
+    check('島のリアルタイム追加がSSE配信される',
+      addIsland.status === 200 && addIslandBody.ok === true && !!worldEv
+      && worldEv.data.changed && worldEv.data.changed.type === 'island-added',
+      JSON.stringify({ status: addIsland.status, ev: worldEv && worldEv.data.changed }));
+    // 追加島へ航海して釣れる（魚プールは追加魚のみ）
+    for (let i = 0; i < 40 && Math.abs(wPos.x - 13.5) > 0.15; i++) {
+      const dx = 13.5 - wPos.x;
+      const step = Math.max(-1.1, Math.min(1.1, dx));
+      const mv = await wAct('move', { x: wPos.x + step, z: 1.5, rotY: 0, moving: true });
+      wPos = { x: mv.data.x, z: mv.data.z };
+      await sleep(110);
+    }
+    const sailTest = await wAct('sail', { toIsland: 'testisle', boatId: 'jet' });
+    const arriveTest = await subW.waitFor(
+      (e) => e.event === 'sail_arrive' && e.data.id === wp.playerId && e.data.island === 'testisle',
+      8000).catch(() => null);
+    check('追加島へ航海・到着できる',
+      sailTest.data.ok === true && !!arriveTest
+      && arriveTest.data.z < -110,
+      JSON.stringify({ sailTest: sailTest.data, arriveTest: arriveTest && arriveTest.data }));
+    if (arriveTest) wPos = { x: arriveTest.data.x, z: arriveTest.data.z };
+    const castTest = await wAct('cast', { rodId: 'wood', power: 50 });
+    await sleep((castTest.data.biteInMs || 400) + 60);
+    const hookTest = await wAct('hook');
+    await sleep((hookTest.data.minReelMs || 1500) + 100);
+    const reelTest = await wAct('reel_result', { success: true });
+    check('追加島で追加魚が釣れる',
+      castTest.data.island === 'testisle' && reelTest.data.caught === true
+      && reelTest.data.fish.name === 'テスト魚',
+      JSON.stringify(reelTest.data));
+    // 管理者セッションでも魚を追加できる／重複名は409
+    const adminPayload = Buffer.from(JSON.stringify({
+      id: '1113729501692698644', name: '管理者', exp: Date.now() + 60000,
+    })).toString('base64url');
+    const adminSig = crypto.createHmac('sha256', 'test-session-secret')
+      .update(adminPayload).digest().toString('base64url');
+    const adminHeaders = {
+      'Content-Type': 'application/json',
+      Cookie: `fishing_session=${adminPayload}.${adminSig}`,
+    };
+    const addFish = await fetch(WALLET_BASE + '/api/admin/world/fish', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({
+        islandId: 'home',
+        fish: { name: 'テスト魚2', value: 33, weight: 5, minCm: 10, maxCm: 25, rarity: 'アンコモン', color: '#8ce99a', model: 'flat' },
+      }),
+    });
+    const worldFishEv = await subW.waitFor(
+      (e) => e.event === 'world' && e.data.changed && e.data.changed.type === 'fish-added',
+    ).catch(() => null);
+    const worldAfterFish = await (await fetch(WALLET_BASE + '/api/world')).json();
+    check('管理者セッションで魚追加＋SSE配信＋定義反映',
+      addFish.status === 200 && !!worldFishEv
+      && worldAfterFish.islands.find((i) => i.id === 'home')
+        .fish.some((f) => f.name === 'テスト魚2'),
+      JSON.stringify({ status: addFish.status }));
+    const addFishDup = await fetch(WALLET_BASE + '/api/admin/world/fish', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({
+        islandId: 'home',
+        fish: { name: 'テスト魚2', value: 33, weight: 5, minCm: 10, maxCm: 25, rarity: 'アンコモン' },
+      }),
+    });
+    check('魚名の重複追加は409', addFishDup.status === 409);
+    const delBuiltin = await fetch(WALLET_BASE + '/api/admin/world/islands/home', {
+      method: 'DELETE', headers: adminHeaders,
+    });
+    check('組み込み島の削除は403', delBuiltin.status === 403);
+    // 追加魚・追加島の削除もSSE配信される
+    const delFish = await fetch(WALLET_BASE + '/api/admin/world/fish', {
+      method: 'DELETE', headers: adminHeaders,
+      body: JSON.stringify({ islandId: 'home', name: 'テスト魚2' }),
+    });
+    const delIsland = await fetch(WALLET_BASE + '/api/admin/world/islands/testisle', {
+      method: 'DELETE', headers: adminHeaders,
+    });
+    const worldDelEv = await subW.waitFor(
+      (e) => e.event === 'world' && e.data.changed && e.data.changed.type === 'island-removed'
+        && !e.data.islands.some((i) => i.id === 'testisle'),
+    ).catch(() => null);
+    const worldFinal = await (await fetch(WALLET_BASE + '/api/world')).json();
+    check('追加魚・追加島の削除がSSE配信され定義から消える',
+      delFish.status === 200 && delIsland.status === 200 && !!worldDelEv
+      && worldFinal.islands.length === 5
+      && !worldFinal.islands.find((i) => i.id === 'home')
+        .fish.some((f) => f.name === 'テスト魚2'),
+      JSON.stringify({ delFish: delFish.status, delIsland: delIsland.status }));
+    subW.close();
   } finally {
     walletServer.kill();
   }
@@ -888,10 +1020,13 @@ try {
   check('不正スタンプ拒否', badStamp.status === 400 || badStamp.status === 429);
 
   // ---- Phase 2: 船と島 ----
-  const YUNAGI_FISH = ['カサゴ', 'メバル', 'アカハタ', 'シマアジ', 'アオリイカ', 'カンパチ', 'キンメダイ', '夕凪タイ'];
-  const HOSHI_FISH = ['メンダコ', 'アンコウ', 'デメニギス', 'リュウグウノツカイ', 'ダイオウイカ', 'シーラカンス', '星屑クマ魚'];
-  async function catchOne(p) {
-    const c = await act(p, 'cast', { rodId: 'carbon', power: 50, level: 4 });
+  const YUNAGI_FISH = ['カサゴ', 'メバル', 'ホウボウ', 'アカハタ', 'シマアジ', 'イサキ', 'アオリイカ', 'カンパチ', 'キンメダイ', 'クエ', '夕凪タイ'];
+  const HOSHI_FISH = ['メンダコ', 'ハダカイワシ', 'アンコウ', 'デメニギス', 'チョウチンアンコウ', 'リュウグウノツカイ', 'ダイオウイカ', 'ミツクリザメ', 'シーラカンス', '星屑クマ魚'];
+  const SANGO_FISH = ['ルリスズメダイ', 'クマノミ', 'ナンヨウハギ', 'ハタタテダイ', 'ブダイ', 'ロウニンアジ', 'ナポレオンフィッシュ', '珊瑚クマ魚'];
+  const KAZAN_FISH = ['火山エビ', 'アカマンボウ', 'バラムツ', 'オニキンメ', 'ヨロイザメ', 'ラブカ', 'メガマウス', '火山クマ魚'];
+  async function catchOne(p, level = 12) {
+    await act(p, 'profile', { rodId: 'carbon', level });
+    const c = await act(p, 'cast', { rodId: 'carbon', power: 50 });
     if (!c.data.ok) return c;
     await sleep(c.data.biteInMs + 450);
     const h = await act(p, 'hook');
@@ -960,6 +1095,71 @@ try {
   check('星屑島の魚だけが釣れる',
     hoshiCatch.data.caught === true && HOSHI_FISH.includes(hoshiCatch.data.fish.name),
     JSON.stringify(hoshiCatch.data));
+
+  // レベル不足では星屑島で全く釣れない（キャスト拒否）
+  await act(a, 'profile', { rodId: 'carbon', level: 5 });
+  const hoshiBlocked = await act(a, 'cast', { rodId: 'carbon', power: 50 });
+  check('レベル不足で星屑島キャスト拒否（Lv6必要）',
+    hoshiBlocked.status === 409 && hoshiBlocked.data.requiredLevel === 6
+    && hoshiBlocked.data.level === 5,
+    JSON.stringify(hoshiBlocked.data));
+  const hoshiCatch2 = await catchOne(a, 6);
+  check('Lv6になると星屑島で釣れる',
+    hoshiCatch2.data.caught === true && HOSHI_FISH.includes(hoshiCatch2.data.fish.name),
+    JSON.stringify(hoshiCatch2.data));
+
+  // 珊瑚島（新島・Lv8）へ航海
+  await walkTo(a, -41.5, -73.5);
+  const sail3 = await act(a, 'sail', { toIsland: 'sango', boatId: 'jet' });
+  const arrive3 = await subB.waitFor((e) => e.event === 'sail_arrive' && e.data.id === a.playerId
+    && e.data.island === 'sango', 8000);
+  check('珊瑚島へ航海・到着',
+    sail3.data.ok === true && arrive3.data.x > 80 && arrive3.data.z < -80,
+    JSON.stringify({ sail3: sail3.data, arrive3: arrive3.data }));
+  pos.set(a.playerId, { x: arrive3.data.x, z: arrive3.data.z });
+  await act(a, 'profile', { rodId: 'carbon', level: 7 });
+  const sangoBlocked = await act(a, 'cast', { rodId: 'carbon', power: 50 });
+  check('レベル不足で珊瑚島キャスト拒否（Lv8必要）',
+    sangoBlocked.status === 409 && sangoBlocked.data.requiredLevel === 8,
+    JSON.stringify(sangoBlocked.data));
+  const sangoCatch = await catchOne(a, 8);
+  check('珊瑚島の魚だけが釣れる',
+    sangoCatch.data.island === 'sango' && sangoCatch.data.caught === true
+    && SANGO_FISH.includes(sangoCatch.data.fish.name),
+    JSON.stringify(sangoCatch.data));
+
+  // 火山島（新島・Lv12）へ航海
+  await walkTo(a, 98.5, -88.5);
+  const sail4 = await act(a, 'sail', { toIsland: 'kazan', boatId: 'jet' });
+  const arrive4 = await subB.waitFor((e) => e.event === 'sail_arrive' && e.data.id === a.playerId
+    && e.data.island === 'kazan', 8000);
+  check('火山島へ航海・到着',
+    sail4.data.ok === true && arrive4.data.x < -80 && arrive4.data.z > 50,
+    JSON.stringify({ sail4: sail4.data, arrive4: arrive4.data }));
+  pos.set(a.playerId, { x: arrive4.data.x, z: arrive4.data.z });
+  await act(a, 'profile', { rodId: 'carbon', level: 11 });
+  const kazanBlocked = await act(a, 'cast', { rodId: 'carbon', power: 50 });
+  check('レベル不足で火山島キャスト拒否（Lv12必要）',
+    kazanBlocked.status === 409 && kazanBlocked.data.requiredLevel === 12,
+    JSON.stringify(kazanBlocked.data));
+  const kazanCatch = await catchOne(a, 12);
+  check('火山島の魚だけが釣れる',
+    kazanCatch.data.island === 'kazan' && kazanCatch.data.caught === true
+    && KAZAN_FISH.includes(kazanCatch.data.fish.name),
+    JSON.stringify(kazanCatch.data));
+
+  // ゲスト環境でも定義配信は受けられる／管理APIは権限なし403
+  const guestWorld = await (await fetch(BASE + '/api/world')).json();
+  const guestAdmin = await post('/api/admin/world/islands', {
+    island: { id: 'guestisle', name: 'ゲスト島', ox: 0, oz: -160, fish: [{ name: 'ゲスト魚', value: 10, weight: 1, minCm: 5, maxCm: 10, rarity: 'コモン' }] },
+  });
+  check('ゲスト環境の定義配信＋管理API権限なし403',
+    guestWorld.ok === true && guestWorld.islands.length === 5
+    && guestAdmin.status === 403,
+    JSON.stringify({ islands: guestWorld.islands && guestWorld.islands.length, guestAdmin: guestAdmin.status }));
+  check('snapshotにワールド定義が含まれる',
+    !!(snap.data.world && snap.data.world.islands.length === 5),
+    JSON.stringify(snap.data.world && snap.data.world.islands.map((i) => i.id)));
 
   // 退室
   await act(b, 'leave');

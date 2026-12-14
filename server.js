@@ -10,13 +10,154 @@ const PORT = Number(process.env.PORT || 3000);
 const MAX_PLAYERS = 30;
 // 管理者専用スペクテーターモードを使えるDiscord ID（セッションで判定）
 const ADMIN_DISCORD_ID = '1113729501692698644';
-// 島の配置（クライアントと同一）。各島は同じローカル配置（桟橋が北=-z側、広場が南）
-// を平行移動したもの。船着き場は桟橋の東端、船はその沖（東の海上）に停まる。
-const ISLANDS = [
-  { id: 'home',      name: 'よりみち島', ox: 0,   oz: 0 },
-  { id: 'yunagi',    name: '夕凪島',     ox: 80,  oz: 0 },
-  { id: 'hoshikuzu', name: '星屑島',     ox: -55, oz: -75 },
+// ================= ワールド定義（島・魚。データ駆動） =================
+// 島と魚の定義はサーバーが正本として持ち、GET /api/world とSSEの
+// snapshot／worldイベントでクライアントへ配る。クライアントは受け取った
+// 定義から島・商人・図鑑・魚モデルを組み立てる。
+// 管理者は追加API（/api/admin/world/*）で島・魚をリアルタイムに追加・削除
+// でき、プレイ中の全クライアントへSSEで即時配信される（再起動・再読み込み
+// 不要）。追加分はTurso（fishing_world_defs）に保存され再起動後も残る。
+// 各島は同じローカル配置（桟橋が北=-z側、広場が南）の平行移動で、
+// テーマ色・商人・魚・必要レベルだけが違う。船着き場は桟橋の東端。
+const RARITIES = ['コモン', 'アンコモン', 'レア', 'エピック', 'レジェンダリー', 'ミシック', 'シークレット'];
+const FISH_MODELS = ['fish', 'flat', 'long', 'squid', 'octopus', 'crab', 'boot', 'bear', 'angler', 'round'];
+// 魚定義: value=基本価格 / weight=出現重み / minCm・maxCm=サイズ範囲 /
+// weightCoef: 重さkg = 係数 × (size/100)^3（タイ45cm≈1.5kg、マグロ150cm≈54kg）
+// color/model はクライアントの魚モデル用。
+function fishDef(name, value, weight, minCm, maxCm, rarity, weightCoef, color, model) {
+  return { name, value, weight, minCm, maxCm, rarity, weightCoef, color, model: model || 'fish' };
+}
+const BUILTIN_ISLANDS = [
+  {
+    id: 'home', name: 'よりみち島', icon: '🏝', ox: 0, oz: 0, requiredLevel: 1,
+    merchant: '商人まる', merchantColor: '#2f7d6b', merchantHat: '#ffd166',
+    desc: 'はじまりの島。木の竿・竹の竿が買える',
+    theme: {
+      sand: '#e8d9a0', grass: '#69b96b', path: '#d9c9a3', pierWood: '#9a6b42', pierDark: '#77522f',
+      leaves: ['#4e9e57', '#5da85f', '#74c476'], leafEmissive: '#000000',
+      lamp: '#ffe9a8', stallRoofs: ['#55d6f5', '#ff8fa3'], stallLabels: ['魚買取・釣り具', 'たい焼き'],
+      flowers: ['#ff8fa3', '#ffd166', '#ffffff', '#b197fc'], rock: '#9aa5ad', glow: false,
+    },
+    // よりみち島の基本魚は既存Discord釣りと同一テーブル＋追加4種
+    fish: [
+      fishDef('長靴', 5, 8, 20, 30, 'コモン', 8, '#3f6b4f', 'boot'),
+      fishDef('コハダ', 12, 10, 8, 15, 'コモン', 12, '#c8d4dc'),
+      fishDef('イワシ', 15, 22, 10, 20, 'コモン', 14, '#b8c9d4'),
+      fishDef('アジ', 20, 20, 15, 30, 'コモン', 14, '#8fb6c9'),
+      fishDef('サバ', 25, 16, 20, 40, 'アンコモン', 15, '#4d7fa8'),
+      fishDef('サンマ', 32, 8, 25, 35, 'アンコモン', 12, '#7d94a8', 'long'),
+      fishDef('イカ', 40, 10, 20, 45, 'アンコモン', 10, '#f2c4ce', 'squid'),
+      fishDef('カニ', 60, 8, 10, 25, 'アンコモン', 45, '#e0503c', 'crab'),
+      fishDef('フグ', 70, 6, 20, 40, 'レア', 13, '#f2d16b', 'round'),
+      fishDef('スズキ', 75, 4, 40, 70, 'レア', 15, '#9ab8c4'),
+      fishDef('タイ', 90, 5, 30, 60, 'レア', 16, '#f28ba8'),
+      fishDef('ヒラメ', 100, 3, 40, 80, 'レア', 16, '#c9b18a', 'flat'),
+      fishDef('タコ', 120, 1.5, 30, 70, 'エピック', 16, '#d96a8a', 'octopus'),
+      fishDef('ブリ', 180, 1.2, 60, 100, 'エピック', 16, '#5a8ab0'),
+      fishDef('マグロ', 350, 0.4, 100, 200, 'レジェンダリー', 16, '#2c5f8a'),
+      fishDef('金の魚', 1000, 0.08, 20, 30, 'ミシック', 14, '#ffc93c'),
+      fishDef('伝説のクマ魚', 5000, 0.02, 50, 50, 'シークレット', 20, '#9a6b42', 'bear'),
+    ],
+  },
+  {
+    id: 'yunagi', name: '夕凪島', icon: '🌇', ox: 80, oz: 0, requiredLevel: 3,
+    merchant: '商人ゆう', merchantColor: '#b3543f', merchantHat: '#ffd166',
+    desc: '夕焼け色の島。カーボン竿・水色の竿と高めの魚（Lv3〜）',
+    theme: {
+      sand: '#f2c894', grass: '#7fb069', path: '#e8b98a', pierWood: '#a9744f', pierDark: '#7d4f30',
+      leaves: ['#e8875a', '#f2a65a', '#d96c4f'], leafEmissive: '#000000',
+      lamp: '#ffc98a', stallRoofs: ['#f28c5a', '#d96a8a'], stallLabels: ['魚買取・釣り具', '夕焼け団子'],
+      flowers: ['#ffb26b', '#ff8fa3', '#fff3b0', '#f28c5a'], rock: '#a89890', glow: false,
+    },
+    fish: [
+      fishDef('カサゴ', 30, 22, 15, 30, 'アンコモン', 15, '#c95a4a'),
+      fishDef('メバル', 38, 19, 15, 28, 'アンコモン', 14, '#8a6b4a'),
+      fishDef('ホウボウ', 45, 10, 20, 35, 'アンコモン', 14, '#c96a5a'),
+      fishDef('アカハタ', 55, 14, 25, 45, 'レア', 16, '#e0704a'),
+      fishDef('シマアジ', 85, 10, 25, 50, 'レア', 15, '#a8c8d8'),
+      fishDef('イサキ', 95, 5, 25, 45, 'レア', 15, '#b8a86a'),
+      fishDef('アオリイカ', 120, 7, 25, 50, 'エピック', 10, '#f2e3c2', 'squid'),
+      fishDef('カンパチ', 170, 4.5, 50, 90, 'エピック', 16, '#7fa8b8'),
+      fishDef('キンメダイ', 260, 2, 30, 50, 'レジェンダリー', 15, '#e0503c'),
+      fishDef('クエ', 320, 1, 60, 120, 'レジェンダリー', 18, '#6b7a5a'),
+      fishDef('夕凪タイ', 600, 0.5, 40, 70, 'ミシック', 16, '#f28c5a'),
+    ],
+  },
+  {
+    id: 'hoshikuzu', name: '星屑島', icon: '✨', ox: -55, oz: -75, requiredLevel: 6,
+    merchant: '商人ほし', merchantColor: '#3a3f7d', merchantHat: '#9fe8ff',
+    desc: '夜っぽい深海の島。伝説のクマ竿と深海の魚（Lv6〜）',
+    theme: {
+      sand: '#8d99c4', grass: '#2e4a6b', path: '#5a6b9a', pierWood: '#5a4a6b', pierDark: '#3d3350',
+      leaves: ['#2a6b8a', '#3a5a9a', '#6b4a9a'], leafEmissive: '#14405e',
+      lamp: '#9fe8ff', stallRoofs: ['#6b4a9a', '#2a8ab8'], stallLabels: ['魚買取・釣り具', '星屑飴'],
+      flowers: ['#9fe8ff', '#b197fc', '#ffffff', '#74c0fc'], rock: '#6b7a9a', glow: true,
+    },
+    fish: [
+      fishDef('メンダコ', 40, 20, 15, 25, 'アンコモン', 10, '#f2a65a', 'octopus'),
+      fishDef('ハダカイワシ', 50, 10, 10, 20, 'アンコモン', 12, '#8ab8d8'),
+      fishDef('アンコウ', 60, 16, 40, 80, 'レア', 18, '#6b5a7d', 'angler'),
+      fishDef('デメニギス', 95, 12, 15, 25, 'エピック', 12, '#9fe8ff'),
+      fishDef('チョウチンアンコウ', 140, 5, 30, 60, 'エピック', 16, '#7d5a8a', 'angler'),
+      fishDef('リュウグウノツカイ', 170, 7, 150, 300, 'エピック', 5, '#d8dee8', 'long'),
+      fishDef('ダイオウイカ', 300, 4, 200, 350, 'レジェンダリー', 6, '#b3546b', 'squid'),
+      fishDef('ミツクリザメ', 420, 1.2, 150, 250, 'ミシック', 10, '#c4a8b8'),
+      fishDef('シーラカンス', 480, 2, 120, 180, 'ミシック', 16, '#3a5a7d'),
+      fishDef('星屑クマ魚', 3500, 0.15, 50, 50, 'シークレット', 20, '#6b5a9a', 'bear'),
+    ],
+  },
+  {
+    id: 'sango', name: '珊瑚島', icon: '🪸', ox: 85, oz: -90, requiredLevel: 8,
+    merchant: '商人らら', merchantColor: '#e05a7d', merchantHat: '#ffffff',
+    desc: '珊瑚礁の南国島。高値の熱帯魚が釣れる（Lv8〜）',
+    theme: {
+      sand: '#f7e3b0', grass: '#3fae8a', path: '#f2d8a0', pierWood: '#b08355', pierDark: '#8a6238',
+      leaves: ['#2fbf8f', '#ff8fa3', '#3fae8a'], leafEmissive: '#000000',
+      lamp: '#ffe9a8', stallRoofs: ['#ff8fa3', '#55d6f5'], stallLabels: ['魚買取・釣り具', '珊瑚ソーダ'],
+      flowers: ['#ff8fa3', '#ffb26b', '#ffffff', '#f783ac'], rock: '#d98a9a', glow: false,
+    },
+    fish: [
+      fishDef('ルリスズメダイ', 60, 20, 5, 12, 'アンコモン', 14, '#3a7bd8'),
+      fishDef('クマノミ', 75, 16, 6, 12, 'レア', 14, '#f28c3a'),
+      fishDef('ナンヨウハギ', 120, 12, 15, 30, 'レア', 14, '#2a5ad8'),
+      fishDef('ハタタテダイ', 165, 9, 15, 25, 'エピック', 12, '#f2f2f2', 'flat'),
+      fishDef('ブダイ', 215, 6, 30, 50, 'エピック', 16, '#3ab8a0'),
+      fishDef('ロウニンアジ', 320, 3.5, 60, 110, 'レジェンダリー', 16, '#8ab8c4'),
+      fishDef('ナポレオンフィッシュ', 620, 1.5, 80, 150, 'ミシック', 18, '#5ab87a'),
+      fishDef('珊瑚クマ魚', 7000, 0.1, 50, 50, 'シークレット', 20, '#e05a7d', 'bear'),
+    ],
+  },
+  {
+    id: 'kazan', name: '火山島', icon: '🌋', ox: -95, oz: 55, requiredLevel: 12,
+    merchant: '商人ほむら', merchantColor: '#b83a2f', merchantHat: '#ffd166',
+    desc: '溶岩の島。伝説級の深海魚が眠る（Lv12〜）',
+    theme: {
+      sand: '#6b5a52', grass: '#4a3a34', path: '#8a6a52', pierWood: '#5a4232', pierDark: '#3d2c20',
+      leaves: ['#b84a2f', '#e0703a', '#8a3a2f'], leafEmissive: '#3d1408',
+      lamp: '#ffa94d', stallRoofs: ['#e0503c', '#3d3350'], stallLabels: ['魚買取・釣り具', '溶岩焼き芋'],
+      flowers: ['#ffa94d', '#e0503c', '#ffd166', '#ff8fa3'], rock: '#4a3a34', glow: true,
+    },
+    fish: [
+      fishDef('火山エビ', 80, 20, 10, 20, 'アンコモン', 20, '#e0703a', 'crab'),
+      fishDef('アカマンボウ', 120, 15, 50, 90, 'レア', 14, '#c94a4a', 'round'),
+      fishDef('バラムツ', 180, 11, 80, 140, 'エピック', 12, '#5a4a6b', 'long'),
+      fishDef('オニキンメ', 260, 8, 40, 70, 'エピック', 16, '#d83a3a'),
+      fishDef('ヨロイザメ', 380, 5, 80, 130, 'レジェンダリー', 12, '#7d6b5a'),
+      fishDef('ラブカ', 650, 2.5, 120, 200, 'ミシック', 10, '#8a6b7d', 'long'),
+      fishDef('メガマウス', 1200, 0.8, 300, 500, 'ミシック', 14, '#6b7d8a'),
+      fishDef('火山クマ魚', 12000, 0.08, 50, 50, 'シークレット', 20, '#b83a2f', 'bear'),
+    ],
+  },
 ];
+const BUILTIN_ISLAND_IDS = new Set(BUILTIN_ISLANDS.map((i) => i.id));
+const MAX_ISLANDS = 20;
+const MAX_FISH_PER_ISLAND = 40;
+
+// 管理者が追加した定義（Tursoから読み込む。未設定環境ではメモリのみ）
+let customIslands = []; // 島定義（fish込み）
+let customFish = {}; // islandId -> [魚定義]（既存島への追加分）
+let ISLANDS = [];
+let worldVersion = 1;
 const DOCK_LOCAL = { x: 13.5, z: 1.5 }; // 船に乗れる場所（桟橋東端）
 const BOAT_LOCAL = { x: 18.5, z: -2 }; // 船の停泊位置（海上）
 const DISEMBARK_LOCAL = { x: 13.5, z: 2.5 }; // 到着時に降りる場所
@@ -25,13 +166,20 @@ const dockPoint = (isl) => ({ x: isl.ox + DOCK_LOCAL.x, z: isl.oz + DOCK_LOCAL.z
 const boatPoint = (isl) => ({ x: isl.ox + BOAT_LOCAL.x, z: isl.oz + BOAT_LOCAL.z });
 const disembarkPoint = (isl) => ({ x: isl.ox + DISEMBARK_LOCAL.x, z: isl.oz + DISEMBARK_LOCAL.z });
 // 歩行可能範囲（矩形の和集合）: 各島の桟橋 + 広場。海は歩けない（航海中を除く）。
-const WALK_RECTS = [];
-for (const isl of ISLANDS) {
-  WALK_RECTS.push({ island: isl.id, pier: true, minX: isl.ox - 15.5, maxX: isl.ox + 15.5, minZ: isl.oz - 0.2, maxZ: isl.oz + 5 });
-  WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox - 18, maxX: isl.ox + 18, minZ: isl.oz + 5, maxZ: isl.oz + 24 });
+let WALK_RECTS = [];
+function rebuildWorld() {
+  ISLANDS = BUILTIN_ISLANDS.concat(customIslands).map((isl) => ({
+    ...isl,
+    fish: (isl.fish || []).concat(customFish[isl.id] || []),
+  }));
+  WALK_RECTS = [];
+  for (const isl of ISLANDS) {
+    WALK_RECTS.push({ island: isl.id, pier: true, minX: isl.ox - 15.5, maxX: isl.ox + 15.5, minZ: isl.oz - 0.2, maxZ: isl.oz + 5 });
+    WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox - 18, maxX: isl.ox + 18, minZ: isl.oz + 5, maxZ: isl.oz + 24 });
+  }
 }
+rebuildWorld();
 const MAX_MOVE_SPEED = 8.6; // units/sec（走行7.2＋猶予）
-
 function inRect(x, z, r) {
   return x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
 }
@@ -64,52 +212,143 @@ function normalizeAngle(a) {
   while (a < -Math.PI) a += Math.PI * 2;
   return a;
 }
+function allFishDefs() {
+  return ISLANDS.flatMap((isl) => isl.fish);
+}
+function worldDef() {
+  return { version: worldVersion, islands: ISLANDS };
+}
+
+// ---- ワールド定義の検証（不正な定義でクライアントを壊さない） ----
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+function validHex(v, fallback) {
+  return (typeof v === 'string' && HEX_RE.test(v)) ? v.toLowerCase() : fallback;
+}
+function validHexList(v, fallback) {
+  if (!Array.isArray(v)) return fallback.slice();
+  const out = v.filter((c) => typeof c === 'string' && HEX_RE.test(c))
+    .slice(0, 6).map((c) => c.toLowerCase());
+  return out.length ? out : fallback.slice();
+}
+const DEFAULT_THEME = {
+  sand: '#e8d9a0', grass: '#69b96b', path: '#d9c9a3', pierWood: '#9a6b42', pierDark: '#77522f',
+  leaves: ['#4e9e57', '#5da85f', '#74c476'], leafEmissive: '#000000',
+  lamp: '#ffe9a8', stallRoofs: ['#55d6f5', '#ff8fa3'], stallLabels: ['魚買取・釣り具', '屋台'],
+  flowers: ['#ff8fa3', '#ffd166', '#ffffff', '#b197fc'], rock: '#9aa5ad', glow: false,
+};
+function sanitizeTheme(raw) {
+  const t = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  const labels = Array.isArray(t.stallLabels) ? t.stallLabels : [];
+  return {
+    sand: validHex(t.sand, DEFAULT_THEME.sand),
+    grass: validHex(t.grass, DEFAULT_THEME.grass),
+    path: validHex(t.path, DEFAULT_THEME.path),
+    pierWood: validHex(t.pierWood, DEFAULT_THEME.pierWood),
+    pierDark: validHex(t.pierDark, DEFAULT_THEME.pierDark),
+    leaves: validHexList(t.leaves, DEFAULT_THEME.leaves),
+    leafEmissive: validHex(t.leafEmissive, DEFAULT_THEME.leafEmissive),
+    lamp: validHex(t.lamp, DEFAULT_THEME.lamp),
+    stallRoofs: validHexList(t.stallRoofs, DEFAULT_THEME.stallRoofs),
+    stallLabels: [
+      sanitizeText(labels[0], 12) || DEFAULT_THEME.stallLabels[0],
+      sanitizeText(labels[1], 12) || DEFAULT_THEME.stallLabels[1],
+    ],
+    flowers: validHexList(t.flowers, DEFAULT_THEME.flowers),
+    rock: validHex(t.rock, DEFAULT_THEME.rock),
+    glow: t.glow === true,
+  };
+}
+// 魚定義の検証。OKなら正規化した定義、NGなら {error}
+function validateFishDef(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: '魚の定義が不正です' };
+  const name = sanitizeText(raw.name, 20);
+  if (!name) return { error: '魚の名前が必要です' };
+  const value = Math.floor(Number(raw.value));
+  if (!Number.isFinite(value) || value < 1 || value > 100000) {
+    return { error: '魚の基本価格は1〜100000で指定してね' };
+  }
+  const weight = Number(raw.weight);
+  if (!Number.isFinite(weight) || weight < 0.01 || weight > 100) {
+    return { error: '魚の出現重みは0.01〜100で指定してね' };
+  }
+  const minCm = Math.floor(Number(raw.minCm));
+  const maxCm = Math.floor(Number(raw.maxCm));
+  if (!Number.isFinite(minCm) || !Number.isFinite(maxCm)
+      || minCm < 1 || maxCm < minCm || maxCm > 2000) {
+    return { error: '魚のサイズ範囲が不正です' };
+  }
+  const rarity = RARITIES.includes(raw.rarity) ? raw.rarity : null;
+  if (!rarity) return { error: `レアリティは ${RARITIES.join('/')} のどれかで指定してね` };
+  let weightCoef = Number(raw.weightCoef);
+  if (!Number.isFinite(weightCoef)) weightCoef = 14;
+  weightCoef = Math.max(0.1, Math.min(100, weightCoef));
+  return {
+    def: {
+      name, value, weight, minCm, maxCm, rarity, weightCoef,
+      color: validHex(raw.color, '#9fc6d8'),
+      model: FISH_MODELS.includes(raw.model) ? raw.model : 'fish',
+    },
+  };
+}
+// 島定義の検証。opts.excludeId は更新時に自分自身との重なり判定を除くため
+function validateIslandDef(raw, opts = {}) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: '島の定義が不正です' };
+  const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  if (!/^[a-z][a-z0-9_-]{1,31}$/.test(id)) {
+    return { error: '島IDは英小文字で始まる英数字・-_（2〜32文字）で指定してね' };
+  }
+  const name = sanitizeText(raw.name, 20);
+  if (!name) return { error: '島の名前が必要です' };
+  const ox = Number(raw.ox);
+  const oz = Number(raw.oz);
+  if (!Number.isFinite(ox) || !Number.isFinite(oz)
+      || Math.abs(ox) > 400 || Math.abs(oz) > 400) {
+    return { error: '島の座標は±400以内で指定してね' };
+  }
+  for (const isl of ISLANDS) {
+    if (isl.id === opts.excludeId) continue;
+    if (Math.hypot(isl.ox - ox, isl.oz - oz) < 45) {
+      return { error: `${isl.name}と近すぎるよ（中心間45以上離してね）` };
+    }
+  }
+  let requiredLevel = Math.floor(Number(raw.requiredLevel));
+  if (!Number.isFinite(requiredLevel)) requiredLevel = 1;
+  requiredLevel = Math.max(1, Math.min(50, requiredLevel));
+  const rawFish = Array.isArray(raw.fish) ? raw.fish : [];
+  if (rawFish.length < 1 || rawFish.length > MAX_FISH_PER_ISLAND) {
+    return { error: `魚は1〜${MAX_FISH_PER_ISLAND}種で指定してね` };
+  }
+  const fish = [];
+  const names = new Set();
+  for (const rf of rawFish) {
+    const v = validateFishDef(rf);
+    if (v.error) return v;
+    if (names.has(v.def.name)) return { error: `魚の名前が重複してるよ: ${v.def.name}` };
+    names.add(v.def.name);
+    fish.push(v.def);
+  }
+  return {
+    def: {
+      id, name,
+      icon: sanitizeText(raw.icon, 4) || '🏝',
+      ox: Math.round(ox * 10) / 10, oz: Math.round(oz * 10) / 10,
+      requiredLevel,
+      merchant: sanitizeText(raw.merchant, 12) || '商人',
+      merchantColor: validHex(raw.merchantColor, '#2f7d6b'),
+      merchantHat: validHex(raw.merchantHat, '#ffd166'),
+      desc: sanitizeText(raw.desc, 60) || '',
+      theme: sanitizeTheme(raw.theme),
+      fish,
+    },
+  };
+}
+
 const HOOK_WINDOW_MS = 1200;
 const HOOK_GRACE_MS = 300;
 const BITE_MIN_MS = Number(process.env.FISHING_BITE_MIN_MS || 2500);
 const BITE_MAX_MS = Number(process.env.FISHING_BITE_MAX_MS || 7000);
 const BODY_LIMIT = 4096;
 
-// 魚テーブル: [名前, 基本価格, 出現重み, 最小cm, 最大cm, レアリティ, 重さ係数]
-// 重さkg = 係数 × (size/100)^3（タイ45cm≈1.5kg、マグロ150cm≈54kg）
-// よりみち島は既存Discord釣りと同一。夕凪島は期待値約1.9倍、星屑島は約3倍に調整。
-const FISH_POOLS = {
-  home: [
-    ['長靴', 5, 8, 20, 30, 'コモン', 8],
-    ['イワシ', 15, 22, 10, 20, 'コモン', 14],
-    ['アジ', 20, 20, 15, 30, 'コモン', 14],
-    ['サバ', 25, 16, 20, 40, 'アンコモン', 15],
-    ['イカ', 40, 10, 20, 45, 'アンコモン', 10],
-    ['カニ', 60, 8, 10, 25, 'アンコモン', 45],
-    ['フグ', 70, 6, 20, 40, 'レア', 13],
-    ['タイ', 90, 5, 30, 60, 'レア', 16],
-    ['ヒラメ', 100, 3, 40, 80, 'レア', 16],
-    ['タコ', 120, 1.5, 30, 70, 'エピック', 16],
-    ['マグロ', 350, 0.4, 100, 200, 'レジェンダリー', 16],
-    ['金の魚', 1000, 0.08, 20, 30, 'ミシック', 14],
-    ['伝説のクマ魚', 5000, 0.02, 50, 50, 'シークレット', 20],
-  ],
-  yunagi: [
-    ['カサゴ', 30, 22, 15, 30, 'アンコモン', 15],
-    ['メバル', 38, 19, 15, 28, 'アンコモン', 14],
-    ['アカハタ', 55, 14, 25, 45, 'レア', 16],
-    ['シマアジ', 85, 10, 25, 50, 'レア', 15],
-    ['アオリイカ', 120, 7, 25, 50, 'エピック', 10],
-    ['カンパチ', 170, 4.5, 50, 90, 'エピック', 16],
-    ['キンメダイ', 260, 2, 30, 50, 'レジェンダリー', 15],
-    ['夕凪タイ', 600, 0.5, 40, 70, 'ミシック', 16],
-  ],
-  hoshikuzu: [
-    ['メンダコ', 40, 20, 15, 25, 'アンコモン', 10],
-    ['アンコウ', 60, 16, 40, 80, 'レア', 18],
-    ['デメニギス', 95, 12, 15, 25, 'エピック', 12],
-    ['リュウグウノツカイ', 170, 7, 150, 300, 'エピック', 5],
-    ['ダイオウイカ', 300, 4, 200, 350, 'レジェンダリー', 6],
-    ['シーラカンス', 480, 2, 120, 180, 'ミシック', 16],
-    ['星屑クマ魚', 3500, 0.15, 50, 50, 'シークレット', 20],
-  ],
-};
-const FISH = [...FISH_POOLS.home, ...FISH_POOLS.yunagi, ...FISH_POOLS.hoshikuzu];
 // 変異（旧・品種）: [名前, 価格倍率, 出現重み%]
 const VARIANTS = [
   ['なし', 1.0, 68],
@@ -157,27 +396,30 @@ const COLORS = [
 const STAMPS = ['👍', '🎣', '🎉', '😆', '👏', '🐟', '✨', '💦'];
 
 function drawFish(luck = 0, islandId = 'home') {
-  const pool = FISH_POOLS[islandId] || FISH_POOLS.home;
+  const isl = islandById(islandId) || islandById('home');
+  const pool = (isl && isl.fish && isl.fish.length) ? isl.fish : BUILTIN_ISLANDS[0].fish;
   const luckMult = 1 + Math.max(0, luck) / 100;
   // Luckは基本価格90以上の魚（レア以上）の出現重みに乗算
-  const weights = pool.map((f) => f[2] * (f[1] >= 90 ? luckMult : 1));
+  const weights = pool.map((f) => f.weight * (f.value >= 90 ? luckMult : 1));
   const totalW = weights.reduce((sum, w) => sum + w, 0);
   let r = Math.random() * totalW;
-  let fish = pool[0];
-  for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { fish = pool[i]; break; } }
-  const [name, value, , lo, hi, rarity, weightCoef] = fish;
+  let def = pool[0];
+  for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { def = pool[i]; break; } }
+  const lo = def.minCm, hi = def.maxCm;
   const size = lo + Math.floor(Math.random() * (hi - lo + 1));
   const totalV = VARIANTS.reduce((sum, v) => sum + v[2], 0);
   let rv = Math.random() * totalV;
   let variant = VARIANTS[0];
   for (const v of VARIANTS) { rv -= v[2]; if (rv <= 0) { variant = v; break; } }
   const sizeFactor = 0.7 + ((size - lo) / Math.max(1, hi - lo)) * 0.9;
-  const price = Math.max(1, Math.round(value * sizeFactor * variant[1]));
-  const weightKg = Math.max(0.01, Math.round(weightCoef * (size / 100) ** 3 * 1000) / 1000);
+  const price = Math.max(1, Math.round(def.value * sizeFactor * variant[1]));
+  const weightKg = Math.max(0.01, Math.round(def.weightCoef * (size / 100) ** 3 * 1000) / 1000);
   const xp = Math.round(5 + price / 20);
   return {
-    name, value, size, sizeFactor: Math.round(sizeFactor * 100) / 100,
-    rarity, weightKg, xp,
+    name: def.name, value: def.value, size,
+    sizeFactor: Math.round(sizeFactor * 100) / 100,
+    rarity: def.rarity, weightKg, xp,
+    color: def.color, model: def.model,
     variant: variant[0], variantMult: variant[1],
     mutation: variant[0], mutationMult: variant[1],
     price,
@@ -273,7 +515,8 @@ function clearTimers(p) {
 // 航海の終了（到着タイマー／到着申告のどちらでも一度だけ）
 function finishSail(p) {
   if (!p.sailing) return false;
-  const dest = islandById(p.sailing.toIsland);
+  // 航海中に目的地の島が削除されていたらよりみち島へ上陸させる
+  const dest = islandById(p.sailing.toIsland) || islandById('home');
   if (p.sailTimer) clearTimeout(p.sailTimer);
   p.sailTimer = null;
   p.sailing = null;
@@ -1056,14 +1299,15 @@ async function walletInit(store, user, body) {
     let movedFish = 0;
     for (const raw of legacyBag) {
       if (!raw || typeof raw !== 'object') continue;
-      const cat = FISH.find((f) => f[0] === raw.name);
+      const cat = allFishDefs().find((f) => f.name === raw.name);
       if (!cat) continue;
-      const maxPrice = Math.ceil(cat[1] * 1.6 * 10);
+      const maxPrice = Math.ceil(cat.value * 1.6 * 10);
       const price = Math.max(1, Math.min(maxPrice, Math.floor(Number(raw.price) || 0)));
       if (!price) continue;
       const fish = {
-        name: cat[0], value: cat[1], rarity: cat[5],
-        size: Math.max(cat[3], Math.min(cat[4], Math.floor(Number(raw.size) || cat[3]))),
+        name: cat.name, value: cat.value, rarity: cat.rarity,
+        color: cat.color, model: cat.model,
+        size: Math.max(cat.minCm, Math.min(cat.maxCm, Math.floor(Number(raw.size) || cat.minCm))),
         sizeFactor: Number(raw.sizeFactor) || 1,
         weightKg: Number(raw.weightKg) || 0.1,
         variant: sanitizeText(raw.variant || raw.mutation || 'なし', 8) || 'なし',
@@ -1101,6 +1345,175 @@ function coinSyncAuth(req) {
   const b = Buffer.from(secret);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return 'bad';
   return 'ok';
+}
+
+
+// ================= ワールド定義の保存・リアルタイム追加 =================
+// 追加した島・魚はTurso（fishing_world_defs）に保存し、再起動後も残る。
+// テスト用メモリストア（FISHING_WALLET_STORE=memory）ではメモリに保持。
+// どちらも無い環境（ゲスト開発）ではメモリのみで、再起動で消える。
+const memoryWorldStore = { islands: new Map(), fish: new Map() }; // fish: islandId\nname -> {islandId, def}
+let worldTableReady = null;
+function ensureWorldTable(cfg) {
+  if (!worldTableReady) {
+    worldTableReady = tursoExec(cfg,
+      `CREATE TABLE IF NOT EXISTS fishing_world_defs (
+         kind TEXT, id TEXT, def_json TEXT, updated_at INTEGER,
+         PRIMARY KEY (kind, id)
+       )`, [])
+      .catch((err) => { worldTableReady = null; throw err; });
+  }
+  return worldTableReady;
+}
+function worldStoreKind(cfg) {
+  if ((process.env.FISHING_WALLET_STORE || '').trim() === 'memory') return 'memory';
+  return cfg.configured ? 'turso' : 'volatile';
+}
+async function worldStoreLoad(cfg) {
+  const kind = worldStoreKind(cfg);
+  if (kind === 'turso') {
+    await ensureWorldTable(cfg);
+    const out = await tursoExec(cfg,
+      'SELECT kind, id, def_json FROM fishing_world_defs', []);
+    const islands = [];
+    const fish = {};
+    for (const [k, id, json] of out.rows) {
+      let def = null;
+      try { def = JSON.parse(json); } catch (_) { continue; }
+      if (k === 'island') islands.push(def);
+      else if (k === 'fish' && def && def.islandId && def.fish) {
+        (fish[def.islandId] = fish[def.islandId] || []).push(def.fish);
+      }
+    }
+    return { islands, fish };
+  }
+  const fish = {};
+  for (const rec of memoryWorldStore.fish.values()) {
+    (fish[rec.islandId] = fish[rec.islandId] || []).push(rec.def);
+  }
+  return { islands: [...memoryWorldStore.islands.values()], fish };
+}
+async function worldStorePutIsland(cfg, def) {
+  const kind = worldStoreKind(cfg);
+  if (kind === 'turso') {
+    await ensureWorldTable(cfg);
+    await tursoExec(cfg,
+      `INSERT INTO fishing_world_defs (kind, id, def_json, updated_at)
+       VALUES ('island', ?, ?, ?)
+       ON CONFLICT(kind, id) DO UPDATE SET
+         def_json = excluded.def_json, updated_at = excluded.updated_at`,
+      [def.id, JSON.stringify(def), Date.now()]);
+  } else {
+    memoryWorldStore.islands.set(def.id, def);
+  }
+}
+async function worldStoreDeleteIsland(cfg, id) {
+  const kind = worldStoreKind(cfg);
+  if (kind === 'turso') {
+    await ensureWorldTable(cfg);
+    await tursoExec(cfg,
+      "DELETE FROM fishing_world_defs WHERE kind = 'island' AND id = ?", [id]);
+    await tursoExec(cfg,
+      "DELETE FROM fishing_world_defs WHERE kind = 'fish' AND id LIKE ?",
+      [id + '\n%']);
+  } else {
+    memoryWorldStore.islands.delete(id);
+    for (const key of [...memoryWorldStore.fish.keys()]) {
+      if (key.startsWith(id + '\n')) memoryWorldStore.fish.delete(key);
+    }
+  }
+}
+async function worldStorePutFish(cfg, islandId, def) {
+  const kind = worldStoreKind(cfg);
+  const key = islandId + '\n' + def.name;
+  if (kind === 'turso') {
+    await ensureWorldTable(cfg);
+    await tursoExec(cfg,
+      `INSERT INTO fishing_world_defs (kind, id, def_json, updated_at)
+       VALUES ('fish', ?, ?, ?)
+       ON CONFLICT(kind, id) DO UPDATE SET
+         def_json = excluded.def_json, updated_at = excluded.updated_at`,
+      [key, JSON.stringify({ islandId, fish: def }), Date.now()]);
+  } else {
+    memoryWorldStore.fish.set(key, { islandId, def });
+  }
+}
+async function worldStoreDeleteFish(cfg, islandId, name) {
+  const kind = worldStoreKind(cfg);
+  const key = islandId + '\n' + name;
+  if (kind === 'turso') {
+    await ensureWorldTable(cfg);
+    await tursoExec(cfg,
+      "DELETE FROM fishing_world_defs WHERE kind = 'fish' AND id = ?", [key]);
+  } else {
+    memoryWorldStore.fish.delete(key);
+  }
+}
+
+// 保存済み定義の読み込み（起動時＋初回API時。不正な定義は読み飛ばす）
+let worldLoadPromise = null;
+function ensureWorldLoaded() {
+  if (!worldLoadPromise) {
+    worldLoadPromise = (async () => {
+      const cfg = authConfig();
+      if (worldStoreKind(cfg) !== 'turso') return;
+      try {
+        const loaded = await worldStoreLoad(cfg);
+        const islands = [];
+        for (const raw of loaded.islands) {
+          if (BUILTIN_ISLAND_IDS.has(raw && raw.id)) continue;
+          // 重なり判定は読み込み済み分も含めて行うため一時的に差し替える
+          const prevCustom = customIslands;
+          customIslands = islands;
+          rebuildWorld();
+          const v = validateIslandDef(raw, { excludeId: raw.id });
+          customIslands = prevCustom;
+          if (v.error) {
+            console.error('world def skipped (island):', v.error);
+            continue;
+          }
+          islands.push(v.def);
+        }
+        customIslands = islands.slice(0, Math.max(0, MAX_ISLANDS - BUILTIN_ISLANDS.length));
+        const fish = {};
+        rebuildWorld();
+        for (const [islandId, list] of Object.entries(loaded.fish || {})) {
+          if (!islandById(islandId)) continue;
+          const existing = new Set(allFishDefs().map((f) => f.name));
+          for (const raw of list) {
+            const v = validateFishDef(raw);
+            if (v.error || existing.has(v.def.name)) continue;
+            existing.add(v.def.name);
+            (fish[islandId] = fish[islandId] || []).push(v.def);
+          }
+        }
+        customFish = fish;
+        rebuildWorld();
+        worldVersion += 1;
+      } catch (err) {
+        // DB障害時は組み込み定義だけで続行（ゲームは止めない）
+        console.error('world def load failed:', String(err && err.message || err).slice(0, 80));
+        customIslands = [];
+        customFish = {};
+        rebuildWorld();
+      }
+    })();
+  }
+  return worldLoadPromise;
+}
+
+// 定義変更を全クライアントへ即時配信（再読み込みなしで島が出現する）
+function broadcastWorld(changed) {
+  worldVersion += 1;
+  broadcast('world', { ...worldDef(), changed: changed || null });
+}
+
+// 管理者認証：管理者のDiscordセッション、または共有秘密（COIN_SYNC_SECRET）
+function adminAuth(req) {
+  const cfg = authConfig();
+  const user = cfg.configured ? sessionUser(req) : null;
+  if (user && user.id === ADMIN_DISCORD_ID) return true;
+  return coinSyncAuth(req) === 'ok';
 }
 
 // セーブJSONの検証（主要フィールドの型チェック程度）
@@ -1322,10 +1735,153 @@ const server = http.createServer(async (req, res) => {
              save_json = excluded.save_json,
              updated_at = excluded.updated_at`,
           [user.id, user.name, JSON.stringify(save), updatedAt]);
+        if (Number.isFinite(save.level)) {
+          for (const q of players.values()) {
+            if (q.discordId === user.id) q.level = validLevel(save.level);
+          }
+        }
         return sendJson(res, 200, { ok: true, updatedAt });
       } catch (_) {
         return sendJson(res, 500, { ok: false, error: '保存できませんでした' });
       }
+    }
+
+    // ---- ワールド定義（島・魚）の配信とリアルタイム追加 ----
+    if (req.method === 'GET' && url.pathname === '/api/world') {
+      await ensureWorldLoaded();
+      return sendJson(res, 200, { ok: true, ...worldDef() });
+    }
+    if (url.pathname.startsWith('/api/admin/world')) {
+      await ensureWorldLoaded();
+      if (!adminAuth(req)) {
+        return sendJson(res, 403, { ok: false, error: '管理者だけが使える' });
+      }
+      const cfg = authConfig();
+      try {
+        // 島の追加・更新（組み込み島は上書き不可。既存の追加島は更新になる）
+        if (req.method === 'POST' && url.pathname === '/api/admin/world/islands') {
+          const raw = await readRawBody(req, SAVE_BODY_LIMIT);
+          let body;
+          try { body = JSON.parse(raw); } catch (_) {
+            return sendJson(res, 400, { ok: false, error: 'bad json' });
+          }
+          const defRaw = (body && body.island) || body;
+          if (defRaw && BUILTIN_ISLAND_IDS.has(defRaw.id)) {
+            return sendJson(res, 409, { ok: false, error: '組み込み島は上書きできない' });
+          }
+          const isUpdate = !!(defRaw && customIslands.some((i) => i.id === defRaw.id));
+          if (!isUpdate && ISLANDS.length >= MAX_ISLANDS) {
+            return sendJson(res, 409, { ok: false, error: `島は最大${MAX_ISLANDS}まで` });
+          }
+          const v = validateIslandDef(defRaw, { excludeId: defRaw && defRaw.id });
+          if (v.error) return sendJson(res, 400, { ok: false, error: v.error });
+          // 魚名は全島で一意（図鑑が名前キーなため）
+          const otherNames = new Set(
+            ISLANDS.filter((i) => i.id !== v.def.id)
+              .flatMap((i) => i.fish.map((f) => f.name)));
+          const dup = v.def.fish.find((f) => otherNames.has(f.name));
+          if (dup) {
+            return sendJson(res, 409, { ok: false, error: `魚の名前が既存と重複してるよ: ${dup.name}` });
+          }
+          await worldStorePutIsland(cfg, v.def);
+          customIslands = customIslands.filter((i) => i.id !== v.def.id).concat([v.def]);
+          rebuildWorld();
+          broadcastWorld({ type: isUpdate ? 'island-updated' : 'island-added', islandId: v.def.id, name: v.def.name });
+          return sendJson(res, 200, { ok: true, island: islandById(v.def.id), version: worldVersion });
+        }
+        // 魚の追加（既存島へ）
+        if (req.method === 'POST' && url.pathname === '/api/admin/world/fish') {
+          const raw = await readRawBody(req, SAVE_BODY_LIMIT);
+          let body;
+          try { body = JSON.parse(raw); } catch (_) {
+            return sendJson(res, 400, { ok: false, error: 'bad json' });
+          }
+          const islandId = body && typeof body.islandId === 'string' ? body.islandId : '';
+          const isl = islandById(islandId);
+          if (!isl) return sendJson(res, 404, { ok: false, error: 'その島はないよ' });
+          if (isl.fish.length >= MAX_FISH_PER_ISLAND) {
+            return sendJson(res, 409, { ok: false, error: `魚は1島${MAX_FISH_PER_ISLAND}種まで` });
+          }
+          const v = validateFishDef(body && body.fish);
+          if (v.error) return sendJson(res, 400, { ok: false, error: v.error });
+          if (allFishDefs().some((f) => f.name === v.def.name)) {
+            return sendJson(res, 409, { ok: false, error: `魚の名前が既存と重複してるよ: ${v.def.name}` });
+          }
+          await worldStorePutFish(cfg, islandId, v.def);
+          (customFish[islandId] = customFish[islandId] || []).push(v.def);
+          rebuildWorld();
+          broadcastWorld({ type: 'fish-added', islandId, name: v.def.name });
+          return sendJson(res, 200, { ok: true, fish: v.def, islandId, version: worldVersion });
+        }
+        // 島の削除（組み込み島は削除不可）
+        const islandDel = /^\/api\/admin\/world\/islands\/([a-z0-9_-]+)$/.exec(url.pathname);
+        if (req.method === 'DELETE' && islandDel) {
+          const id = islandDel[1];
+          if (BUILTIN_ISLAND_IDS.has(id)) {
+            return sendJson(res, 403, { ok: false, error: '組み込み島は削除できない' });
+          }
+          if (!customIslands.some((i) => i.id === id)) {
+            return sendJson(res, 404, { ok: false, error: 'その島はないよ' });
+          }
+          const removed = islandById(id);
+          await worldStoreDeleteIsland(cfg, id);
+          customIslands = customIslands.filter((i) => i.id !== id);
+          delete customFish[id];
+          rebuildWorld();
+          // その島にいる人・航海中の人はよりみち島へ戻す（宙に浮かせない）
+          const home = islandById('home');
+          const spot = disembarkPoint(home);
+          for (const p of players.values()) {
+            const hit = islandAt(p.x, p.z);
+            const sailingThere = p.sailing && p.sailing.toIsland === id;
+            if (sailingThere) {
+              if (p.sailTimer) clearTimeout(p.sailTimer);
+              p.sailTimer = null;
+              p.sailing = null;
+            }
+            if (sailingThere || (!hit && !p.sailing) || (hit && hit.island.id === id)) {
+              if (p.state !== 'idle') setIdle(p);
+              p.x = spot.x; p.z = spot.z;
+              p.moving = false; p.running = false;
+              p.lastMoveAt = Date.now();
+              broadcast('state', publicPlayer(p));
+            }
+          }
+          broadcastWorld({ type: 'island-removed', islandId: id, name: removed ? removed.name : id });
+          return sendJson(res, 200, { ok: true, removed: id, version: worldVersion });
+        }
+        // 魚の削除（追加分のみ。組み込み魚は削除不可）
+        if (req.method === 'DELETE' && url.pathname === '/api/admin/world/fish') {
+          const raw = await readRawBody(req, BODY_LIMIT);
+          let body;
+          try { body = JSON.parse(raw); } catch (_) {
+            return sendJson(res, 400, { ok: false, error: 'bad json' });
+          }
+          const islandId = body && typeof body.islandId === 'string' ? body.islandId : '';
+          const name = body && typeof body.name === 'string' ? body.name : '';
+          const isl = islandById(islandId);
+          if (!isl) return sendJson(res, 404, { ok: false, error: 'その島はないよ' });
+          const added = customFish[islandId] || [];
+          if (!added.some((f) => f.name === name)) {
+            const builtin = isl.fish.some((f) => f.name === name);
+            return sendJson(res, builtin ? 403 : 404, {
+              ok: false,
+              error: builtin ? '組み込みの魚は削除できない' : 'その魚はないよ',
+            });
+          }
+          await worldStoreDeleteFish(cfg, islandId, name);
+          customFish[islandId] = added.filter((f) => f.name !== name);
+          rebuildWorld();
+          broadcastWorld({ type: 'fish-removed', islandId, name });
+          return sendJson(res, 200, { ok: true, removed: name, islandId, version: worldVersion });
+        }
+      } catch (err) {
+        if (err && err.status === 413) {
+          return sendJson(res, 413, { ok: false, error: '定義が大きすぎます' });
+        }
+        return sendJson(res, 500, { ok: false, error: 'ワールド定義の保存に失敗しました' });
+      }
+      return sendJson(res, 404, { ok: false, error: 'not found' });
     }
 
     // ---- コイン統一（財布・売却・購入・Bot同期） ----
@@ -1439,6 +1995,7 @@ const server = http.createServer(async (req, res) => {
       p.lastSeen = Date.now();
       sendTo(p, 'snapshot', {
         you: p.id,
+        world: worldDef(),
         // スペクテーターは本人以外に見せない
         players: [...players.values()]
           .filter((q) => !q.spectator || q.id === p.id).map(publicPlayer),
@@ -1452,6 +2009,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/join') {
+      await ensureWorldLoaded();
       const body = await readBody(req);
       // 認証設定済み環境ではログイン必須。名前はクライアント申告を使わず
       // セッションのDiscord表示名で固定する（改変クライアントでの迂回防止）。
@@ -1483,6 +2041,23 @@ const server = http.createServer(async (req, res) => {
         x = cx; z = cz;
         if ([...players.values()].every((q) => Math.hypot(q.x - cx, q.z - cz) > 1.8)) break;
       }
+      // レベル判定の種：ログイン中はTursoセーブ内のレベルを優先する
+      // （読めなければクライアント申告。以後のレベルアップはprofile同期と
+      // セーブ保存でサーバー側の値も更新される）
+      let joinLevel = validLevel(body.level);
+      if (session && cfg.configured) {
+        try {
+          await ensureAccountsTable(cfg);
+          const out = await tursoExec(cfg,
+            'SELECT save_json FROM fishing_accounts WHERE discord_id = ?',
+            [session.id]);
+          const row = out.rows[0];
+          if (row && row[0]) {
+            const saved = JSON.parse(row[0]);
+            if (saved && Number.isFinite(saved.level)) joinLevel = validLevel(saved.level);
+          }
+        } catch (_) { /* DB障害時は申告値で続行 */ }
+      }
       const p = {
         id: crypto.randomBytes(6).toString('hex'),
         token: crypto.randomBytes(16).toString('hex'),
@@ -1491,7 +2066,7 @@ const server = http.createServer(async (req, res) => {
         discordId: session ? session.id : null,
         name, color, x, z, rotY: 0, moving: false, running: false,
         state: 'idle', fish: null, bobber: null,
-        rodId: validRodId(body.rodId), level: validLevel(body.level), shakeCount: 0,
+        rodId: validRodId(body.rodId), level: joinLevel, shakeCount: 0,
         boatId: validBoatId(body.boatId), sailing: null, sailTimer: null, spectator: false,
         biteAt: 0, hookAt: 0, sse: null, lastSeen: Date.now(),
         lastMoveAt: Date.now(), rate: {},
@@ -1503,6 +2078,7 @@ const server = http.createServer(async (req, res) => {
         ok: true, playerId: p.id, token: p.token, name: p.name, color: p.color,
         x: p.x, z: p.z, rotY: p.rotY, rodId: p.rodId, level: p.level,
         boatId: p.boatId, island: 'home',
+        worldVersion,
         isAdmin: p.discordId === ADMIN_DISCORD_ID,
       });
     }
@@ -1705,6 +2281,18 @@ const server = http.createServer(async (req, res) => {
         if (!castIsland) {
           return sendJson(res, 409, { ok: false, error: '桟橋へ行こう' });
         }
+        // 島ごとの必要レベル：足りないと全く釣れない（移動と商人は可）。
+        // 判定はサーバーが把握するレベル（入室時にセーブから種付けし、
+        // profile同期・セーブ保存で更新）で行い、キャスト申告では上げない。
+        if ((p.level || 1) < (castIsland.requiredLevel || 1)) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: `${castIsland.name}ではLv${castIsland.requiredLevel}から釣れるよ`,
+            requiredLevel: castIsland.requiredLevel,
+            level: p.level || 1,
+            island: castIsland.id,
+          });
+        }
         if (!rateOk(p, 'cast', 800)) return sendJson(res, 429, { ok: false, error: 'too fast' });
         // 竿・餌・パワーはカタログで検証（不正IDは初期竿／餌なしにフォールバック）
         const rodId = validRodId(body.rodId);
@@ -1715,7 +2303,6 @@ const server = http.createServer(async (req, res) => {
         if (!Number.isFinite(power)) power = 50;
         power = Math.max(0, Math.min(100, power));
         p.rodId = rodId;
-        if (body.level !== undefined) p.level = validLevel(body.level);
         p.castRod = rod;
         p.castResilience = rod.resilience + bait.resilience;
         const luck = rod.luck + bait.luck + (power >= 75 ? 10 : 0); // 遠投ボーナス
@@ -1870,13 +2457,20 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (require.main === module) {
-  server.listen(PORT, () => {
-    console.log(`yorimichi-fishing listening on :${PORT}`);
+  ensureWorldLoaded().finally(() => {
+    server.listen(PORT, () => {
+      console.log(`yorimichi-fishing listening on :${PORT}`);
+    });
   });
 }
 module.exports = {
-  server, drawFish, FISH, FISH_POOLS, VARIANTS, RODS, BAITS, BOATS, ISLANDS,
-  WALK_RECTS, inWalkArea, clampToWalkArea, islandAt, islandAtPier,
+  server, drawFish, VARIANTS, RODS, BAITS, BOATS,
+  BUILTIN_ISLANDS, RARITIES, FISH_MODELS,
+  get ISLANDS() { return ISLANDS; },
+  get WALK_RECTS() { return WALK_RECTS; },
+  get FISH() { return allFishDefs(); },
+  worldDef, validateIslandDef, validateFishDef, ensureWorldLoaded,
+  inWalkArea, clampToWalkArea, islandAt, islandAtPier, islandById,
   authConfig, signSession, verifySession, validateSaveData,
   walletSell, walletBuy, walletInit, walletView, memoryStore, BAG_MAX,
 };
