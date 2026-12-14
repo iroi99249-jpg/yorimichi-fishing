@@ -44,14 +44,16 @@ async function post(pathname, body) {
 }
 
 // SSE購読ヘルパー
-function subscribe(player) {
+function subscribe(player, base = BASE) {
   const events = [];
   const waiters = [];
   const ctrl = new AbortController();
+  let resolveEnded;
+  const ended = new Promise((r) => { resolveEnded = r; });
   (async () => {
     try {
       const res = await fetch(
-        `${BASE}/api/events?playerId=${player.playerId}&token=${player.token}`,
+        `${base}/api/events?playerId=${player.playerId}&token=${player.token}`,
         { signal: ctrl.signal });
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -74,9 +76,11 @@ function subscribe(player) {
         }
       }
     } catch (_) { /* abort */ }
+    resolveEnded(true);
   })();
   return {
     events,
+    ended,
     waitFor(pred, timeoutMs = 6000) {
       const found = events.find(pred);
       if (found) return Promise.resolve(found);
@@ -227,6 +231,72 @@ try {
     check('設定済み環境でログイン入室可＋名前はDiscord表示名で固定',
       joinValidRes.status === 200 && joinValid.ok === true && joinValid.name === 'テスト',
       JSON.stringify(joinValid));
+
+    // 同一Discordアカウントの二重入室防止：
+    // 別アカウントの観測者を入れてから、同じセッションで再入室すると
+    // 旧プレイヤーはkickedで切断され、人数は増えない
+    const otherPayload = Buffer.from(JSON.stringify({
+      id: '2223729501692698645', name: '別人', exp: Date.now() + 60000,
+    })).toString('base64url');
+    const otherSig = crypto.createHmac('sha256', 'test-session-secret')
+      .update(otherPayload).digest().toString('base64url');
+    const otherCookie = `fishing_session=${otherPayload}.${otherSig}`;
+    const joinOther = await (await fetch(AUTH_BASE + '/api/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: otherCookie },
+      body: JSON.stringify({}),
+    })).json().catch(() => ({}));
+    const subOld = subscribe(joinValid, AUTH_BASE);
+    const subOther = subscribe(joinOther, AUTH_BASE);
+    const snapOld = await subOld.waitFor((e) => e.event === 'snapshot');
+    await subOther.waitFor((e) => e.event === 'snapshot');
+    check('snapshot・入室応答にDiscord IDが含まれない',
+      !JSON.stringify(snapOld.data).includes('1113729501692698644')
+      && !('discordId' in joinValid)
+      && snapOld.data.players.every((p) => !('discordId' in p)));
+    const joinAgainRes = await fetch(AUTH_BASE + '/api/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: validCookie },
+      body: JSON.stringify({}),
+    });
+    const joinAgain = await joinAgainRes.json().catch(() => ({}));
+    const kickedEv = await subOld.waitFor((e) => e.event === 'kicked').catch(() => null);
+    check('同一アカウント再入室で旧プレイヤーへkicked配信',
+      joinAgainRes.status === 200 && joinAgain.ok === true
+      && joinAgain.playerId !== joinValid.playerId
+      && !!kickedEv && kickedEv.data.reason === 'another_device',
+      JSON.stringify(kickedEv && kickedEv.data));
+    const oldStreamEnded = await Promise.race([
+      subOld.ended, sleep(3000).then(() => false),
+    ]);
+    const authHealth2 = await (await fetch(AUTH_BASE + '/api/health')).json();
+    check('再入室しても人数が増えず旧SSEが閉じる',
+      authHealth2.players === 2 && oldStreamEnded === true,
+      JSON.stringify(authHealth2));
+    const oldHeartbeat = await fetch(AUTH_BASE + '/api/action', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        playerId: joinValid.playerId, token: joinValid.token, type: 'heartbeat',
+      }),
+    });
+    check('切断された旧プレイヤーの操作は401', oldHeartbeat.status === 401);
+    const leaveReplaced = await subOther.waitFor(
+      (e) => e.event === 'leave' && e.data.id === joinValid.playerId).catch(() => null);
+    const joinNewEv = await subOther.waitFor(
+      (e) => e.event === 'join' && e.data.player.id === joinAgain.playerId).catch(() => null);
+    check('他者へは置き換え退室（replaced）＋新入室が配信される',
+      !!leaveReplaced && leaveReplaced.data.replaced === true && !!joinNewEv,
+      JSON.stringify(leaveReplaced && leaveReplaced.data));
+    const otherHeartbeat = await fetch(AUTH_BASE + '/api/action', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        playerId: joinOther.playerId, token: joinOther.token, type: 'heartbeat',
+      }),
+    });
+    check('別アカウントは切断されない', otherHeartbeat.status === 200);
+    subOld.close();
+    subOther.close();
+
     const putBadSave = await fetch(AUTH_BASE + '/api/save', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Cookie: validCookie },

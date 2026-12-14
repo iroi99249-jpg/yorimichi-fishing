@@ -294,12 +294,28 @@ function scheduleBite(p) {
   }, delay);
 }
 
-function removePlayer(p, silent) {
+function removePlayer(p, silent, replaced) {
   clearTimers(p);
   if (p.sailTimer) clearTimeout(p.sailTimer);
   if (p.sse) { try { p.sse.end(); } catch (_) {} p.sse = null; }
   players.delete(p.id);
-  if (!silent) broadcast('leave', { id: p.id, name: p.name, count: players.size });
+  if (!silent) {
+    // replaced=同一アカウントの別端末入室による置き換え退室。
+    // 他クライアントはアバターを消すが「帰ったよ」通知は出さない
+    // （直後に新入室の通知が来るので二重にうるさくしない）。
+    broadcast('leave', { id: p.id, name: p.name, count: players.size, replaced: !!replaced });
+  }
+}
+
+// 同じDiscordアカウントの別端末・別タブ入室で旧プレイヤーを切断する。
+// 釣り中・航海中でもタイマーを止めてから消すので、ウキや船の表示は
+// 他クライアント側でアバターごと消え、残らない。
+function kickPlayer(p) {
+  sendTo(p, 'kicked', {
+    reason: 'another_device',
+    message: '別の端末でログインしたため切断されました',
+  });
+  removePlayer(p, false, true);
 }
 
 // 切断・無応答プレイヤーの掃除
@@ -814,9 +830,15 @@ const server = http.createServer(async (req, res) => {
       if (cfg.configured && !session) {
         return sendJson(res, 401, { ok: false, error: 'Discordログインが必要です' });
       }
-      if (players.size >= MAX_PLAYERS) {
+      // 同じDiscordアカウントの既存プレイヤー（別端末・別タブ）は
+      // 新規入室で置き換えて切断する。同一人物が2体表示されるのを防ぐ。
+      const olds = session
+        ? [...players.values()].filter((q) => q.discordId === session.id)
+        : [];
+      if (players.size - olds.length >= MAX_PLAYERS) {
         return sendJson(res, 503, { ok: false, error: '桟橋がいっぱいです（30人まで）' });
       }
+      for (const old of olds) kickPlayer(old);
       let name = session
         ? (sanitizeText(session.name, 32) || 'ゲスト')
         : sanitizeText(body.name, 12);
@@ -834,6 +856,9 @@ const server = http.createServer(async (req, res) => {
       const p = {
         id: crypto.randomBytes(6).toString('hex'),
         token: crypto.randomBytes(16).toString('hex'),
+        // Discord IDは同一アカウントの二重入室防止用。publicPlayerには
+        // 含めないので、snapshot等の配信でクライアントへは公開されない。
+        discordId: session ? session.id : null,
         name, color, x, z, rotY: 0, moving: false, running: false,
         state: 'idle', fish: null, bobber: null,
         rodId: validRodId(body.rodId), level: validLevel(body.level), shakeCount: 0,

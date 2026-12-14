@@ -1970,6 +1970,10 @@ let reel = null; // リールバー: {power, minReelMs, startedAt, progress, zon
 let charging = null; // キャストパワー溜め中 {startedAt}
 let shakeTimer = null; // Shakeボタン出現タイマー
 let es = null, joined = false, reconnectTimer = null;
+let heartbeatTimer = null;
+// 別端末ログインで切断された状態。自動再接続で再joinして
+// 端末同士で奪い合いにならないよう、手動で入室し直すまで再接続しない
+let kickedOut = false;
 let lastMoveSent = 0, lastSentPos = { x: 0, z: 8.5 }, lastSentMoving = false;
 const keys = new Set();
 const joy = { active: false, id: null, x: 0, y: 0, mag: 0 };
@@ -2080,8 +2084,36 @@ async function join(name) {
   camDist = window.innerWidth < window.innerHeight ? 17 : 14;
   if (camFocus) camFocus.set(myPos.x, GROUND_Y + 1.6, myPos.z);
   joined = true;
+  kickedOut = false;
   connectEvents();
-  setInterval(() => { if (joined) action('heartbeat'); }, 15000);
+  clearInterval(heartbeatTimer);
+  heartbeatTimer = setInterval(() => { if (joined) action('heartbeat'); }, 15000);
+}
+
+// 別端末で同じアカウントが入室したため切断された：入室パネルへ戻す。
+// 自動再接続はせず、再入室は手動（入室ボタン）だけにする。
+function handleKicked(message) {
+  kickedOut = true;
+  joined = false;
+  clearTimeout(reconnectTimer);
+  clearInterval(heartbeatTimer);
+  if (es) { es.close(); es = null; }
+  // 釣り・航海・チャージ中の表示をすべて片付ける
+  myState = 'idle';
+  sailing = null;
+  charging = null;
+  $('powerwrap').classList.remove('show');
+  hideShake();
+  endReel();
+  keys.clear();
+  myMoving = myRunning = false;
+  if (shiftLock) setShiftLock(false);
+  for (const av of [...avatars.values()]) removeAvatar(av);
+  for (const ov of document.querySelectorAll('.overlay')) ov.classList.add('hidden');
+  $('joinoverlay').classList.remove('hidden');
+  $('joinerror').textContent = message || '別の端末でログインしたため切断されました';
+  updateJoinGate();
+  updateActionBtn();
 }
 
 function connectEvents() {
@@ -2107,8 +2139,10 @@ function connectEvents() {
     const av = avatars.get(d.id);
     if (av) removeAvatar(av);
     updatePeople(d.count);
-    addFeed(`${d.name} が帰ったよ`, '#9fb6c4');
+    // 別端末入室による置き換え退室は通知を出さない（新入室の通知だけ）
+    if (!d.replaced) addFeed(`${d.name} が帰ったよ`, '#9fb6c4');
   });
+  on('kicked', (d) => handleKicked(d.message));
   on('move', (d) => {
     const av = avatars.get(d.id);
     if (av && d.id !== me.playerId) {
@@ -2213,11 +2247,14 @@ function connectEvents() {
   on('stamp', (d) => showStamp(d.id, d.stamp));
   es.onerror = () => {
     es.close();
-    if (!joined) return;
+    // 別端末ログインで切断された場合は再接続しない（奪い合い防止）
+    if (!joined || kickedOut) return;
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(async () => {
+      if (kickedOut) return;
       // プレイヤーが掃除されていたら再入室
       const { status } = await action('heartbeat').catch(() => ({ status: 0 }));
+      if (kickedOut) return;
       if (status === 401) {
         try { await join(me.name); addFeed('再接続したよ', '#55D6F5'); }
         catch (_) { reconnectTimer = setTimeout(connectEvents, 3000); }
