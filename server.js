@@ -527,6 +527,7 @@ function finishSail(p) {
     p.x = spot.x; p.z = spot.z;
   }
   p.lastMoveAt = Date.now();
+  maybeSavePlayerPosition(p, true); // 到着した島を最後の場所として保存
   broadcast('sail_arrive', { id: p.id, island: dest ? dest.id : null, x: p.x, z: p.z });
   broadcast('state', publicPlayer(p));
   return true;
@@ -566,6 +567,10 @@ function scheduleBite(p) {
 }
 
 function removePlayer(p, silent, replaced) {
+  // 退室・切断・別端末置き換えのいずれでも最後の場所を保存する。
+  // スペクテーター中でも p.x/z は通常位置のまま（飛行位置は保存されない）。
+  // 航海中は到着先の下船位置が保存される。
+  maybeSavePlayerPosition(p, true);
   clearTimers(p);
   if (p.sailTimer) clearTimeout(p.sailTimer);
   if (p.sse) { try { p.sse.end(); } catch (_) {} p.sse = null; }
@@ -624,6 +629,9 @@ setInterval(() => {
     const idleMs = now - p.lastSeen;
     if (!p.sse && idleMs > 20000) removePlayer(p);
     else if (idleMs > 90000) removePlayer(p);
+    // 定期保存（移動のたびにDBへ書かず、間引き＋移動量で判定）。
+    // スペクテーター中は飛行位置を保存しないため対象外。
+    else if (!p.spectator) maybeSavePlayerPosition(p, false);
   }
 }, 5000).unref();
 
@@ -856,6 +864,133 @@ function ensureAccountsTable(cfg) {
       .catch((err) => { accountsTableReady = null; throw err; });
   }
   return accountsTableReady;
+}
+
+// ---- 最後に辞めた場所の保存（アカウント単位） ----
+// 保存先はサーバー側：本番はTursoの fishing_positions、テスト専用
+// メモリストア（FISHING_WALLET_STORE=memory）ではメモリ。ゲストは保存しない。
+// 位置はサーバーが把握している通常位置だけを保存する（スペクテーターの
+// 飛行位置はクライアント側だけのものなので、そもそもサーバーに来ない）。
+const memoryPositionStore = new Map(); // discord_id -> {island,x,z,rotY,at}
+let positionsTableReady = null;
+function ensurePositionsTable(cfg) {
+  if (!positionsTableReady) {
+    positionsTableReady = tursoExec(cfg,
+      `CREATE TABLE IF NOT EXISTS fishing_positions (
+         discord_id TEXT PRIMARY KEY,
+         island TEXT, x REAL, z REAL, rot_y REAL, updated_at INTEGER
+       )`, [])
+      .catch((err) => { positionsTableReady = null; throw err; });
+  }
+  return positionsTableReady;
+}
+function positionStoreKind(cfg) {
+  if ((process.env.FISHING_WALLET_STORE || '').trim() === 'memory') return 'memory';
+  return cfg && cfg.configured ? 'turso' : null;
+}
+// 保存中の書き込み（退室直後の再入室で古い位置を読まないよう、
+// 読み込み前に完了を待つ）
+const pendingPositionSaves = new Map(); // discord_id -> Promise
+function savePosition(discordId, pos) {
+  if (!discordId || !pos) return Promise.resolve();
+  const cfg = authConfig();
+  const kind = positionStoreKind(cfg);
+  if (!kind) return Promise.resolve();
+  const record = {
+    island: pos.island, x: pos.x, z: pos.z, rotY: pos.rotY || 0, at: Date.now(),
+  };
+  let run;
+  if (kind === 'memory') {
+    memoryPositionStore.set(discordId, record);
+    run = Promise.resolve();
+  } else {
+    run = (async () => {
+      await ensurePositionsTable(cfg);
+      await tursoExec(cfg,
+        `INSERT INTO fishing_positions (discord_id, island, x, z, rot_y, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(discord_id) DO UPDATE SET
+           island = excluded.island, x = excluded.x, z = excluded.z,
+           rot_y = excluded.rot_y, updated_at = excluded.updated_at`,
+        [discordId, record.island, record.x, record.z, record.rotY, record.at]);
+    })().catch(() => { /* 保存失敗でもゲームは止めない */ });
+  }
+  pendingPositionSaves.set(discordId, run);
+  run.finally(() => {
+    if (pendingPositionSaves.get(discordId) === run) pendingPositionSaves.delete(discordId);
+  });
+  return run;
+}
+async function loadPosition(discordId) {
+  if (!discordId) return null;
+  const pending = pendingPositionSaves.get(discordId);
+  if (pending) await pending.catch(() => {});
+  const cfg = authConfig();
+  const kind = positionStoreKind(cfg);
+  if (!kind) return null;
+  try {
+    if (kind === 'memory') {
+      const rec = memoryPositionStore.get(discordId);
+      return rec ? { ...rec } : null;
+    }
+    await ensurePositionsTable(cfg);
+    const out = await tursoExec(cfg,
+      'SELECT island, x, z, rot_y FROM fishing_positions WHERE discord_id = ?',
+      [discordId]);
+    const r = out.rows[0];
+    if (!r) return null;
+    return { island: r[0], x: r[1], z: r[2], rotY: r[3] };
+  } catch (_) {
+    return null; // DB障害時は初期位置で続行
+  }
+}
+// 保存位置の検証：島が現存し、歩行可能範囲内で、保存島と一致する場合のみ採用。
+// 島削除・範囲外・海上などは null（初期位置へ）。
+function validateSavedPosition(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const x = Number(raw.x);
+  const z = Number(raw.z);
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+  const hit = islandAt(x, z);
+  if (!hit || !hit.island) return null;
+  if (raw.island && raw.island !== hit.island.id) return null;
+  if (raw.island && !islandById(raw.island)) return null;
+  const rotY = Number(raw.rotY);
+  return {
+    island: hit.island.id,
+    x: Math.round(x * 100) / 100,
+    z: Math.round(z * 100) / 100,
+    rotY: Number.isFinite(rotY) ? Math.round(normalizeAngle(rotY) * 1000) / 1000 : 0,
+  };
+}
+// プレイヤーの「安全な保存位置」。航海中は到着先（削除されていたら
+// よりみち島）の下船位置、歩行範囲外なら保存しない。
+function safePlayerPosition(p) {
+  if (p.sailing) {
+    const dest = islandById(p.sailing.toIsland) || islandById('home');
+    if (!dest) return null;
+    const spot = disembarkPoint(dest);
+    return { island: dest.id, x: spot.x, z: spot.z, rotY: p.rotY || 0 };
+  }
+  const hit = islandAt(p.x, p.z);
+  if (!hit || !hit.island) return null;
+  return { island: hit.island.id, x: p.x, z: p.z, rotY: p.rotY || 0 };
+}
+const POSITION_SAVE_INTERVAL_MS = 10000;
+function maybeSavePlayerPosition(p, force) {
+  if (!p.discordId) return;
+  const pos = safePlayerPosition(p);
+  if (!pos) return;
+  const now = Date.now();
+  const last = p.lastSavedPos;
+  const moved = !last || last.island !== pos.island
+    || Math.hypot(last.x - pos.x, last.z - pos.z) > 0.5
+    || Math.abs(normalizeAngle((last.rotY || 0) - pos.rotY)) > 0.2;
+  if (!force && (!moved || now - (p.lastPosSaveAt || 0) < POSITION_SAVE_INTERVAL_MS)) return;
+  if (force && !moved && last) return;
+  p.lastSavedPos = pos;
+  p.lastPosSaveAt = now;
+  savePosition(p.discordId, pos);
 }
 
 async function fetchWithTimeout(url, options, timeoutMs = 5000) {
@@ -1844,6 +1979,7 @@ const server = http.createServer(async (req, res) => {
               p.x = spot.x; p.z = spot.z;
               p.moving = false; p.running = false;
               p.lastMoveAt = Date.now();
+              maybeSavePlayerPosition(p, true);
               broadcast('state', publicPlayer(p));
             }
           }
@@ -2026,20 +2162,35 @@ const server = http.createServer(async (req, res) => {
       if (visibleCount() - olds.filter((q) => !q.spectator).length >= MAX_PLAYERS) {
         return sendJson(res, 503, { ok: false, error: '桟橋がいっぱいです（30人まで）' });
       }
+      // 最後に辞めた場所から開始する。別端末入室で旧プレイヤーがいる場合は
+      // その現在位置（航海中なら到着先）を引き継ぐのが最も正確。
+      let restored = null;
+      if (session && olds.length) {
+        restored = validateSavedPosition(safePlayerPosition(olds[0]));
+      }
       for (const old of olds) kickPlayer(old);
+      if (session && !restored) {
+        restored = validateSavedPosition(await loadPosition(session.id));
+      }
       let name = session
         ? (sanitizeText(session.name, 32) || 'ゲスト')
         : sanitizeText(body.name, 12);
       if (!name) name = 'ゲスト' + Math.floor(100 + Math.random() * 900);
       const used = new Set([...players.values()].map((q) => q.color));
       const color = COLORS.find((c) => !used.has(c)) || COLORS[Math.floor(Math.random() * COLORS.length)];
-      // 広場の空いている場所に立たせる（海と桟橋が見える位置、海向き）
-      let x = 0, z = 8.5;
-      for (let i = 0; i < 40; i++) {
-        const cx = Math.round((Math.random() * 20 - 10) * 10) / 10;
-        const cz = Math.round((7 + Math.random() * 4) * 10) / 10;
-        x = cx; z = cz;
-        if ([...players.values()].every((q) => Math.hypot(q.x - cx, q.z - cz) > 1.8)) break;
+      // 保存位置があればそこから。なければ広場の空いている場所
+      // （海と桟橋が見える位置、海向き）に立たせる
+      let x = 0, z = 8.5, rotY = 0, spawnIsland = 'home';
+      if (restored) {
+        x = restored.x; z = restored.z; rotY = restored.rotY;
+        spawnIsland = restored.island;
+      } else {
+        for (let i = 0; i < 40; i++) {
+          const cx = Math.round((Math.random() * 20 - 10) * 10) / 10;
+          const cz = Math.round((7 + Math.random() * 4) * 10) / 10;
+          x = cx; z = cz;
+          if ([...players.values()].every((q) => Math.hypot(q.x - cx, q.z - cz) > 1.8)) break;
+        }
       }
       // レベル判定の種：ログイン中はTursoセーブ内のレベルを優先する
       // （読めなければクライアント申告。以後のレベルアップはprofile同期と
@@ -2064,12 +2215,13 @@ const server = http.createServer(async (req, res) => {
         // Discord IDは同一アカウントの二重入室防止用。publicPlayerには
         // 含めないので、snapshot等の配信でクライアントへは公開されない。
         discordId: session ? session.id : null,
-        name, color, x, z, rotY: 0, moving: false, running: false,
+        name, color, x, z, rotY, moving: false, running: false,
         state: 'idle', fish: null, bobber: null,
         rodId: validRodId(body.rodId), level: joinLevel, shakeCount: 0,
         boatId: validBoatId(body.boatId), sailing: null, sailTimer: null, spectator: false,
         biteAt: 0, hookAt: 0, sse: null, lastSeen: Date.now(),
         lastMoveAt: Date.now(), rate: {},
+        lastSavedPos: restored, lastPosSaveAt: restored ? Date.now() : 0,
         biteTimer: null, escapeTimer: null, reelTimer: null,
       };
       players.set(p.id, p);
@@ -2077,7 +2229,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true, playerId: p.id, token: p.token, name: p.name, color: p.color,
         x: p.x, z: p.z, rotY: p.rotY, rodId: p.rodId, level: p.level,
-        boatId: p.boatId, island: 'home',
+        boatId: p.boatId, island: spawnIsland,
+        restored: !!restored,
         worldVersion,
         isAdmin: p.discordId === ADMIN_DISCORD_ID,
       });
@@ -2111,6 +2264,7 @@ const server = http.createServer(async (req, res) => {
             return sendJson(res, 409, { ok: false, error: '釣り・航海中はスペクテーターになれない' });
           }
           if (!p.spectator) {
+            maybeSavePlayerPosition(p, true); // 飛行前の通常位置を保存
             p.spectator = true;
             p.moving = false;
             p.running = false;
@@ -2124,6 +2278,7 @@ const server = http.createServer(async (req, res) => {
         if (p.spectator) {
           p.spectator = false;
           p.lastMoveAt = Date.now();
+          maybeSavePlayerPosition(p, true);
           broadcast('join', { player: publicPlayer(p), count: visibleCount(), silent: true });
         }
         return sendJson(res, 200, { ok: true, spectator: false, count: visibleCount() });

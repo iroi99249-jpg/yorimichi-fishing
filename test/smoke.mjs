@@ -643,7 +643,7 @@ try {
 
     // 釣った魚がサーバーバッグに記録され、売れる
     const joinW = await wFetch('/api/join', { method: 'POST', body: JSON.stringify({}) });
-    const wp = joinW.data;
+    let wp = joinW.data;
     const wAct = (type, extra = {}) => wFetch('/api/action', {
       method: 'POST',
       body: JSON.stringify({ playerId: wp.playerId, token: wp.token, type, ...extra }),
@@ -843,6 +843,108 @@ try {
         .fish.some((f) => f.name === 'テスト魚2'),
       JSON.stringify({ delFish: delFish.status, delIsland: delIsland.status }));
     subW.close();
+
+    // ---- 最後に辞めた場所から開始 ----
+    // 現在地（島削除でよりみち島へ戻された位置）から広場の決めた場所へ移動
+    const moveToW = async (tx, tz, rotY = 0) => {
+      for (let i = 0; i < 80 && Math.hypot(tx - wPos.x, tz - wPos.z) > 0.15; i++) {
+        const dx = tx - wPos.x, dz = tz - wPos.z;
+        const d = Math.hypot(dx, dz);
+        const step = Math.min(1.2, d);
+        const mv = await wAct('move', {
+          x: wPos.x + dx / d * step, z: wPos.z + dz / d * step, rotY, moving: true,
+        });
+        wPos = { x: mv.data.x, z: mv.data.z };
+        await sleep(110);
+      }
+      return wPos;
+    };
+    await moveToW(5, 12, 1.2);
+    const leavePos = { ...wPos };
+    await wAct('leave');
+    const rejoin1 = await wFetch('/api/join', { method: 'POST', body: JSON.stringify({}) });
+    wp = rejoin1.data;
+    wPos = { x: wp.x, z: wp.z };
+    check('退室→再入室で最後の場所（島・座標・向き）から始まる',
+      rejoin1.data.restored === true && rejoin1.data.island === 'home'
+      && Math.abs(wp.x - leavePos.x) < 0.2 && Math.abs(wp.z - leavePos.z) < 0.2
+      && Math.abs(wp.rotY - 1.2) < 0.01,
+      JSON.stringify({ leavePos, rejoin: rejoin1.data }));
+
+    // 追加島で辞めて島が削除されたら、よりみち島の初期位置から
+    const addPosIsland = await fetch(WALLET_BASE + '/api/admin/world/islands', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...syncHeaders },
+      body: JSON.stringify({
+        island: {
+          id: 'posisle', name: '位置テスト島', icon: '🧭', ox: 0, oz: -120,
+          requiredLevel: 1, merchant: '商人テスト',
+          fish: [{ name: '位置テスト魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア' }],
+        },
+      }),
+    });
+    await moveToW(13.5, 1.5, 0);
+    const sailPos = await wAct('sail', { toIsland: 'posisle', boatId: 'jet' });
+    await sleep((sailPos.data.durationMs || 1000) + 400);
+    await wAct('sail_arrive');
+    const subPos = subscribe(wp, WALLET_BASE);
+    const snapPos = await subPos.waitFor((e) => e.event === 'snapshot');
+    const mePos = snapPos.data.players.find((q) => q.id === wp.playerId);
+    wPos = { x: mePos.x, z: mePos.z };
+    await wAct('leave');
+    subPos.close();
+    const delPosIsland = await fetch(WALLET_BASE + '/api/admin/world/islands/posisle', {
+      method: 'DELETE', headers: adminHeaders,
+    });
+    const rejoin2 = await wFetch('/api/join', { method: 'POST', body: JSON.stringify({}) });
+    wp = rejoin2.data;
+    wPos = { x: wp.x, z: wp.z };
+    check('保存した島が削除されていたら初期位置から始まる',
+      addPosIsland.status === 200 && delPosIsland.status === 200
+      && rejoin2.data.restored === false && rejoin2.data.island === 'home'
+      && wp.z > 5 && wp.z < 12 && Math.abs(wp.x) <= 10,
+      JSON.stringify(rejoin2.data));
+
+    // 保存座標が歩行範囲外になっていたら（島を移動）初期位置から
+    await fetch(WALLET_BASE + '/api/admin/world/islands', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...syncHeaders },
+      body: JSON.stringify({
+        island: {
+          id: 'posisle', name: '位置テスト島', icon: '🧭', ox: 0, oz: -120,
+          requiredLevel: 1, merchant: '商人テスト',
+          fish: [{ name: '位置テスト魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア' }],
+        },
+      }),
+    });
+    await moveToW(13.5, 1.5, 0);
+    const sailPos2 = await wAct('sail', { toIsland: 'posisle', boatId: 'jet' });
+    await sleep((sailPos2.data.durationMs || 1000) + 400);
+    await wAct('sail_arrive');
+    await wAct('leave');
+    // 島を別の場所へ移すと、保存座標は歩行範囲外になる
+    await fetch(WALLET_BASE + '/api/admin/world/islands', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...syncHeaders },
+      body: JSON.stringify({
+        island: {
+          id: 'posisle', name: '位置テスト島', icon: '🧭', ox: -70, oz: -120,
+          requiredLevel: 1, merchant: '商人テスト',
+          fish: [{ name: '位置テスト魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア' }],
+        },
+      }),
+    });
+    const rejoin3 = await wFetch('/api/join', { method: 'POST', body: JSON.stringify({}) });
+    wp = rejoin3.data;
+    wPos = { x: wp.x, z: wp.z };
+    check('範囲外の保存位置は初期位置から始まる',
+      rejoin3.data.restored === false && rejoin3.data.island === 'home'
+      && wp.z > 5 && wp.z < 12 && Math.abs(wp.x) <= 10,
+      JSON.stringify(rejoin3.data));
+    await fetch(WALLET_BASE + '/api/admin/world/islands/posisle', {
+      method: 'DELETE', headers: adminHeaders,
+    });
+    await wAct('leave');
   } finally {
     walletServer.kill();
   }
