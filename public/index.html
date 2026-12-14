@@ -1705,7 +1705,10 @@ function onMyCatch(fish) {
   $('result').classList.add('show');
   setHint(bagNote);
   clearTimeout(onMyCatch._t);
-  onMyCatch._t = setTimeout(() => $('result').classList.remove('show'), 3800);
+  onMyCatch._t = setTimeout(() => {
+    $('result').classList.remove('show');
+    if ($('hint').textContent === bagNote) setHint('');
+  }, 6000);
 }
 
 function showLevelUp() {
