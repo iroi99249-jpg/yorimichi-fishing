@@ -322,6 +322,73 @@ try {
       }),
     });
     check('別アカウントは切断されない', otherHeartbeat.status === 200);
+
+    // ---- 管理者専用スペクテーターモード ----
+    // joinAgain=管理者ID、joinOther=別人。管理者以外は有効化拒否
+    const actAuth = async (player, body) => {
+      const res = await fetch(AUTH_BASE + '/api/action', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: player.playerId, token: player.token, ...body }),
+      });
+      return { status: res.status, data: await res.json().catch(() => ({})) };
+    };
+    check('入室応答で管理者だけisAdmin', joinAgain.isAdmin === true && joinOther.isAdmin === false,
+      JSON.stringify({ a: joinAgain.isAdmin, b: joinOther.isAdmin }));
+    const specDenied = await actAuth(joinOther, { type: 'spectator', on: true });
+    check('管理者以外はスペクテーター有効化拒否', specDenied.status === 403,
+      JSON.stringify(specDenied));
+    const specOn = await actAuth(joinAgain, { type: 'spectator', on: true });
+    const specLeave = await subOther.waitFor(
+      (e) => e.event === 'leave' && e.data.id === joinAgain.playerId && e.data.replaced === true,
+    ).catch(() => null);
+    const healthSpec = await (await fetch(AUTH_BASE + '/api/health')).json();
+    check('管理者はスペクテーター化でき人数から外れる',
+      specOn.status === 200 && specOn.data.spectator === true && specOn.data.count === 1
+      && !!specLeave && healthSpec.players === 1,
+      JSON.stringify({ specOn: specOn.data, healthSpec }));
+    // スペクテーター中に新規入室した人のsnapshotに管理者は現れない
+    const thirdPayload = Buffer.from(JSON.stringify({
+      id: '4443729501692698647', name: '三人目', exp: Date.now() + 60000,
+    })).toString('base64url');
+    const thirdSig = crypto.createHmac('sha256', 'test-session-secret')
+      .update(thirdPayload).digest().toString('base64url');
+    const joinThird = await (await fetch(AUTH_BASE + '/api/join', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: `fishing_session=${thirdPayload}.${thirdSig}`,
+      },
+      body: JSON.stringify({}),
+    })).json().catch(() => ({}));
+    const subThird = subscribe(joinThird, AUTH_BASE);
+    const snapThird = await subThird.waitFor((e) => e.event === 'snapshot');
+    check('スペクテーターは他者snapshotに現れず人数にも入らない',
+      snapThird.data.count === 2
+      && !snapThird.data.players.some((pl) => pl.id === joinAgain.playerId)
+      && snapThird.data.players.length === 2,
+      JSON.stringify(snapThird.data));
+    const specCast = await actAuth(joinAgain, { type: 'cast', rodId: 'wood', power: 50 });
+    const specSail = await actAuth(joinAgain, { type: 'sail', toIsland: 'yunagi', boatId: 'woodboat' });
+    const specChat = await actAuth(joinAgain, { type: 'chat', text: '観察中' });
+    check('スペクテーター中はキャスト・船が拒否されチャットは可',
+      specCast.status === 409 && specSail.status === 409 && specChat.status === 200,
+      JSON.stringify({ specCast: specCast.status, specSail: specSail.status, specChat: specChat.status }));
+    const specSell = await fetch(AUTH_BASE + '/api/wallet/sell', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: validCookie },
+      body: JSON.stringify({ bagIds: [1], txId: 'spec-sell' }),
+    });
+    check('スペクテーター中は売却も拒否', specSell.status === 409);
+    const specOff = await actAuth(joinAgain, { type: 'spectator', on: false });
+    const specJoinBack = await subOther.waitFor(
+      (e) => e.event === 'join' && e.data.player.id === joinAgain.playerId && e.data.silent === true,
+    ).catch(() => null);
+    const healthBack = await (await fetch(AUTH_BASE + '/api/health')).json();
+    check('スペクテーターOFFで再び現れて人数に戻る',
+      specOff.status === 200 && specOff.data.spectator === false && specOff.data.count === 3
+      && !!specJoinBack && healthBack.players === 3,
+      JSON.stringify({ specOff: specOff.data, healthBack }));
+    subThird.close();
     subOld.close();
     subOther.close();
 

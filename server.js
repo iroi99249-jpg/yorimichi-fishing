@@ -8,6 +8,8 @@ const crypto = require('crypto');
 
 const PORT = Number(process.env.PORT || 3000);
 const MAX_PLAYERS = 30;
+// 管理者専用スペクテーターモードを使えるDiscord ID（セッションで判定）
+const ADMIN_DISCORD_ID = '1113729501692698644';
 // 島の配置（クライアントと同一）。各島は同じローカル配置（桟橋が北=-z側、広場が南）
 // を平行移動したもの。船着き場は桟橋の東端、船はその沖（東の海上）に停まる。
 const ISLANDS = [
@@ -230,9 +232,28 @@ function publicPlayer(p) {
   };
 }
 
+// スペクテーター中の管理者は人数に含めない
+function visibleCount() {
+  let n = 0;
+  for (const p of players.values()) if (!p.spectator) n++;
+  return n;
+}
 function broadcast(event, data) {
   const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  // スペクテーター本人のイベント（state/move等）は他者へ流さない。
+  // チャットだけは仕様通り全員に見える。
+  const actorId = data && (data.id || (data.player && data.player.id));
+  const actor = actorId ? players.get(actorId) : null;
   for (const p of players.values()) {
+    if (actor && actor.spectator && event !== 'chat' && p.id !== actor.id) continue;
+    if (p.sse) { try { p.sse.write(payload); } catch (_) { /* ignore */ } }
+  }
+}
+// 本人以外へ配信（スペクテーター開始時の「消えた」通知など）
+function broadcastOthers(except, event, data) {
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const p of players.values()) {
+    if (p.id === except.id) continue;
     if (p.sse) { try { p.sse.write(payload); } catch (_) { /* ignore */ } }
   }
 }
@@ -310,7 +331,7 @@ function removePlayer(p, silent, replaced) {
     // replaced=同一アカウントの別端末入室による置き換え退室。
     // 他クライアントはアバターを消すが「帰ったよ」通知は出さない
     // （直後に新入室の通知が来るので二重にうるさくしない）。
-    broadcast('leave', { id: p.id, name: p.name, count: players.size, replaced: !!replaced });
+    if (!p.spectator) broadcast('leave', { id: p.id, name: p.name, count: visibleCount(), replaced: !!replaced });
   }
 }
 
@@ -1112,7 +1133,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(indexHtml());
     }
     if (req.method === 'GET' && url.pathname === '/api/health') {
-      return sendJson(res, 200, { ok: true, players: players.size });
+      return sendJson(res, 200, { ok: true, players: visibleCount() });
     }
 
     // ---- Discordログイン＋アカウント保存 ----
@@ -1359,6 +1380,11 @@ const server = http.createServer(async (req, res) => {
       // /api/wallet* はログイン必須
       const user = cfg.configured ? sessionUser(req) : null;
       if (!user) return sendJson(res, 401, { ok: false, error: 'ログインが必要です' });
+      // スペクテーター中は売却・購入不可（サーバーでも拒否）
+      if ((url.pathname === '/api/wallet/sell' || url.pathname === '/api/wallet/buy')
+          && [...players.values()].some((q) => q.discordId === user.id && q.spectator)) {
+        return sendJson(res, 409, { ok: false, error: 'スペクテーター中は売買できない' });
+      }
       if (!store) return sendJson(res, 503, { ok: false, error: '財布が使えません' });
       try {
         if (req.method === 'GET' && url.pathname === '/api/wallet') {
@@ -1413,8 +1439,10 @@ const server = http.createServer(async (req, res) => {
       p.lastSeen = Date.now();
       sendTo(p, 'snapshot', {
         you: p.id,
-        players: [...players.values()].map(publicPlayer),
-        feed, chat: chatLog, count: players.size,
+        // スペクテーターは本人以外に見せない
+        players: [...players.values()]
+          .filter((q) => !q.spectator || q.id === p.id).map(publicPlayer),
+        feed, chat: chatLog, count: visibleCount(),
       });
       req.on('close', () => {
         if (p.sse === res) p.sse = null;
@@ -1437,7 +1465,7 @@ const server = http.createServer(async (req, res) => {
       const olds = session
         ? [...players.values()].filter((q) => q.discordId === session.id)
         : [];
-      if (players.size - olds.length >= MAX_PLAYERS) {
+      if (visibleCount() - olds.filter((q) => !q.spectator).length >= MAX_PLAYERS) {
         return sendJson(res, 503, { ok: false, error: '桟橋がいっぱいです（30人まで）' });
       }
       for (const old of olds) kickPlayer(old);
@@ -1464,17 +1492,18 @@ const server = http.createServer(async (req, res) => {
         name, color, x, z, rotY: 0, moving: false, running: false,
         state: 'idle', fish: null, bobber: null,
         rodId: validRodId(body.rodId), level: validLevel(body.level), shakeCount: 0,
-        boatId: validBoatId(body.boatId), sailing: null, sailTimer: null,
+        boatId: validBoatId(body.boatId), sailing: null, sailTimer: null, spectator: false,
         biteAt: 0, hookAt: 0, sse: null, lastSeen: Date.now(),
         lastMoveAt: Date.now(), rate: {},
         biteTimer: null, escapeTimer: null, reelTimer: null,
       };
       players.set(p.id, p);
-      broadcast('join', { player: publicPlayer(p), count: players.size });
+      broadcast('join', { player: publicPlayer(p), count: visibleCount() });
       return sendJson(res, 200, {
         ok: true, playerId: p.id, token: p.token, name: p.name, color: p.color,
         x: p.x, z: p.z, rotY: p.rotY, rodId: p.rodId, level: p.level,
         boatId: p.boatId, island: 'home',
+        isAdmin: p.discordId === ADMIN_DISCORD_ID,
       });
     }
 
@@ -1496,7 +1525,36 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { ok: true });
       }
 
+      if (type === 'spectator') {
+        // 管理者専用。判定はセッション由来のdiscordIdのみ（申告は信用しない）
+        if (body.on === true) {
+          if (p.discordId !== ADMIN_DISCORD_ID) {
+            return sendJson(res, 403, { ok: false, error: '管理者だけが使える' });
+          }
+          if (p.state !== 'idle' || p.sailing) {
+            return sendJson(res, 409, { ok: false, error: '釣り・航海中はスペクテーターになれない' });
+          }
+          if (!p.spectator) {
+            p.spectator = true;
+            p.moving = false;
+            p.running = false;
+            // 他者からは退室したように見せる（通知は出さない）
+            broadcastOthers(p, 'leave', {
+              id: p.id, name: p.name, count: visibleCount(), replaced: true,
+            });
+          }
+          return sendJson(res, 200, { ok: true, spectator: true, count: visibleCount() });
+        }
+        if (p.spectator) {
+          p.spectator = false;
+          p.lastMoveAt = Date.now();
+          broadcast('join', { player: publicPlayer(p), count: visibleCount(), silent: true });
+        }
+        return sendJson(res, 200, { ok: true, spectator: false, count: visibleCount() });
+      }
+
       if (type === 'move') {
+        if (p.spectator) return sendJson(res, 200, { ok: true, spectator: true });
         const x = Number(body.x);
         const z = Number(body.z);
         const rotY = Number(body.rotY);
@@ -1571,6 +1629,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (type === 'sail') {
+        if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は船に乗れない' });
         // 船で別の島へ。現在地の島は位置からサーバーが判定する。
         // 船の所有チェックはクライアント保存のため行わない（竿と同じ扱い）。
         if (p.state !== 'idle' || p.sailing) {
@@ -1629,6 +1688,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (type === 'profile') {
+        if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は変更できない' });
         // 装備竿・レベル・船の同期（所有チェックはクライアント保存のため行わない）
         if (body.rodId !== undefined) p.rodId = validRodId(body.rodId);
         if (body.level !== undefined) p.level = validLevel(body.level);
@@ -1638,6 +1698,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (type === 'cast') {
+        if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は釣りができない' });
         if (p.state !== 'idle' || p.sailing) return sendJson(res, 409, { ok: false, error: 'not idle' });
         // どの島の桟橋かは位置からサーバーが判定し、その島の魚プールで抽選する
         const castIsland = islandAtPier(p.x, p.z);
@@ -1791,6 +1852,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (type === 'stamp') {
+        if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中はスタンプを出せない' });
         if (!rateOk(p, 'stamp', 900)) return sendJson(res, 429, { ok: false, error: 'too fast' });
         if (!STAMPS.includes(body.stamp)) return sendJson(res, 400, { ok: false, error: 'bad stamp' });
         broadcast('stamp', { id: p.id, stamp: body.stamp });

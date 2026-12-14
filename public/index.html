@@ -224,6 +224,15 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     width: 6px; height: 6px; margin: 0 auto; border-radius: 50%;
     background: #fff; box-shadow: 0 0 0 2px rgba(10,14,20,.55), 0 0 8px rgba(85,214,245,.9);
   }
+  /* 管理者スペクテーター中の表示 */
+  #spectatorbanner {
+    position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top));
+    transform: translateX(-50%); z-index: 24; display: none; pointer-events: none;
+    padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 900;
+    color: #fff; background: rgba(10,14,20,.72); border: 1px solid rgba(85,214,245,.65);
+    text-shadow: 0 1px 4px rgba(0,0,0,.9); white-space: nowrap;
+  }
+  #spectatorbanner.show { display: block; }
   #crosshair .label {
     margin-top: 5px; font-size: 10.5px; font-weight: 900; color: #fff;
     text-shadow: 0 1px 4px rgba(0,0,0,.9); letter-spacing: .08em;
@@ -552,6 +561,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 <body>
 <div id="scene"></div>
 <div id="crosshair" aria-hidden="true"><div class="dot"></div><div class="label">シフトロック中</div></div>
+<div id="spectatorbanner" aria-hidden="true">👁 スペクテーター中（Vで戻る）</div>
 
 <div id="topbar">
   <div id="topleft">
@@ -702,7 +712,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     4. <b>リールバー</b>：長押しで白バーが右、離すと左。魚アイコンに重ね続けると進捗が溜まり、外れると減る</p>
     <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
     <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から別の島へ行ける。安い船は遅く、高い船は速い。<b>夕凪島</b>（東）ではカーボン竿・水色の竿と高めの魚、<b>星屑島</b>（北西）では伝説のクマ竿と深海の魚が待ってる。竿は島ごとに売っているものが違うよ。</p>
-    <p>桟橋と後ろの広場を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りができるのは桟橋の上だけ。</p>
+    <p>桟橋と後ろの広場を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りができるのは桟橋の上だけ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。</p>
     <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
     <button class="bigbtn closebtn" data-close="helpoverlay">閉じる</button>
@@ -2115,6 +2125,11 @@ let lastSentRotY = 0;
 // ---- PC: シフトロック＋右ドラッグ視点（Pointer Lock） ----
 // Shift短押し=シフトロックON/OFF、Shift長押し=走る（両立）。
 let shiftLock = false;
+// 管理者専用スペクテーター（Vキー。サーバーが管理者判定する）
+let spectator = false;
+let specPos = { x: 0, y: 8, z: 20 };
+let specYaw = 0, specPitch = -0.4, specSpeed = 14;
+let spectatorBusy = false;
 let pointerLockMode = null; // 'shift' | 'right' | null
 let rightPointerHeld = false;
 let shiftDownAt = 0;
@@ -2156,6 +2171,7 @@ function requestPointerLock(mode) {
   }
 }
 function setShiftLock(on) {
+  if (on && spectator) return; // スペクテーター中はシフトロックと競合させない
   if (on) {
     if (!canUsePointerLock()) return;
     shiftLock = true;
@@ -2172,13 +2188,51 @@ function setShiftLock(on) {
   }
   updateCrosshair();
 }
+async function toggleSpectator() {
+  if (!joined || spectatorBusy || !me || !me.isAdmin) return;
+  if (anyOverlayOpen()) return;
+  if (!spectator && (myState !== 'idle' || sailing || charging)) {
+    setHint('釣り・航海中はスペクテーターになれない');
+    return;
+  }
+  spectatorBusy = true;
+  try {
+    const { status, data } = await action('spectator', { on: !spectator });
+    if (status !== 200 || !data.ok) {
+      setHint(data.error || 'スペクテーターに切り替えられなかった');
+      return;
+    }
+    spectator = data.spectator === true;
+    keys.clear();
+    myMoving = myRunning = false;
+    if (spectator) {
+      if (shiftLock) setShiftLock(false);
+      // 今のカメラ位置から飛行開始
+      specPos = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+      specYaw = camYaw;
+      specPitch = -camPitch;
+      setHint('スペクテーター中：WASD＋Space/Cで移動、ホイールで速度、Vで戻る');
+    } else {
+      camFocus.set(myPos.x, GROUND_Y + 1.6, myPos.z);
+      setHint('通常モードに戻った');
+    }
+    const myAv = avatars.get(me.playerId);
+    if (myAv) myAv.group.visible = !spectator;
+    $('spectatorbanner').classList.toggle('show', spectator);
+    updatePeople(data.count);
+    updateActionBtn();
+  } finally {
+    spectatorBusy = false;
+  }
+}
 function canCastHere() {
+  if (spectator) return false;
   if (sailing) return false;
   const hit = islandAt(myPos.x, myPos.z);
   return !!(hit && hit.pier);
 }
 function nearDockIsland() {
-  if (!joined || sailing || myState !== 'idle') return null;
+  if (!joined || spectator || sailing || myState !== 'idle') return null;
   for (const isl of ISLANDS) {
     const d = dockPos(isl);
     if (Math.hypot(myPos.x - d.x, myPos.z - d.z) <= 4.2) return isl;
@@ -2232,6 +2286,8 @@ async function join(name) {
   if (camFocus) camFocus.set(myPos.x, GROUND_Y + 1.6, myPos.z);
   joined = true;
   kickedOut = false;
+  spectator = false;
+  $('spectatorbanner').classList.remove('show');
   connectEvents();
   clearInterval(heartbeatTimer);
   heartbeatTimer = setInterval(() => { if (joined) action('heartbeat'); }, 15000);
@@ -2254,6 +2310,8 @@ function handleKicked(message) {
   endReel();
   keys.clear();
   myMoving = myRunning = false;
+  spectator = false;
+  $('spectatorbanner').classList.remove('show');
   if (shiftLock) setShiftLock(false);
   for (const av of [...avatars.values()]) removeAvatar(av);
   for (const ov of document.querySelectorAll('.overlay')) ov.classList.add('hidden');
@@ -2280,7 +2338,7 @@ function connectEvents() {
   on('join', (d) => {
     upsertPlayer(d.player);
     updatePeople(d.count);
-    if (d.player.id !== me.playerId) addFeed(`${d.player.name} が桟橋に来たよ`, d.player.color);
+    if (d.player.id !== me.playerId && !d.silent) addFeed(`${d.player.name} が桟橋に来たよ`, d.player.color);
   });
   on('leave', (d) => {
     const av = avatars.get(d.id);
@@ -2843,7 +2901,7 @@ function showStamp(id, stamp) {
 // ---- 入力 ----
 let pressHeld = false;
 function pressDown(source) {
-  if (!joined) return;
+  if (!joined || spectator) return;
   if (myState === 'idle') startCharge();
   else if (myState === 'waiting') {
     if (source === 'space') doShake(); // SpaceはShake
@@ -2881,18 +2939,24 @@ function bindInput() {
     'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight'];
   window.addEventListener('keydown', (e) => {
     if (document.activeElement === $('chatinput') || document.activeElement === $('nameinput')) return;
-    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) pressDown('space'); }
+    if (e.code === 'KeyV' && !e.repeat) { toggleSpectator(); return; }
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (spectator) keys.add('Space');
+      else if (!e.repeat) pressDown('space');
+    }
+    if (e.code === 'KeyC') keys.add('KeyC');
     // パネルを開くキーでは先にシフトロックを解除してカーソルを戻す
     if ((e.code === 'KeyE' || /^Digit[1-4]$/.test(e.code)) && shiftLock) setShiftLock(false);
-    if (e.code === 'KeyE' && !e.repeat) tryTalk();
+    if (e.code === 'KeyE' && !e.repeat && !spectator) tryTalk();
     // ホットバーの数字キー（1:竿 2:バッグ 3:図鑑 4:餌）
-    if (joined && !e.repeat && /^Digit[1-4]$/.test(e.code)) {
+    if (joined && !spectator && !e.repeat && /^Digit[1-4]$/.test(e.code)) {
       [openBag, openBag, openBook, openBag][Number(e.code.slice(5)) - 1]();
     }
     if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) {
       if (!shiftDownAt) shiftDownAt = performance.now();
       // チャット入力中・パネル表示中・未入室ではトグル候補にしない
-      shiftTapCandidate = canUsePointerLock()
+      shiftTapCandidate = (!spectator && canUsePointerLock())
         ? { code: e.code, at: performance.now() } : null;
     }
     if (MOVE_KEYS.includes(e.code)) {
@@ -2901,7 +2965,7 @@ function bindInput() {
     }
   });
   window.addEventListener('keyup', (e) => {
-    if (e.code === 'Space') pressUp();
+    if (e.code === 'Space' && !spectator) pressUp();
     keys.delete(e.code);
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       if (!keys.has('ShiftLeft') && !keys.has('ShiftRight')) shiftDownAt = 0;
@@ -2993,8 +3057,13 @@ function bindInput() {
       pinchDist = d;
       return;
     }
-    camYaw -= dx * 0.0052;
-    camPitch = Math.max(0.1, Math.min(1.15, camPitch + dy * 0.0042));
+    if (spectator) {
+      specYaw -= dx * 0.0052;
+      specPitch = Math.max(-1.45, Math.min(1.45, specPitch - dy * 0.0042));
+    } else {
+      camYaw -= dx * 0.0052;
+      camPitch = Math.max(0.1, Math.min(1.15, camPitch + dy * 0.0042));
+    }
   });
   const endCamPointer = (e) => {
     camPointers.delete(e.pointerId); pinchDist = 0;
@@ -3013,8 +3082,13 @@ function bindInput() {
   // Pointer Lock中は移動量（movementX/Y）でカメラ回転。カーソルは動かない
   document.addEventListener('mousemove', (e) => {
     if (document.pointerLockElement !== canvas) return;
-    camYaw -= (e.movementX || 0) * 0.0032;
-    camPitch = Math.max(0.1, Math.min(1.15, camPitch + (e.movementY || 0) * 0.0026));
+    if (spectator) {
+      specYaw -= (e.movementX || 0) * 0.0032;
+      specPitch = Math.max(-1.45, Math.min(1.45, specPitch - (e.movementY || 0) * 0.0026));
+    } else {
+      camYaw -= (e.movementX || 0) * 0.0032;
+      camPitch = Math.max(0.1, Math.min(1.15, camPitch + (e.movementY || 0) * 0.0026));
+    }
   });
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement === canvas) {
@@ -3034,7 +3108,12 @@ function bindInput() {
   });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    camDist = Math.max(7, Math.min(22, camDist + Math.sign(e.deltaY) * 1.4));
+    if (spectator) {
+      specSpeed = Math.max(3, Math.min(60, specSpeed * (e.deltaY < 0 ? 1.18 : 1 / 1.18)));
+      setHint(`スペクテーター速度 ${Math.round(specSpeed)}（Vで戻る）`);
+    } else {
+      camDist = Math.max(7, Math.min(22, camDist + Math.sign(e.deltaY) * 1.4));
+    }
   }, { passive: false });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -3160,7 +3239,7 @@ function renderBook() {
 
 // ---- 商人・ショップ・バッグ ----
 function nearMerchantIsland() {
-  if (!joined || sailing) return null;
+  if (!joined || spectator || sailing) return null;
   for (const isl of ISLANDS) {
     const mp = merchantPos(isl);
     if (Math.hypot(myPos.x - mp.x, myPos.z - mp.z) <= MERCHANT_LOCAL.talkDist) return isl;
@@ -3176,7 +3255,7 @@ function tryTalk() {
 
 // ---- 船・航海 ----
 function openSailPanel() {
-  if (sailing || myState !== 'idle') return;
+  if (spectator || sailing || myState !== 'idle') return;
   renderSailPanel();
   $('sailoverlay').classList.remove('hidden');
 }
@@ -3351,7 +3430,7 @@ function emptyCard(text) { return mkEl('div', 'emptycard', text); }
 let shopTab = 'sell';
 let shopIsland = ISLANDS[0]; // 今開いているお店の島
 function openShop(tab, msg, island) {
-  if (sailing) return;
+  if (spectator || sailing) return;
   shopTab = tab || 'sell';
   if (island) shopIsland = island;
   else {
@@ -3771,7 +3850,7 @@ function animateFrame() {
   const chatFocused = document.activeElement === $('chatinput')
     || document.activeElement === $('nameinput');
   let inputX = 0, inputY = 0, wantRun = false, inputMag = 0;
-  if (joined && myState === 'idle' && !sailing && !chatFocused) {
+  if (joined && !spectator && myState === 'idle' && !sailing && !chatFocused) {
     if (keys.has('KeyW') || keys.has('ArrowUp')) inputY += 1;
     if (keys.has('KeyS') || keys.has('ArrowDown')) inputY -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight')) inputX += 1;
@@ -4011,18 +4090,59 @@ function animateFrame() {
   if (dockIsl) $('boatbtn').textContent = save.ownedBoats.length ? '⛵ 船に乗る' : '⛵ 船着き場';
   $('boatbtn').classList.toggle('show', !!dockIsl && !charging);
 
-  // 三人称カメラ（自キャラの後方上空、ドラッグ回転・ズーム、滑らか追従）
-  const focusTarget = joined
-    ? new THREE.Vector3(myPos.x, GROUND_Y + 1.7, myPos.z)
-    : new THREE.Vector3(0, GROUND_Y + 1.4, 8);
-  camFocus.lerp(focusTarget, Math.min(1, dt * (joined ? 7 : 2)));
-  const cosP = Math.cos(camPitch);
-  camera.position.set(
-    camFocus.x + Math.sin(camYaw) * cosP * camDist,
-    Math.max(1.6, camFocus.y + Math.sin(camPitch) * camDist),
-    camFocus.z + Math.cos(camYaw) * cosP * camDist
-  );
-  camera.lookAt(camFocus.x, camFocus.y - 0.25, camFocus.z);
+  if (spectator && joined) {
+    // 管理者スペクテーター：自由飛行カメラ（アバターは他者から不可視）
+    const myAv = avatars.get(me.playerId);
+    if (myAv) myAv.group.visible = false;
+    if (!chatFocused) {
+      const cosSP = Math.cos(specPitch);
+      const fx = -Math.sin(specYaw) * cosSP;
+      const fy = Math.sin(specPitch);
+      const fz = -Math.cos(specYaw) * cosSP;
+      const rx = Math.cos(specYaw);
+      const rz = -Math.sin(specYaw);
+      let mx = 0, my = 0, mz = 0;
+      if (keys.has('KeyW') || keys.has('ArrowUp')) { mx += fx; my += fy; mz += fz; }
+      if (keys.has('KeyS') || keys.has('ArrowDown')) { mx -= fx; my -= fy; mz -= fz; }
+      if (keys.has('KeyD') || keys.has('ArrowRight')) { mx += rx; mz += rz; }
+      if (keys.has('KeyA') || keys.has('ArrowLeft')) { mx -= rx; mz -= rz; }
+      if (keys.has('Space')) my += 1;
+      if (keys.has('KeyC')) my -= 1;
+      const ml = Math.hypot(mx, my, mz);
+      if (ml > 0) {
+        const boost = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 2.2 : 1;
+        const v = specSpeed * boost * dt / ml;
+        specPos.x += mx * v;
+        specPos.y += my * v;
+        specPos.z += mz * v;
+      }
+      specPos.x = Math.max(-220, Math.min(220, specPos.x));
+      specPos.y = Math.max(0.6, Math.min(140, specPos.y));
+      specPos.z = Math.max(-260, Math.min(180, specPos.z));
+    }
+    camYaw = specYaw; // コンパスを飛行方向に合わせる
+    camera.position.set(specPos.x, specPos.y, specPos.z);
+    const cosSP2 = Math.cos(specPitch);
+    camera.lookAt(
+      specPos.x - Math.sin(specYaw) * cosSP2,
+      specPos.y + Math.sin(specPitch),
+      specPos.z - Math.cos(specYaw) * cosSP2
+    );
+    camFocus.set(specPos.x, specPos.y, specPos.z);
+  } else {
+    // 三人称カメラ（自キャラの後方上空、ドラッグ回転・ズーム、滑らか追従）
+    const focusTarget = joined
+      ? new THREE.Vector3(myPos.x, GROUND_Y + 1.7, myPos.z)
+      : new THREE.Vector3(0, GROUND_Y + 1.4, 8);
+    camFocus.lerp(focusTarget, Math.min(1, dt * (joined ? 7 : 2)));
+    const cosP = Math.cos(camPitch);
+    camera.position.set(
+      camFocus.x + Math.sin(camYaw) * cosP * camDist,
+      Math.max(1.6, camFocus.y + Math.sin(camPitch) * camDist),
+      camFocus.z + Math.cos(camYaw) * cosP * camDist
+    );
+    camera.lookAt(camFocus.x, camFocus.y - 0.25, camFocus.z);
+  }
   // 太陽（影）を今いる場所へ追従させ、どの島でも影が出るようにする
   if (sunLight) {
     sunLight.position.set(camFocus.x + 18, 30, camFocus.z + 14);
