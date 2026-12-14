@@ -4,6 +4,7 @@
 // 船で夕凪島・星屑島へ航海→島別魚プール→health を検証
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
+import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,7 +20,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const guestEnv = { ...process.env };
 for (const key of ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET',
-  'TURSO_DATABASE_URL', 'TURSO_AUTH_TOKEN', 'SESSION_SECRET']) delete guestEnv[key];
+  'TURSO_DATABASE_URL', 'TURSO_AUTH_TOKEN', 'SESSION_SECRET',
+  'AUTH_RELAY_URL']) delete guestEnv[key];
 const server = spawn('node', ['server.js'], {
   cwd: root,
   env: {
@@ -211,6 +213,103 @@ try {
     check('型が不正なセーブPUTは400', putBadSave.status === 400);
   } finally {
     authServer.kill();
+  }
+
+  // ---- Discordログイン（Cloudflareリレー経由。モックリレーで外部通信なし） ----
+  // AUTH_RELAY_URL設定時はトークン交換とユーザー取得がリレーへ行くこと、
+  // x-relay-key=SHA-256 hex(Client Secret) が付くこと、429リトライと
+  // 末尾スラッシュ正規化を確認する。DBは到達不可なので最後はreason=dbになる
+  // （= トークン交換とユーザー取得までは成功した証拠）。
+  const relayCalls = [];
+  let tokenCallCount = 0;
+  const relayServer = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => { raw += d; });
+    req.on('end', () => {
+      let body = {};
+      try { body = JSON.parse(raw || '{}'); } catch (_) { /* 空扱い */ }
+      relayCalls.push({
+        path: req.url, method: req.method,
+        relayKey: req.headers['x-relay-key'] || '', body,
+      });
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url === '/token') {
+        tokenCallCount++;
+        if (tokenCallCount === 1) { // 429→リトライ確認用
+          res.writeHead(429, { 'retry-after': '0' });
+          return res.end(JSON.stringify({ message: 'rate limited' }));
+        }
+        res.writeHead(200);
+        return res.end(JSON.stringify({ access_token: 'dummy-access-token' }));
+      }
+      if (req.url === '/me') {
+        res.writeHead(200);
+        return res.end(JSON.stringify({ id: '1113729501692698644', global_name: 'リレーテスト' }));
+      }
+      res.writeHead(404);
+      return res.end(JSON.stringify({ ok: false }));
+    });
+  });
+  await new Promise((r) => relayServer.listen(0, '127.0.0.1', r));
+  const RELAY_PORT = relayServer.address().port;
+  const RELAY_AUTH_PORT = PORT + 2;
+  const RELAY_AUTH_BASE = `http://127.0.0.1:${RELAY_AUTH_PORT}`;
+  const relayAuthServer = spawn('node', ['server.js'], {
+    cwd: root,
+    env: {
+      ...guestEnv, PORT: String(RELAY_AUTH_PORT),
+      DISCORD_CLIENT_ID: '123456789012345678',
+      DISCORD_CLIENT_SECRET: 'test-client-secret',
+      TURSO_DATABASE_URL: 'https://127.0.0.1:9',
+      TURSO_AUTH_TOKEN: 'test-turso-token',
+      SESSION_SECRET: 'test-session-secret',
+      AUTH_RELAY_URL: `http://127.0.0.1:${RELAY_PORT}///`, // 末尾スラッシュ正規化も確認
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    let relayHealth = null;
+    for (let i = 0; i < 50; i++) {
+      try {
+        const res = await fetch(RELAY_AUTH_BASE + '/api/health');
+        if (res.ok) { relayHealth = await res.json(); break; }
+      } catch (_) {}
+      await sleep(100);
+    }
+    check('リレー設定済み環境も起動する', relayHealth && relayHealth.ok === true);
+
+    const relayRedirect = await fetch(RELAY_AUTH_BASE + '/auth/discord', { redirect: 'manual' });
+    const relayLocation = relayRedirect.headers.get('location') || '';
+    const stateMatch = relayLocation.match(/[?&]state=([0-9a-f]+)/);
+    const relayState = stateMatch ? stateMatch[1] : '';
+    const relayCallback = await fetch(
+      `${RELAY_AUTH_BASE}/auth/discord/callback?code=dummy-code&state=${relayState}`,
+      { redirect: 'manual', headers: { Cookie: `fishing_oauth_state=${relayState}` } });
+    const callbackLocation = relayCallback.headers.get('location') || '';
+    check('リレー経由でトークン交換＋ユーザー取得まで進む（DB障害でreason=db）',
+      relayCallback.status === 302 && callbackLocation.includes('reason=db'),
+      callbackLocation);
+
+    const tokenCalls = relayCalls.filter((c) => c.path === '/token');
+    const meCalls = relayCalls.filter((c) => c.path === '/me');
+    const expectRelayKey = crypto.createHash('sha256')
+      .update('test-client-secret').digest('hex');
+    check('リレーの/tokenが429リトライ含め2回・末尾スラッシュ正規化済み',
+      tokenCalls.length === 2 && relayCalls.every((c) => !c.path.startsWith('//')),
+      JSON.stringify(relayCalls.map((c) => c.path)));
+    check('リレーへx-relay-key（SHA-256 hex）とcode/redirect_uriを送る',
+      tokenCalls.length > 0
+      && tokenCalls.every((c) => c.method === 'POST' && c.relayKey === expectRelayKey
+        && c.body.code === 'dummy-code'
+        && String(c.body.redirect_uri || '').endsWith('/auth/discord/callback')),
+      JSON.stringify(tokenCalls));
+    check('リレーの/meへaccess_tokenを送る',
+      meCalls.length === 1 && meCalls[0].relayKey === expectRelayKey
+      && meCalls[0].body.access_token === 'dummy-access-token',
+      JSON.stringify(meCalls));
+  } finally {
+    relayAuthServer.kill();
+    relayServer.close();
   }
 
   // 2人入室

@@ -1,0 +1,9 @@
+name = "yorimichi-fishing-auth"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET はCloudflareダッシュボード
+# （Worker → Settings → Variables and Secrets）で登録する。
+# ここには書かない。keep_vars でダッシュボード側の変数をデプロイ時に消さない。
+keep_vars = true

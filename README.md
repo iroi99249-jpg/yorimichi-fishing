@@ -84,6 +84,7 @@
 | `TURSO_DATABASE_URL` | Turso DBのURL（`libsql://…` または `https://…`） |
 | `TURSO_AUTH_TOKEN` | Turso DBの認証トークン |
 | `SESSION_SECRET` | 任意。セッション署名用（無ければClient Secretから導出） |
+| `AUTH_RELAY_URL` | 任意。Discord通信を中継するCloudflare WorkerのURL（下記リレー方式） |
 
 手順：
 
@@ -97,12 +98,38 @@
 3. RenderのWeb Service（yorimichi-fishing）→ Environment に上記の環境変数を設定し、
    再デプロイする。設定後にページを開くと入室パネルにログインボタンが出る
 
+### Cloudflareリレー方式（Discordの429回避）
+
+Renderの共有IPがDiscordのレート制限を受け、ログインが `token429` で失敗することが
+ある。その場合はトークン交換とユーザー情報取得だけをCloudflare Worker経由にする。
+中継Workerは `auth-relay/`（Worker名 `yorimichi-fishing-auth`）。
+
+仕組み：釣りサーバー → Worker（`POST /token`・`POST /me`）→ Discord。
+呼び出し元認証はヘッダ `x-relay-key`（SHA-256 hex(Client Secret)）で、
+Client Secretを知る釣りサーバーだけが中継を使える。新しい共有秘密は作らない。
+
+設定手順（管理者向け）：
+
+1. `auth-relay/` で `npx -y wrangler@4 deploy` してWorkerをデプロイする
+   （本番URL：`https://yorimichi-fishing-auth.iroi99249.workers.dev`）
+2. Cloudflareダッシュボード → Workers & Pages → `yorimichi-fishing-auth` →
+   Settings → Variables and Secrets で、次の2つを登録する
+   （どちらも Secret として登録してよい。値はRenderに入れたものと同じ）：
+   - `DISCORD_CLIENT_ID`
+   - `DISCORD_CLIENT_SECRET`
+3. RenderのWeb Service（yorimichi-fishing）→ Environment に
+   `AUTH_RELAY_URL` = 手順1のWorker URL を追加して再デプロイする
+
+`AUTH_RELAY_URL` が未設定なら従来通り釣りサーバーから直接Discordへ通信する。
+リレー方式でもRedirect URIの登録先は変わらない（コールバックは釣りサーバーのまま）。
+
 ## 構成
 
 - 依存ゼロNode.js（>=18）：`server.js` のみ。`public/index.html` 単一ファイル
 - 状態配信はSSE（`/api/events`）、操作はPOST（`/api/join`, `/api/action`）
 - DiscordログインはOAuth2（`/auth/discord` → `/auth/discord/callback`）、
-  セーブ同期は `/api/me`・`/api/save`（GET/PUT）。保存先はTurso HTTP API
+  セーブ同期は `/api/me`・`/api/save`（GET/PUT）。保存先はTurso HTTP API。
+  Discordへの通信は任意でCloudflare Worker（`auth-relay/`）経由にできる
 - 魚の抽選・アタリ時刻・フッキング判定・リール最低時間の検証はサーバー権威
   （魚は釣り上げるまでクライアントに送られない）
 - 3DはThree.js（jsdelivr CDN、失敗時はunpkgへフォールバック）

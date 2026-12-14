@@ -394,8 +394,14 @@ function authConfig() {
   const tursoToken = process.env.TURSO_AUTH_TOKEN || '';
   const sessionSecret = process.env.SESSION_SECRET
     || (clientSecret ? crypto.createHash('sha256').update('fishing-session:' + clientSecret).digest('hex') : '');
+  // Discordへの通信をCloudflare Worker（auth-relay）経由にする場合のURL。
+  // Renderの共有IPがDiscordのレート制限（429）を受ける回避策。未設定なら直接通信。
+  const relayUrl = (process.env.AUTH_RELAY_URL || '').trim().replace(/\/+$/, '');
+  // リレー認証キー: SHA-256 hex(Client Secret)。Worker側も同じ計算で照合する。
+  const relayKey = clientSecret
+    ? crypto.createHash('sha256').update(clientSecret).digest('hex') : '';
   return {
-    clientId, clientSecret, tursoUrl, tursoToken, sessionSecret,
+    clientId, clientSecret, tursoUrl, tursoToken, sessionSecret, relayUrl, relayKey,
     configured: !!(clientId && clientSecret && tursoUrl && tursoToken),
   };
 }
@@ -623,17 +629,29 @@ const server = http.createServer(async (req, res) => {
       if (!code || !stateOk) return fail('state');
       try {
         const discordUA = 'DiscordBot (https://yorimichi-fishing.onrender.com, 1.0)';
-        const exchangeCode = () => fetchWithTimeout('https://discord.com/api/v10/oauth2/token', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': discordUA },
-          body: new URLSearchParams({
-            client_id: cfg.clientId,
-            client_secret: cfg.clientSecret,
-            grant_type: 'authorization_code',
-            code,
-            redirect_uri: origin + '/auth/discord/callback',
-          }).toString(),
-        });
+        const redirectUri = origin + '/auth/discord/callback';
+        // AUTH_RELAY_URL設定時はCloudflare Worker経由（429回避）、未設定時は直接Discordへ
+        const exchangeCode = () => (cfg.relayUrl
+          ? fetchWithTimeout(cfg.relayUrl + '/token', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'User-Agent': discordUA,
+              'x-relay-key': cfg.relayKey,
+            },
+            body: JSON.stringify({ code, redirect_uri: redirectUri }),
+          })
+          : fetchWithTimeout('https://discord.com/api/v10/oauth2/token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': discordUA },
+            body: new URLSearchParams({
+              client_id: cfg.clientId,
+              client_secret: cfg.clientSecret,
+              grant_type: 'authorization_code',
+              code,
+              redirect_uri: redirectUri,
+            }).toString(),
+          }));
         let tokenRes = await exchangeCode();
         if (tokenRes.status === 429) {
           const wait = Math.min(5000, Math.max(500,
@@ -644,9 +662,19 @@ const server = http.createServer(async (req, res) => {
         if (!tokenRes.ok) return fail('token' + tokenRes.status);
         const tokenData = await tokenRes.json().catch(() => null);
         if (!tokenData || !tokenData.access_token) return fail('token');
-        const meRes = await fetchWithTimeout('https://discord.com/api/users/@me', {
-          headers: { Authorization: 'Bearer ' + tokenData.access_token, 'User-Agent': discordUA },
-        });
+        const meRes = cfg.relayUrl
+          ? await fetchWithTimeout(cfg.relayUrl + '/me', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'User-Agent': discordUA,
+              'x-relay-key': cfg.relayKey,
+            },
+            body: JSON.stringify({ access_token: tokenData.access_token }),
+          })
+          : await fetchWithTimeout('https://discord.com/api/v10/users/@me', {
+            headers: { Authorization: 'Bearer ' + tokenData.access_token, 'User-Agent': discordUA },
+          });
         if (!meRes.ok) return fail('user' + meRes.status);
         const me = await meRes.json().catch(() => null);
         if (!me || !/^\d{5,25}$/.test(String(me.id || ''))) return fail('user');
