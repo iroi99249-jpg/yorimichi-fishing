@@ -1,4 +1,5 @@
-// スモークテスト: サーバーをテストポートで起動し、2人入室→移動→釣り一連→チャット/スタンプ→health を検証
+// スモークテスト: サーバーをテストポートで起動し、2人入室→自由移動(x/z/向き)→
+// 範囲外・テレポートのクランプ→広場キャスト拒否→桟橋で釣り一連→チャット/スタンプ→health を検証
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,21 +96,78 @@ try {
   // 2人入室
   const a = (await post('/api/join', { name: 'テストA' })).data;
   const b = (await post('/api/join', { name: 'テストB<script>' })).data;
-  check('A入室', a.ok && a.playerId && a.token && a.color);
-  check('B入室＋名前サニタイズ', b.ok && !b.name.includes('<'), b.name);
+  check('A入室（広場スポーン＋z/向き）',
+    a.ok && a.playerId && a.token && a.color && a.z > 5 && a.rotY === 0,
+    JSON.stringify(a));
+  check('B入室＋名前サニタイズ', b.ok && !b.name.includes('<') && b.z > 5, b.name);
   const subA = subscribe(a);
   const subB = subscribe(b);
   const snap = await subB.waitFor((e) => e.event === 'snapshot');
-  check('SSE snapshot（2人）', snap.data.players.length === 2 && snap.data.count === 2);
+  check('SSE snapshot（2人・z/向き含む）',
+    snap.data.players.length === 2 && snap.data.count === 2
+    && snap.data.players.every((p) => Number.isFinite(p.z) && Number.isFinite(p.rotY)));
 
   const act = (p, type, extra = {}) =>
     post('/api/action', { playerId: p.playerId, token: p.token, type, ...extra });
+  // 現在位置を追跡しながら少しずつ歩くヘルパー（速度検証に引っかからない歩行）
+  const pos = new Map([[a.playerId, { x: a.x, z: a.z }], [b.playerId, { x: b.x, z: b.z }]]);
+  async function walkTo(p, tx, tz) {
+    for (let i = 0; i < 40; i++) {
+      const cur = pos.get(p.playerId);
+      const dx = tx - cur.x, dz = tz - cur.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.15) break;
+      const step = Math.min(1.1, d);
+      const res = await act(p, 'move', {
+        x: cur.x + (dx / d) * step, z: cur.z + (dz / d) * step,
+        rotY: Math.atan2(-dx, -dz), moving: true, running: false,
+      });
+      pos.set(p.playerId, { x: res.data.x, z: res.data.z });
+      await sleep(110);
+    }
+    await act(p, 'move', { ...pos.get(p.playerId), rotY: 0, moving: false, running: false });
+    return pos.get(p.playerId);
+  }
+  const inWalk = (x, z) =>
+    (x >= -15.5 && x <= 15.5 && z >= -0.2 && z <= 5)
+    || (x >= -18 && x <= 18 && z >= 5 && z <= 24);
 
-  // 移動（BがAの移動を受信）
-  const moveRes = await act(a, 'move', { x: a.x + 2 });
-  check('移動受付', moveRes.data.ok === true);
+  // 自由移動: x/z/向きが他者に配信される
+  await sleep(250);
+  const moveRes = await act(a, 'move', {
+    x: a.x + 0.8, z: a.z - 0.8, rotY: 0.7, moving: true, running: true,
+  });
+  check('移動受付（x/z/向き）', moveRes.data.ok === true
+    && Math.abs(moveRes.data.x - (a.x + 0.8)) < 0.02
+    && Math.abs(moveRes.data.z - (a.z - 0.8)) < 0.02
+    && Math.abs(moveRes.data.rotY - 0.7) < 0.01, JSON.stringify(moveRes.data));
+  pos.set(a.playerId, { x: moveRes.data.x, z: moveRes.data.z });
   const moveEv = await subB.waitFor((e) => e.event === 'move' && e.data.id === a.playerId);
-  check('移動が他者に配信', Math.abs(moveEv.data.x - moveRes.data.x) < 0.01);
+  check('移動が他者に配信（x/z/向き/走行）',
+    Math.abs(moveEv.data.x - moveRes.data.x) < 0.01
+    && Math.abs(moveEv.data.z - moveRes.data.z) < 0.01
+    && Math.abs(moveEv.data.rotY - 0.7) < 0.01
+    && moveEv.data.moving === true && moveEv.data.running === true);
+
+  // テレポート・範囲外はクランプされる（海へは出ない）
+  await sleep(120);
+  const beforeTp = { ...pos.get(a.playerId) };
+  const tp = await act(a, 'move', { x: 100, z: -100, rotY: 0, moving: true });
+  check('テレポートは速度クランプ＋範囲内',
+    tp.data.ok === true && inWalk(tp.data.x, tp.data.z)
+    && Math.hypot(tp.data.x - beforeTp.x, tp.data.z - beforeTp.z) < 2.5
+    && tp.data.z >= -0.2, JSON.stringify(tp.data));
+  pos.set(a.playerId, { x: tp.data.x, z: tp.data.z });
+
+  // 広場からはキャストできない
+  const plazaCast = await act(b, 'cast');
+  check('広場からのキャスト拒否', plazaCast.status === 409, JSON.stringify(plazaCast));
+
+  // 2人とも桟橋へ歩いて移動
+  const aPier = await walkTo(a, Math.max(-10, Math.min(10, pos.get(a.playerId).x)), 1.5);
+  const bPier = await walkTo(b, Math.max(-10, Math.min(10, pos.get(b.playerId).x)), 1.5);
+  check('桟橋へ歩行移動', aPier.z <= 5 && bPier.z <= 5,
+    JSON.stringify({ aPier, bPier }));
 
   // 不正トークン拒否
   const bad = await post('/api/action', { playerId: a.playerId, token: 'wrong', type: 'cast' });
@@ -125,6 +183,8 @@ try {
   const cast = await act(a, 'cast');
   check('キャスト受付＋ウキ位置', cast.data.ok && cast.data.bobber && cast.data.bobber.z < 0);
   check('魚は秘匿（応答に含まれない）', !('fish' in cast.data));
+  const moveWhileFishing = await act(a, 'move', { x: 0, z: 1.5, rotY: 0, moving: true });
+  check('釣り中の移動は拒否', moveWhileFishing.status === 409);
   const biteEv = await subA.waitFor((e) => e.event === 'bite' && e.data.id === a.playerId);
   check('アタリ通知', !!biteEv);
   const hook = await act(a, 'hook');
@@ -144,6 +204,18 @@ try {
   const f = catchEv.data.fish;
   const expectPrice = Math.max(1, Math.round(f.value * f.sizeFactor * f.variantMult));
   check('価格計算が式通り', f.price === expectPrice, `${f.price} vs ${expectPrice}`);
+
+  // 後から入った人にも全員の位置と向きが見える
+  const c = (await post('/api/join', { name: 'テストC' })).data;
+  const subC = subscribe(c);
+  const snapC = await subC.waitFor((e) => e.event === 'snapshot');
+  const aInSnap = snapC.data.players.find((p) => p.id === a.playerId);
+  check('後入りsnapshotに位置/向き',
+    snapC.data.players.length === 3 && aInSnap
+    && Math.abs(aInSnap.z - pos.get(a.playerId).z) < 0.6
+    && Number.isFinite(aInSnap.rotY), JSON.stringify(aInSnap));
+  await act(c, 'leave');
+  subC.close();
 
   // チャットとスタンプ
   await act(a, 'chat', { text: '釣れた！<b>テスト</b>' });

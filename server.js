@@ -8,9 +8,37 @@ const crypto = require('crypto');
 
 const PORT = Number(process.env.PORT || 3000);
 const MAX_PLAYERS = 30;
-const PIER_MIN_X = -14;
-const PIER_MAX_X = 14;
-const MAX_MOVE_SPEED = 7; // units/sec
+// 歩行可能範囲（矩形の和集合）: 桟橋 + 後ろの島の広場。海はマイナスZ方向。
+const WALK_RECTS = [
+  { minX: -15.5, maxX: 15.5, minZ: -0.2, maxZ: 5 }, // 桟橋
+  { minX: -18, maxX: 18, minZ: 5, maxZ: 24 }, // 広場
+];
+const PIER_RECT = WALK_RECTS[0];
+const MAX_MOVE_SPEED = 8.6; // units/sec（走行7.2＋猶予）
+
+function inRect(x, z, r) {
+  return x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
+}
+function inWalkArea(x, z) {
+  return WALK_RECTS.some((r) => inRect(x, z, r));
+}
+// 和集合の中で最も近い点へクランプ（海や範囲外へ出さない）
+function clampToWalkArea(x, z) {
+  if (inWalkArea(x, z)) return { x, z };
+  let best = null;
+  for (const r of WALK_RECTS) {
+    const cx = Math.max(r.minX, Math.min(r.maxX, x));
+    const cz = Math.max(r.minZ, Math.min(r.maxZ, z));
+    const d = (cx - x) ** 2 + (cz - z) ** 2;
+    if (!best || d < best.d) best = { x: cx, z: cz, d };
+  }
+  return { x: best.x, z: best.z };
+}
+function normalizeAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
 const HOOK_WINDOW_MS = 1200;
 const HOOK_GRACE_MS = 300;
 const BITE_MIN_MS = Number(process.env.FISHING_BITE_MIN_MS || 2500);
@@ -86,8 +114,9 @@ function sanitizeText(s, maxLen) {
 
 function publicPlayer(p) {
   return {
-    id: p.id, name: p.name, color: p.color, x: p.x, state: p.state,
-    bobber: p.bobber || null,
+    id: p.id, name: p.name, color: p.color,
+    x: p.x, z: p.z, rotY: p.rotY, moving: !!p.moving, running: !!p.running,
+    state: p.state, bobber: p.bobber || null,
   };
 }
 
@@ -113,6 +142,8 @@ function clearTimers(p) {
 function setIdle(p) {
   clearTimers(p);
   p.state = 'idle';
+  p.moving = false;
+  p.running = false;
   p.fish = null;
   p.bobber = null;
   p.biteAt = 0;
@@ -239,17 +270,19 @@ const server = http.createServer(async (req, res) => {
       if (!name) name = 'ゲスト' + Math.floor(100 + Math.random() * 900);
       const used = new Set([...players.values()].map((q) => q.color));
       const color = COLORS.find((c) => !used.has(c)) || COLORS[Math.floor(Math.random() * COLORS.length)];
-      // 空いている場所に立たせる
-      let x = 0;
+      // 広場の空いている場所に立たせる（海と桟橋が見える位置、海向き）
+      let x = 0, z = 8.5;
       for (let i = 0; i < 40; i++) {
-        const cand = Math.round((Math.random() * 24 - 12) * 10) / 10;
-        if ([...players.values()].every((q) => Math.abs(q.x - cand) > 1.6)) { x = cand; break; }
-        x = cand;
+        const cx = Math.round((Math.random() * 20 - 10) * 10) / 10;
+        const cz = Math.round((7 + Math.random() * 4) * 10) / 10;
+        x = cx; z = cz;
+        if ([...players.values()].every((q) => Math.hypot(q.x - cx, q.z - cz) > 1.8)) break;
       }
       const p = {
         id: crypto.randomBytes(6).toString('hex'),
         token: crypto.randomBytes(16).toString('hex'),
-        name, color, x, state: 'idle', fish: null, bobber: null,
+        name, color, x, z, rotY: 0, moving: false, running: false,
+        state: 'idle', fish: null, bobber: null,
         biteAt: 0, hookAt: 0, sse: null, lastSeen: Date.now(),
         lastMoveAt: Date.now(), rate: {},
         biteTimer: null, escapeTimer: null, reelTimer: null,
@@ -257,7 +290,8 @@ const server = http.createServer(async (req, res) => {
       players.set(p.id, p);
       broadcast('join', { player: publicPlayer(p), count: players.size });
       return sendJson(res, 200, {
-        ok: true, playerId: p.id, token: p.token, name: p.name, color: p.color, x: p.x,
+        ok: true, playerId: p.id, token: p.token, name: p.name, color: p.color,
+        x: p.x, z: p.z, rotY: p.rotY,
       });
     }
 
@@ -277,21 +311,52 @@ const server = http.createServer(async (req, res) => {
 
       if (type === 'move') {
         const x = Number(body.x);
-        if (!Number.isFinite(x)) return sendJson(res, 400, { ok: false, error: 'bad x' });
+        const z = Number(body.z);
+        const rotY = Number(body.rotY);
+        if (!Number.isFinite(x) || !Number.isFinite(z)) {
+          return sendJson(res, 400, { ok: false, error: 'bad position' });
+        }
+        if (p.state !== 'idle') {
+          return sendJson(res, 409, { ok: false, error: 'fishing' });
+        }
         if (!rateOk(p, 'move', 40)) return sendJson(res, 200, { ok: true, dropped: true });
         const now = Date.now();
-        const dt = Math.max(0.05, (now - p.lastMoveAt) / 1000);
-        const clamped = Math.max(PIER_MIN_X, Math.min(PIER_MAX_X, x));
-        const maxDx = MAX_MOVE_SPEED * dt + 0.5;
-        p.x = Math.round((p.x + Math.max(-maxDx, Math.min(maxDx, clamped - p.x))) * 100) / 100;
+        const dt = Math.max(0.05, Math.min(0.35, (now - p.lastMoveAt) / 1000));
+        // 歩行可能範囲へクランプし、最大速度でテレポートを防ぐ
+        const target = clampToWalkArea(x, z);
+        let dx = target.x - p.x;
+        let dz = target.z - p.z;
+        const dist = Math.hypot(dx, dz);
+        const maxDist = MAX_MOVE_SPEED * dt + 0.6;
+        if (dist > maxDist) {
+          dx *= maxDist / dist;
+          dz *= maxDist / dist;
+        }
+        const next = clampToWalkArea(p.x + dx, p.z + dz);
+        p.x = Math.round(next.x * 100) / 100;
+        p.z = Math.round(next.z * 100) / 100;
+        if (Number.isFinite(rotY)) {
+          p.rotY = Math.round(normalizeAngle(rotY) * 1000) / 1000;
+        }
+        p.moving = body.moving === true;
+        p.running = body.running === true && p.moving;
         p.lastMoveAt = now;
-        broadcast('move', { id: p.id, x: p.x });
-        return sendJson(res, 200, { ok: true, x: p.x });
+        broadcast('move', {
+          id: p.id, x: p.x, z: p.z, rotY: p.rotY,
+          moving: p.moving, running: p.running,
+        });
+        return sendJson(res, 200, { ok: true, x: p.x, z: p.z, rotY: p.rotY });
       }
 
       if (type === 'cast') {
         if (p.state !== 'idle') return sendJson(res, 409, { ok: false, error: 'not idle' });
+        if (!inRect(p.x, p.z, PIER_RECT)) {
+          return sendJson(res, 409, { ok: false, error: '桟橋へ行こう' });
+        }
         if (!rateOk(p, 'cast', 800)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        p.rotY = 0; // 海向きに直す
+        p.moving = false;
+        p.running = false;
         p.fish = drawFish(); // 秘匿抽選（クライアントには送らない）
         p.state = 'waiting';
         p.bobber = {
@@ -399,4 +464,4 @@ if (require.main === module) {
     console.log(`yorimichi-fishing listening on :${PORT}`);
   });
 }
-module.exports = { server, drawFish, FISH, VARIANTS };
+module.exports = { server, drawFish, FISH, VARIANTS, WALK_RECTS, inWalkArea, clampToWalkArea };
