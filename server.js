@@ -131,7 +131,7 @@ function fishPower(fish) {
   return Math.round(p * 100) / 100; // 0〜4程度
 }
 function minReelMs(fish) {
-  return Math.round(2000 + fishPower(fish) * 1800);
+  return Math.round(1500 + fishPower(fish) * 1200);
 }
 const MAX_REEL_MS = 60000;
 

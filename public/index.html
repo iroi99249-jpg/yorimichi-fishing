@@ -179,38 +179,36 @@
   #xpbar { width: 52px; height: 7px; border-radius: 999px; background: rgba(255,255,255,0.22); overflow: hidden; }
   #xpfill { height: 100%; width: 0%; background: #8CE99A; border-radius: 999px; transition: width .3s; }
   #bagbtn { pointer-events: auto; }
-  #baitbar {
-    position: fixed; top: calc(52px + env(safe-area-inset-top)); right: 8px; z-index: 19;
-    display: flex; gap: 4px; padding: 4px;
+  /* 装備中餌の表示（タップでバッグ。装備変更はバッグから） */
+  #baitchip {
+    pointer-events: auto; border: 1px solid rgba(255,255,255,0.3); cursor: pointer;
+    font-family: inherit; background: rgba(17,21,28,0.62); color: #fff;
+    border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 800;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   }
-  #baitbar button {
-    border: 1px solid rgba(255,255,255,0.25); cursor: pointer; font-family: inherit;
-    background: rgba(255,255,255,0.1); color: #fff; border-radius: 999px;
-    padding: 4px 9px; font-size: 12px; font-weight: 700;
-  }
-  #baitbar button.sel { background: #55D6F5; color: #0b2b38; border-color: #55D6F5; }
-  #baitbar button:disabled { opacity: .45; }
+  #baitchip:active { transform: scale(0.96); }
   /* キャストパワー */
   #powerwrap { width: 100%; padding: 8px 12px; display: none; }
   #powerwrap.show { display: block; }
   #powerfill { background: linear-gradient(90deg, #55D6F5, #8CE99A 55%, #FFD166 80%, #FF8FA3); }
   /* リールバー */
-  #reelwrap { width: 100%; padding: 10px 12px 12px; display: none; }
+  #reelwrap { width: 100%; padding: 10px 12px 12px; display: none; pointer-events: auto; touch-action: none; cursor: pointer; }
+  #reelhint { font-size: 13.5px; font-weight: 800; text-align: center; margin-top: 7px; line-height: 1.45; }
   #reelwrap.show { display: block; }
   #reelprogress { background: #8CE99A; }
   #reeltrack {
-    position: relative; height: 34px; margin-top: 8px; border-radius: 10px;
+    position: relative; height: 46px; margin-top: 8px; border-radius: 12px;
     background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.25);
     overflow: hidden;
   }
   #reelzone {
     position: absolute; top: 0; bottom: 0; left: 40%; width: 20%;
-    background: rgba(255,255,255,0.85); border-radius: 8px;
+    background: rgba(255,255,255,0.85); border-radius: 10px;
     box-shadow: 0 0 12px rgba(255,255,255,0.55);
   }
   #reelfish {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
-    font-size: 24px; line-height: 1; pointer-events: none;
+    font-size: 30px; line-height: 1; pointer-events: none;
     filter: drop-shadow(0 1px 3px rgba(0,0,0,.5));
   }
   #heavywarn { color: #FFD166; }
@@ -246,32 +244,88 @@
   }
   #levelup.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
   /* ショップ・バッグ */
-  .panel.wide { width: min(560px, 96vw); max-width: min(560px, 96vw); text-align: left; }
-  .panel.wide h2 { text-align: center; }
-  #shoptabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .overlay { touch-action: pan-y; }
+  .panel.wide {
+    width: min(620px, 97vw); max-width: min(620px, 97vw); text-align: left;
+    max-height: 92dvh; padding: 18px 16px 20px;
+    background: rgba(13, 26, 36, 0.94);
+    overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  }
+  .panel.wide h2 { text-align: center; margin-bottom: 10px; font-size: 23px; }
+  .statsbar {
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 12px;
+  }
+  .statsbar .stat {
+    background: rgba(85,214,245,0.16); border: 1px solid rgba(85,214,245,0.45);
+    border-radius: 999px; padding: 6px 14px; font-size: 15px; font-weight: 900; white-space: nowrap;
+  }
+  #shoptabs { display: flex; gap: 8px; margin-bottom: 14px; }
   #shoptabs button {
-    flex: 1; border: 1px solid rgba(255,255,255,0.3); cursor: pointer; font-family: inherit;
-    background: rgba(255,255,255,0.1); color: #fff; border-radius: 999px;
-    padding: 10px 0; font-size: 15px; font-weight: 800;
+    flex: 1; border: 2px solid rgba(255,255,255,0.28); cursor: pointer; font-family: inherit;
+    background: rgba(255,255,255,0.08); color: #fff; border-radius: 14px;
+    padding: 13px 0; font-size: 17px; font-weight: 900;
   }
-  #shoptabs button.sel { background: #55D6F5; color: #0b2b38; border-color: #55D6F5; }
-  .shoprow {
-    display: flex; align-items: center; gap: 10px; padding: 10px 8px;
-    border-bottom: 1px dashed rgba(255,255,255,0.2); font-size: 14px;
+  #shoptabs button.sel {
+    background: #55D6F5; color: #0b2b38; border-color: #bdefff;
+    box-shadow: 0 4px 16px rgba(85,214,245,0.45);
   }
-  .shoprow .grow { flex: 1; min-width: 0; }
-  .shoprow .name { font-weight: 800; font-size: 15px; }
-  .shoprow .sub { font-size: 12px; opacity: .85; line-height: 1.5; }
+  .sectiontitle {
+    font-size: 16px; font-weight: 900; margin: 16px 2px 8px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .sectiontitle:first-child { margin-top: 2px; }
+  .sectiontitle .note { font-size: 12.5px; font-weight: 700; opacity: .85; }
+  .card {
+    display: flex; align-items: center; gap: 12px; padding: 12px;
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 16px; margin-bottom: 10px;
+  }
+  .card.equipped { border-color: #55D6F5; background: rgba(85,214,245,0.13); }
+  .card .icon {
+    flex: 0 0 52px; width: 52px; height: 52px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center; font-size: 27px;
+    background: rgba(255,255,255,0.12);
+  }
+  .card .grow { flex: 1; min-width: 0; }
+  .card .name { font-weight: 900; font-size: 16.5px; line-height: 1.35; }
+  .card .sub { font-size: 13px; opacity: .92; line-height: 1.55; margin-top: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .statchip {
+    background: rgba(255,255,255,0.13); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 800; white-space: nowrap;
+  }
+  .statchip b { color: #8CE9F5; }
+  .badge {
+    display: inline-block; vertical-align: 2px; margin-left: 7px;
+    border-radius: 999px; padding: 2px 9px; font-size: 11.5px; font-weight: 900;
+    background: #55D6F5; color: #0b2b38;
+  }
+  .badge.owned { background: rgba(255,255,255,0.2); color: #fff; }
+  .badge.locked { background: rgba(255,209,102,0.25); color: #FFD166; }
+  .card .act { flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
   .shopbtn {
     border: none; cursor: pointer; font-family: inherit; white-space: nowrap;
-    background: #55D6F5; color: #0b2b38; font-weight: 900; font-size: 13.5px;
-    padding: 9px 15px; border-radius: 999px;
+    background: #55D6F5; color: #0b2b38; font-weight: 900; font-size: 15px;
+    padding: 12px 16px; border-radius: 999px; min-width: 122px;
   }
+  .shopbtn:active { transform: scale(0.96); }
   .shopbtn:disabled { opacity: .45; }
   .shopbtn.gold { background: #FFD166; color: #4a3200; }
-  .shopbtn.ghost { background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
-  .rarity { font-weight: 900; font-size: 12px; }
-  #shopmsg, #bagmsg { min-height: 20px; font-weight: 700; font-size: 13px; color: #FFD166; text-align: center; }
+  .shopbtn.ghost { background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.35); }
+  .reason { font-size: 12px; font-weight: 800; color: #FFB3C1; text-align: center; }
+  .summarycard {
+    padding: 14px; border-radius: 16px; margin-bottom: 12px; text-align: center;
+    background: rgba(255,209,102,0.14); border: 1px solid rgba(255,209,102,0.55);
+  }
+  .summarycard .total { font-size: 21px; font-weight: 900; margin-bottom: 10px; }
+  .summarycard .shopbtn { width: 100%; font-size: 17px; padding: 14px; }
+  .emptycard {
+    padding: 22px 16px; border-radius: 16px; text-align: center; margin-bottom: 10px;
+    background: rgba(255,255,255,0.06); border: 1px dashed rgba(255,255,255,0.3);
+    font-size: 14.5px; line-height: 1.7; font-weight: 700;
+  }
+  .rarity { font-weight: 900; font-size: 12.5px; }
+  #shopmsg, #bagmsg { min-height: 22px; font-weight: 800; font-size: 14px; color: #FFD166; text-align: center; margin-bottom: 6px; }
   .dangerbtn {
     border: 1px solid rgba(255,143,163,0.7); cursor: pointer; font-family: inherit;
     background: rgba(255,143,163,0.15); color: #FFB3C1; font-weight: 800;
@@ -282,7 +336,10 @@
     #chatlog { max-height: 58px; }
     #actionbtn { font-size: 19px; padding: 15px 30px; }
     #feed { top: calc(50px + env(safe-area-inset-top)); }
-    #baitbar { top: calc(50px + env(safe-area-inset-top)); }
+    .panel.wide { padding: 14px 12px 16px; }
+    .card { gap: 9px; padding: 11px 10px; }
+    .card .icon { flex-basis: 44px; width: 44px; height: 44px; font-size: 23px; }
+    .shopbtn { min-width: 106px; padding: 11px 12px; font-size: 14px; }
     #xpbar { width: 26px; }
     .chip { padding: 2px 5px; font-size: 11px; }
     #topbar { gap: 4px; padding: 6px 6px; }
@@ -306,7 +363,6 @@
 </div>
 
 <div id="feed"></div>
-<div id="baitbar" class="glass"></div>
 
 <div id="chatbox" class="glass">
   <div id="stamps"></div>
@@ -329,8 +385,9 @@
     <div class="gauge-label"><span>釣り上げ進捗</span><span id="reelstate"></span></div>
     <div class="gauge"><div id="reelprogress"></div></div>
     <div id="reeltrack"><div id="reelzone"></div><div id="reelfish">🐟</div></div>
-    <div class="gauge-label"><span>長押しで白バーが右、離すと左。魚に重ね続けよう</span><span id="heavywarn"></span></div>
+    <div id="reelhint">ここか下のボタンを<b>長押し→白バーが右</b>、<b>離す→左</b>。魚🐟に重ねて！<span id="heavywarn"></span></div>
   </div>
+  <button id="baitchip" title="タップでバッグを開く（餌の装備はバッグから）">餌：なし</button>
   <button id="actionbtn">🎣 長押しで投げる</button>
 </div>
 
@@ -370,10 +427,11 @@
 <div class="overlay hidden" id="shopoverlay">
   <div class="panel glass wide">
     <h2>🛒 商人まるのお店</h2>
+    <div class="statsbar" id="shopstats"></div>
     <div id="shoptabs">
-      <button data-tab="sell" class="sel">売る</button>
-      <button data-tab="rods">竿</button>
-      <button data-tab="bait">餌</button>
+      <button data-tab="sell" class="sel">🐟 売る</button>
+      <button data-tab="rods">🎣 竿</button>
+      <button data-tab="bait">🪱 餌</button>
     </div>
     <div id="shopmsg"></div>
     <div id="shopcontent"></div>
@@ -384,6 +442,7 @@
 <div class="overlay hidden" id="bagoverlay">
   <div class="panel glass wide">
     <h2>🎒 バッグ</h2>
+    <div class="statsbar" id="bagstats"></div>
     <div id="bagmsg"></div>
     <div id="bagcontent"></div>
     <button class="bigbtn closebtn" data-close="bagoverlay">閉じる</button>
@@ -397,7 +456,7 @@
     2. 待っている間に現れる<b>Shake!</b>ボタンを押すとアタリが早まる（SpaceでもOK）<br>
     3. 「！」が出たらすぐ合わせる（早すぎ・遅すぎは逃げられる）<br>
     4. <b>リールバー</b>：長押しで白バーが右、離すと左。魚アイコンに重ね続けると進捗が溜まり、外れると減る</p>
-    <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の<b>商人まる</b>に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
+    <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の<b>商人まる</b>に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
     <p>桟橋と後ろの広場を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shiftで走る）、マウスドラッグで視点回転、ホイールでズーム。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りができるのは桟橋の上だけ。</p>
     <p class="sub">コイン・レベル・竿・餌・バッグ・図鑑はこのWeb版の中だけの記録で、この端末に保存されます。Discordのコインとはまだ連携していません。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
@@ -431,9 +490,9 @@ const RODS = [
 ];
 const rodById = (id) => RODS.find((r) => r.id === id) || RODS[0];
 const BAITS = [
-  { id: 'worm',   name: 'ミミズ',       price: 10, luck: 10, lure: 0,  resilience: 0,  desc: 'Luck+10（レア魚が出やすい）' },
-  { id: 'shrimp', name: 'エビ',         price: 25, luck: 0,  lure: 15, resilience: 0,  desc: 'Lure+15（アタリが早い）' },
-  { id: 'squid',  name: 'イカの切り身', price: 60, luck: 25, lure: 0,  resilience: 10, desc: 'Luck+25・粘り+10' },
+  { id: 'worm',   icon: '🪱', name: 'ミミズ',       price: 10, luck: 10, lure: 0,  resilience: 0,  desc: 'Luck+10（レア魚が出やすい）' },
+  { id: 'shrimp', icon: '🦐', name: 'エビ',         price: 25, luck: 0,  lure: 15, resilience: 0,  desc: 'Lure+15（アタリが早い）' },
+  { id: 'squid',  icon: '🦑', name: 'イカの切り身', price: 60, luck: 25, lure: 0,  resilience: 10, desc: 'Luck+25・粘り+10' },
 ];
 const baitById = (id) => BAITS.find((b) => b.id === id) || null;
 const BAG_MAX = 40;
@@ -1506,7 +1565,7 @@ async function doCast(power) {
     save.baitStock[baitId] -= 1;
     if (save.baitStock[baitId] <= 0) save.baitId = null;
     persist();
-    renderBaitBar();
+    renderBaitIndicator();
   }
   scheduleShake();
 }
@@ -1551,19 +1610,19 @@ async function doHook() {
   const { status, data } = await action('hook');
   if (status === 200 && data.hooked) {
     sfx.hook();
-    const zoneWidth = Math.min(0.42, 0.20 + (data.control || 0) * 0.006);
+    const zoneWidth = Math.min(0.45, 0.30 + (data.control || 0) * 0.006);
     reel = {
       power: data.power, minReelMs: data.minReelMs,
-      startedAt: performance.now(), progress: 30,
-      zonePos: 0.5, zoneWidth,
-      fishPos: 0.5, fishVel: (Math.random() < 0.5 ? -1 : 1) * (0.33 + data.power * 0.15),
-      nextTurnAt: performance.now() + 500 + Math.random() * 700,
+      startedAt: performance.now(), progress: 45,
+      zonePos: 0.5, zoneVel: 0, zoneWidth,
+      fishPos: 0.5, fishVel: (Math.random() < 0.5 ? -1 : 1) * (0.22 + data.power * 0.10),
+      nextTurnAt: performance.now() + 1100 + Math.random() * 700,
       holding: pressHeld, heavy: !!data.heavy,
       resilience: data.resilience || 0, control: data.control || 0, done: false,
     };
     $('reelwrap').classList.add('show');
     $('heavywarn').textContent = reel.heavy ? '⚠ 重い！竿の耐荷重オーバー' : '';
-    setHint('長押しで白バーを右へ、離すと左へ。魚に重ね続けよう');
+    setHint('長押し→白バー右、離す→左。魚🐟に重ねて！');
     updateActionBtn();
   } else {
     if (!wasBite || status !== 200) { /* escape待ち */ }
@@ -1579,7 +1638,7 @@ async function finishReel(success, reason) {
   if (success && status === 400) {
     // 最低時間未満で弾かれたら少し巻き直し（通常はクライアント側で防いでいる）
     reel.done = false;
-    reel.progress = 82;
+    reel.progress = 88;
     return;
   }
   endReel();
@@ -1659,27 +1718,15 @@ function updateChips() {
   $('xpfill').style.width = Math.min(100, save.xp / xpNeed(save.level) * 100) + '%';
   $('coinchip').textContent = `🪙 ${save.coins.toLocaleString()}`;
   $('bagbtn').textContent = `🎒 ${save.bag.length}/${BAG_MAX}`;
+  renderBaitIndicator();
 }
-function renderBaitBar() {
-  const bar = $('baitbar');
-  bar.innerHTML = '';
-  const mk = (id, label, disabled) => {
-    const b = document.createElement('button');
-    b.textContent = label;
-    if (save.baitId === id) b.classList.add('sel');
-    b.disabled = !!disabled;
-    b.addEventListener('click', () => {
-      save.baitId = id;
-      persist();
-      renderBaitBar();
-    });
-    bar.appendChild(b);
-  };
-  mk(null, '餌なし', false);
-  for (const bait of BAITS) {
-    const n = save.baitStock[bait.id] || 0;
-    mk(bait.id, `${bait.name}×${n}`, n <= 0);
-  }
+// 装備中の餌を表示するだけ（装備変更はバッグから）。タップでバッグが開く
+function renderBaitIndicator() {
+  const bait = baitById(save.baitId);
+  const n = bait ? (save.baitStock[bait.id] || 0) : 0;
+  $('baitchip').textContent = bait && n > 0
+    ? `${bait.icon} 餌：${bait.name}×${n}`
+    : '餌：なし（バッグで装備）';
 }
 function updatePeople(n) { $('peoplechip').textContent = `👥 ${n}人`; }
 function setHint(t) { $('hint').textContent = t; }
@@ -1695,6 +1742,8 @@ function updateActionBtn() {
   else if (myState === 'waiting') btn.textContent = '…待つ（Shake!）';
   else if (myState === 'bite') { btn.textContent = '！合わせる！'; btn.classList.add('bite'); }
   else if (myState === 'reeling') { btn.textContent = '長押し⇔離すでバー操作'; btn.classList.add('reeling'); }
+  // 釣り中は餌表示を隠してリールバーを見やすくする
+  $('baitchip').style.display = myState === 'idle' && !charging ? '' : 'none';
 }
 
 function addFeed(text, color) {
@@ -1874,6 +1923,19 @@ function bindInput() {
   $('result').addEventListener('click', () => $('result').classList.remove('show'));
 
   $('shakebtn').addEventListener('pointerdown', (e) => { e.preventDefault(); doShake(); });
+  // リールバー自体の長押しでもバー操作できる
+  const reelWrap = $('reelwrap');
+  reelWrap.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { reelWrap.setPointerCapture(e.pointerId); } catch (_) {}
+    if (reel) reel.holding = true;
+    pressHeld = true;
+  });
+  const reelRelease = () => { if (reel) reel.holding = false; pressHeld = false; };
+  reelWrap.addEventListener('pointerup', reelRelease);
+  reelWrap.addEventListener('pointercancel', reelRelease);
+  reelWrap.addEventListener('contextmenu', (e) => e.preventDefault());
+  $('baitchip').addEventListener('click', openBag);
   $('shakebtn').addEventListener('contextmenu', (e) => e.preventDefault());
   $('talkbtn').addEventListener('click', () => openShop('sell'));
   $('bagbtn').addEventListener('click', openBag);
@@ -1945,143 +2007,279 @@ function nearMerchant() {
 function tryTalk() {
   if (nearMerchant() && myState === 'idle') openShop('sell');
 }
+function mkEl(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text != null) el.textContent = text;
+  return el;
+}
+function renderStats(el) {
+  el.innerHTML = '';
+  el.append(
+    mkEl('span', 'stat', `🪙 ${save.coins.toLocaleString()} コイン`),
+    mkEl('span', 'stat', `⭐ Lv${save.level}`),
+    mkEl('span', 'stat', `🎒 バッグ ${save.bag.length}/${BAG_MAX}`),
+  );
+}
+function sectionTitle(text, note) {
+  const el = mkEl('div', 'sectiontitle');
+  el.append(document.createTextNode(text));
+  if (note) el.append(mkEl('span', 'note', note));
+  return el;
+}
+function statChips(pairs) {
+  const box = mkEl('div', 'chips');
+  for (const [label, value] of pairs) {
+    const chip = mkEl('span', 'statchip');
+    chip.append(document.createTextNode(`${label} `), mkEl('b', null, String(value)));
+    box.appendChild(chip);
+  }
+  return box;
+}
+function badge(text, cls) { return mkEl('span', 'badge' + (cls ? ' ' + cls : ''), text); }
+// カード形式の商品・魚行。action: {label, disabled, cls, onClick, reason}
+function makeCard(opts) {
+  const card = mkEl('div', 'card' + (opts.equipped ? ' equipped' : ''));
+  if (opts.borderColor) card.style.borderLeft = `6px solid ${opts.borderColor}`;
+  const icon = mkEl('div', 'icon', opts.icon || '🎣');
+  if (opts.iconStyle) icon.style.cssText = opts.iconStyle;
+  const grow = mkEl('div', 'grow');
+  const nm = mkEl('div', 'name');
+  nm.append(...opts.nameNodes);
+  grow.appendChild(nm);
+  if (opts.sub) grow.appendChild(mkEl('div', 'sub', opts.sub));
+  if (opts.chips) grow.appendChild(statChips(opts.chips));
+  card.append(icon, grow);
+  if (opts.action) {
+    const act = mkEl('div', 'act');
+    const b = mkEl('button', 'shopbtn' + (opts.action.cls ? ' ' + opts.action.cls : ''), opts.action.label);
+    b.disabled = !!opts.action.disabled;
+    if (opts.action.onClick) b.addEventListener('click', opts.action.onClick);
+    act.appendChild(b);
+    if (opts.action.reason) act.appendChild(mkEl('div', 'reason', opts.action.reason));
+    card.appendChild(act);
+  }
+  return card;
+}
+function fishNameNodes(f) {
+  const rarity = f.rarity || FISH_RARITY[f.name] || '';
+  const r = mkEl('span', 'rarity', `【${rarity}】`);
+  r.style.color = RARITY_COLORS[rarity] || '#fff';
+  const nodes = [r, document.createTextNode(`${mutationLabel(f)}${f.name}`)];
+  const mut = f.mutation || f.variant;
+  if (mut && mut !== 'なし' && mut !== '通常') nodes.push(badge(`変異 ${mut}×${f.mutationMult || f.variantMult}`));
+  return nodes;
+}
+function fishCard(f, action) {
+  const rarity = f.rarity || FISH_RARITY[f.name] || '';
+  return makeCard({
+    icon: '🐟',
+    borderColor: RARITY_COLORS[rarity] || '#55D6F5',
+    nameNodes: fishNameNodes(f),
+    chips: [
+      ['サイズ', `${f.size}cm`],
+      ['重さ', fmtWeight(f.weightKg)],
+      ['売却額', `🪙 ${f.price.toLocaleString()}`],
+    ],
+    action,
+  });
+}
+function emptyCard(text) { return mkEl('div', 'emptycard', text); }
+
 let shopTab = 'sell';
-function openShop(tab) {
+function openShop(tab, msg) {
   shopTab = tab || 'sell';
   document.querySelectorAll('#shoptabs button').forEach((b) => {
     b.classList.toggle('sel', b.dataset.tab === shopTab);
   });
-  $('shopmsg').textContent = `🪙 ${save.coins.toLocaleString()} コイン ／ Lv${save.level} ／ バッグ ${save.bag.length}/${BAG_MAX}`;
+  renderStats($('shopstats'));
+  $('shopmsg').textContent = msg || '';
   renderShop();
   $('shopoverlay').classList.remove('hidden');
-}
-function shopRow(nameHtml, subText, btnLabel, btnDisabled, onClick, btnClass) {
-  const row = document.createElement('div');
-  row.className = 'shoprow';
-  const grow = document.createElement('div');
-  grow.className = 'grow';
-  const nm = document.createElement('div');
-  nm.className = 'name';
-  nm.append(...nameHtml);
-  const sub = document.createElement('div');
-  sub.className = 'sub';
-  sub.textContent = subText;
-  grow.append(nm, sub);
-  row.appendChild(grow);
-  if (btnLabel) {
-    const b = document.createElement('button');
-    b.className = 'shopbtn' + (btnClass ? ' ' + btnClass : '');
-    b.textContent = btnLabel;
-    b.disabled = !!btnDisabled;
-    b.addEventListener('click', onClick);
-    row.appendChild(b);
-  }
-  return row;
-}
-function fishNameNodes(f) {
-  const rarity = f.rarity || FISH_RARITY[f.name] || '';
-  const r = document.createElement('span');
-  r.className = 'rarity';
-  r.style.color = RARITY_COLORS[rarity] || '#fff';
-  r.textContent = `【${rarity}】`;
-  return [r, document.createTextNode(`${mutationLabel(f)}${f.name}`)];
 }
 function renderShop() {
   const box = $('shopcontent');
   box.innerHTML = '';
   if (shopTab === 'sell') {
     if (!save.bag.length) {
-      box.appendChild(shopRow([document.createTextNode('バッグは空っぽ')],
-        '桟橋で魚を釣って持ってきてね', null));
+      box.appendChild(emptyCard('🎒 バッグは空っぽだよ。\n桟橋で魚を釣って持ってきてね。'));
       return;
     }
     const total = save.bag.reduce((sum, f) => sum + f.price, 0);
-    box.appendChild(shopRow(
-      [document.createTextNode(`全部売る（${save.bag.length}匹）`)],
-      `合計 🪙 ${total.toLocaleString()} コイン`,
-      '全部売る', false,
-      () => {
-        save.coins += total;
-        save.bag = [];
-        persist(); updateChips(); sfx.sell();
-        openShop('sell');
-      }, 'gold'));
+    const summary = mkEl('div', 'summarycard');
+    summary.appendChild(mkEl('div', 'total',
+      `バッグ ${save.bag.length}匹 ／ 合計 🪙 ${total.toLocaleString()} コイン`));
+    const allBtn = mkEl('button', 'shopbtn gold', `全部売る（🪙 ${total.toLocaleString()}）`);
+    allBtn.addEventListener('click', () => {
+      save.coins += total;
+      save.bag = [];
+      persist(); updateChips(); sfx.sell();
+      openShop('sell', `🪙 ${total.toLocaleString()} コインで全部売った！`);
+    });
+    summary.appendChild(allBtn);
+    box.appendChild(summary);
     save.bag.forEach((f, i) => {
-      box.appendChild(shopRow(fishNameNodes(f),
-        `${f.size}cm・${fmtWeight(f.weightKg)}・変異${f.mutationMult}倍`,
-        `🪙 ${f.price.toLocaleString()} で売る`, false,
-        () => {
+      box.appendChild(fishCard(f, {
+        label: `🪙 ${f.price.toLocaleString()} で売る`,
+        onClick: () => {
           save.coins += f.price;
           save.bag.splice(i, 1);
           persist(); updateChips(); sfx.sell();
-          openShop('sell');
-        }));
+          openShop('sell', `${mutationLabel(f)}${f.name}を売った！`);
+        },
+      }));
     });
   } else if (shopTab === 'rods') {
+    box.appendChild(sectionTitle('🎣 竿', '性能が高いほどレア魚と大物に強い'));
     for (const rod of RODS) {
       const owned = save.ownedRods.includes(rod.id);
       const equipped = save.rodId === rod.id;
-      const sub = `Luck${rod.luck}／Lure${rod.lure}／バー幅+${rod.control}／粘り+${rod.resilience}／耐荷重${rod.maxKg}kg`
-        + `・${rod.desc}`;
-      let label, disabled = false, cls = '';
-      if (equipped) { label = '装備中'; disabled = true; cls = 'ghost'; }
-      else if (owned) label = '装備する';
-      else if (save.level < rod.level) { label = `Lv${rod.level}で解禁`; disabled = true; cls = 'ghost'; }
-      else { label = `🪙 ${rod.price.toLocaleString()} で買う`; disabled = save.coins < rod.price; cls = 'gold'; }
-      box.appendChild(shopRow([document.createTextNode(rod.name)], sub, label, disabled, () => {
-        if (!owned) {
+      const locked = !owned && save.level < rod.level;
+      const short = !owned && !locked && save.coins < rod.price;
+      const nameNodes = [document.createTextNode(rod.name)];
+      if (equipped) nameNodes.push(badge('装備中'));
+      else if (owned) nameNodes.push(badge('所有済み', 'owned'));
+      else if (locked) nameNodes.push(badge(`Lv${rod.level}で解放`, 'locked'));
+      let action;
+      if (equipped) action = { label: '装備中', disabled: true, cls: 'ghost' };
+      else if (owned) action = { label: '装備する', onClick: () => equipRod(rod) };
+      else if (locked) action = {
+        label: `🪙 ${rod.price.toLocaleString()}`,
+        disabled: true, cls: 'ghost', reason: `Lv${rod.level}で解放`,
+      };
+      else action = {
+        label: `🪙 ${rod.price.toLocaleString()} で買う`,
+        disabled: short, cls: 'gold',
+        reason: short ? `あと ${(rod.price - save.coins).toLocaleString()} コイン足りない` : null,
+        onClick: () => {
           if (save.coins < rod.price || save.level < rod.level) return;
           save.coins -= rod.price;
           save.ownedRods.push(rod.id);
           sfx.buy();
-        }
-        save.rodId = rod.id;
-        persist(); updateChips();
-        const av = avatars.get(me.playerId);
-        if (av) updateAvatarProfile(av, rod.id, save.level);
-        action('profile', { rodId: rod.id, level: save.level });
-        openShop('rods');
-      }, cls));
+          equipRod(rod, `${rod.name}を買って装備した！`);
+        },
+      };
+      const hex = '#' + rod.color.toString(16).padStart(6, '0');
+      box.appendChild(makeCard({
+        icon: '🎣',
+        iconStyle: `box-shadow: inset 0 0 0 3px ${hex}; background: rgba(255,255,255,0.08)`,
+        equipped,
+        nameNodes,
+        sub: rod.desc,
+        chips: [
+          ['Luck', rod.luck],
+          ['Lure', rod.lure],
+          ['バー幅', `${Math.round(Math.min(0.45, 0.30 + rod.control * 0.006) * 100)}%`],
+          ['粘り', rod.resilience],
+          ['耐荷重', `${rod.maxKg}kg`],
+        ],
+        action,
+      }));
     }
   } else {
+    box.appendChild(sectionTitle('🪱 餌', '買った餌の装備はバッグから'));
     for (const bait of BAITS) {
       const n = save.baitStock[bait.id] || 0;
-      box.appendChild(shopRow(
-        [document.createTextNode(`${bait.name}（所持×${n}）`)],
-        `${bait.desc}・キャストごとに1個消費`,
-        `5個 🪙 ${(bait.price * 5).toLocaleString()}`, save.coins < bait.price * 5,
-        () => {
-          if (save.coins < bait.price * 5) return;
-          save.coins -= bait.price * 5;
-          save.baitStock[bait.id] = n + 5;
-          if (!save.baitId) save.baitId = bait.id;
-          persist(); updateChips(); renderBaitBar(); sfx.buy();
-          openShop('bait');
-        }, 'gold'));
+      const cost = bait.price * 5;
+      const short = save.coins < cost;
+      const nameNodes = [document.createTextNode(bait.name)];
+      if (save.baitId === bait.id) nameNodes.push(badge('装備中'));
+      box.appendChild(makeCard({
+        icon: bait.icon,
+        equipped: save.baitId === bait.id,
+        nameNodes,
+        sub: `${bait.desc}。キャストごとに1個消費`,
+        chips: [['在庫', `×${n}`], ['1個', `🪙 ${bait.price}`]],
+        action: {
+          label: `5個 🪙 ${cost.toLocaleString()}`,
+          disabled: short, cls: 'gold',
+          reason: short ? `あと ${(cost - save.coins).toLocaleString()} コイン足りない` : null,
+          onClick: () => {
+            if (save.coins < cost) return;
+            save.coins -= cost;
+            save.baitStock[bait.id] = (save.baitStock[bait.id] || 0) + 5;
+            persist(); updateChips(); renderBaitIndicator(); sfx.buy();
+            openShop('bait', `${bait.name}を5個買った！装備はバッグからしてね`);
+          },
+        },
+      }));
     }
   }
 }
+function equipRod(rod, msg) {
+  save.rodId = rod.id;
+  persist(); updateChips();
+  const av = avatars.get(me.playerId);
+  if (av) updateAvatarProfile(av, rod.id, save.level);
+  action('profile', { rodId: rod.id, level: save.level });
+  openShop('rods', msg || `${rod.name}を装備した！`);
+}
+
 function openBag() {
+  renderBag();
+  $('bagoverlay').classList.remove('hidden');
+}
+function renderBag() {
   const box = $('bagcontent');
   box.innerHTML = '';
+  renderStats($('bagstats'));
   $('bagmsg').textContent = nearMerchant()
-    ? '商人まるの近くにいるよ。「話す」から売れる'
-    : '売却は広場の商人まるの近くでできるよ';
+    ? '商人まるの近くにいるよ。下の魚はお店で売れる'
+    : '魚の売却は広場の商人まるの近くでできるよ';
+
+  // 餌セクション（装備はここから）
+  box.appendChild(sectionTitle('🪱 餌', '装備する餌を選んでね（キャストごとに1個消費）'));
+  for (const bait of BAITS) {
+    const n = save.baitStock[bait.id] || 0;
+    const equipped = save.baitId === bait.id;
+    const nameNodes = [document.createTextNode(bait.name)];
+    if (equipped) nameNodes.push(badge('装備中'));
+    let action;
+    if (equipped) {
+      action = {
+        label: '外す', cls: 'ghost',
+        onClick: () => {
+          save.baitId = null;
+          persist(); renderBaitIndicator(); renderBag();
+          $('bagmsg').textContent = '餌を外したよ';
+        },
+      };
+    } else if (n > 0) {
+      action = {
+        label: '装備する',
+        onClick: () => {
+          save.baitId = bait.id;
+          persist(); renderBaitIndicator(); renderBag();
+          $('bagmsg').textContent = `${bait.icon} ${bait.name}を装備した！`;
+        },
+      };
+    } else {
+      action = { label: '在庫なし', disabled: true, cls: 'ghost', reason: '商人まるで買えるよ' };
+    }
+    box.appendChild(makeCard({
+      icon: bait.icon,
+      equipped,
+      nameNodes,
+      sub: bait.desc,
+      chips: [['在庫', `×${n}`]],
+      action,
+    }));
+  }
+
+  // 魚セクション
+  const total = save.bag.reduce((sum, f) => sum + f.price, 0);
+  box.appendChild(sectionTitle(`🐟 魚 ${save.bag.length}/${BAG_MAX}`,
+    save.bag.length ? `全部売ると 🪙 ${total.toLocaleString()} コイン` : ''));
   if (!save.bag.length) {
-    box.appendChild(shopRow([document.createTextNode('バッグは空っぽ')],
-      '桟橋で魚を釣ろう', null));
+    box.appendChild(emptyCard('🎒 まだ魚がいないよ。\n桟橋で釣ってみよう！'));
   } else {
-    const total = save.bag.reduce((sum, f) => sum + f.price, 0);
-    box.appendChild(shopRow(
-      [document.createTextNode(`合計 ${save.bag.length}匹`)],
-      `全部売ると 🪙 ${total.toLocaleString()} コイン`, null));
     for (const f of save.bag) {
-      box.appendChild(shopRow(fishNameNodes(f),
-        `${f.size}cm・${fmtWeight(f.weightKg)}・変異${f.mutationMult}倍・🪙 ${f.price.toLocaleString()}`,
-        null));
+      box.appendChild(fishCard(f, nearMerchant() ? {
+        label: 'お店で売る', cls: 'gold',
+        onClick: () => { $('bagoverlay').classList.add('hidden'); openShop('sell'); },
+      } : null));
     }
   }
-  $('bagoverlay').classList.remove('hidden');
 }
 
 // ================= アニメーション =================
@@ -2095,9 +2293,9 @@ function updateReel(dt, now) {
   if (!reel || reel.done) return;
   // 魚アイコンの動き（レア・重いほど速く不規則）
   if (now >= reel.nextTurnAt) {
-    const speed = 0.35 + reel.power * 0.16;
-    reel.fishVel = (Math.random() < 0.5 ? -1 : 1) * speed * (0.6 + Math.random() * 0.85);
-    reel.nextTurnAt = now + Math.max(320, 850 - reel.power * 100) + Math.random() * 500;
+    const speed = 0.22 + reel.power * 0.10;
+    reel.fishVel = (Math.random() < 0.5 ? -1 : 1) * speed * (0.7 + Math.random() * 0.6);
+    reel.nextTurnAt = now + 1100 + Math.random() * 700;
     const av = avatars.get(me.playerId);
     if (av && av.bobberTarget && Math.random() < 0.6) {
       spawnSplash(av.bobberTarget.x, av.bobberTarget.z, 7, 1.0);
@@ -2106,16 +2304,20 @@ function updateReel(dt, now) {
   reel.fishPos += reel.fishVel * dt;
   if (reel.fishPos < 0.03) { reel.fishPos = 0.03; reel.fishVel = Math.abs(reel.fishVel); }
   if (reel.fishPos > 0.97) { reel.fishPos = 0.97; reel.fishVel = -Math.abs(reel.fishVel); }
-  // 白ゾーン: 長押しで右、離すと左
-  const zoneSpeed = 0.74 + (reel.control || 0) * 0.01;
-  reel.zonePos += (reel.holding ? zoneSpeed : -zoneSpeed) * dt;
+  // 白ゾーン: 長押しで右、離すと左。加減速で滑らかに反転する
+  const zoneTarget = (reel.holding ? 1 : -1) * 0.55;
+  const accel = 3.0 * dt;
+  reel.zoneVel += Math.max(-accel, Math.min(accel, zoneTarget - reel.zoneVel));
+  reel.zonePos += reel.zoneVel * dt;
   const half = reel.zoneWidth / 2;
   reel.zonePos = Math.max(half, Math.min(1 - half, reel.zonePos));
   // 進捗: 重なると溜まり、外れると減る（粘りで緩和、耐荷重オーバーで不利）
   const overlapping = Math.abs(reel.fishPos - reel.zonePos) <= half;
-  const gain = (18 - Math.min(5.5, reel.power * 1.4)) * (reel.heavy ? 0.82 : 1);
-  const decay = Math.max(4.5, 10 - reel.resilience * 0.16) * (reel.heavy ? 1.12 : 1);
-  reel.progress += (overlapping ? gain : -decay) * dt;
+  const gain = (24 - Math.min(6, reel.power * 1.5)) * (reel.heavy ? 0.85 : 1);
+  const decay = Math.max(2.5, 5 - reel.resilience * 0.08) * (reel.heavy ? 1.15 : 1);
+  // 開始直後1.2秒は進捗が減らない（合わせのタップ直後でも不利にならない）
+  if (overlapping) reel.progress += gain * dt;
+  else if (now - reel.startedAt >= 1200) reel.progress -= decay * dt;
   const elapsed = now - reel.startedAt;
   if (reel.progress >= 100 && elapsed < reel.minReelMs) reel.progress = 97;
   reel.progress = Math.max(0, Math.min(100, reel.progress));
@@ -2387,7 +2589,7 @@ function animate() {
 // ================= 起動 =================
 async function boot() {
   updateChips();
-  renderBaitBar();
+  renderBaitIndicator();
   $('nameinput').value = store.name;
   try {
     await initThree();
