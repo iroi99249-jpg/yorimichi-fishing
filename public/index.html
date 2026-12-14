@@ -243,6 +243,27 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   .bigbtn:active { transform: scale(0.97); }
   .bigbtn:disabled { opacity: .5; }
   #joinerror { color: #FFB3C1; font-weight: 700; min-height: 20px; font-size: 13px; }
+  /* Discordログイン（アカウント保存） */
+  #authbox { margin: 12px 0 2px; }
+  #authbox.hidden { display: none; }
+  #discordlogin {
+    border: none; cursor: pointer; font-family: inherit; width: 100%;
+    background: #5865F2; color: #fff; font-size: 16px; font-weight: 900;
+    padding: 13px; border-radius: 999px; box-shadow: 0 6px 20px rgba(88,101,242,0.4);
+  }
+  #discordlogin:active { transform: scale(0.97); }
+  #authstatus { font-size: 13px; font-weight: 800; opacity: .92; margin: 4px 0 8px; line-height: 1.6; }
+  #logoutbtn {
+    border: 1px solid rgba(255,255,255,0.35); cursor: pointer; font-family: inherit;
+    background: rgba(255,255,255,0.1); color: #fff; font-size: 13px; font-weight: 800;
+    padding: 7px 18px; border-radius: 999px;
+  }
+  #logoutbtn.hidden { display: none; }
+  #cloudstatus {
+    font-size: 11.5px; font-weight: 800; opacity: .9; margin-top: 6px;
+    padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.35);
+  }
+  #cloudstatus:empty { display: none; }
   #booklist { text-align: left; font-size: 14px; line-height: 1.9; }
   #booklist .row { display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.2); }
   #booklist .undiscovered { opacity: .45; }
@@ -541,6 +562,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   <div id="objective">
     <div class="objhead">目標</div>
     <div class="objbody" id="objbody">桟橋で魚を釣ろう</div>
+    <div id="cloudstatus"></div>
   </div>
 </div>
 
@@ -592,6 +614,11 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     <input id="nameinput" maxlength="12" placeholder="名前（12文字まで）" autocomplete="off">
     <div id="joinerror"></div>
     <button class="bigbtn" id="joinbtn">桟橋へ行く</button>
+    <div id="authbox" class="hidden">
+      <div id="authstatus"></div>
+      <button id="discordlogin">Discordでログインして保存</button>
+      <button id="logoutbtn" class="hidden">ログアウト</button>
+    </div>
     <p class="sub" id="loaderror"></p>
     <p class="sub">PC：WASD・矢印キーで移動（Shiftで走る）、ドラッグで視点、ホイールでズーム<br>
     スマホ：左下スティックで移動、右側ドラッグで視点<br>
@@ -652,7 +679,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
     <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から別の島へ行ける。安い船は遅く、高い船は速い。<b>夕凪島</b>（東）ではカーボン竿・水色の竿と高めの魚、<b>星屑島</b>（北西）では伝説のクマ竿と深海の魚が待ってる。竿は島ごとに売っているものが違うよ。</p>
     <p>桟橋と後ろの広場を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shiftで走る）、マウスドラッグで視点回転、ホイールでズーム。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りができるのは桟橋の上だけ。</p>
-    <p class="sub">コイン・レベル・竿・餌・船・バッグ・図鑑はこのWeb版の中だけの記録で、この端末に保存されます。Discordのコインとはまだ連携していません。</p>
+    <p class="sub">コイン・レベル・竿・餌・船・バッグ・図鑑はこのWeb版の中だけの記録です。Discordでログインするとアカウントに保存され、端末を変えても引き継げます（ゲストはこの端末のみ）。Discordのコインとはまだ連携していません。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
     <button class="bigbtn closebtn" data-close="helpoverlay">閉じる</button>
   </div>
@@ -855,6 +882,7 @@ const store = {
   set muted(v) { localStorage.setItem('fishing-muted', v ? '1' : '0'); },
 };
 // セーブv2: コイン/XP/レベル/竿/餌/船/バッグ/図鑑。旧セーブ（コイン合計・図鑑）から移行
+// updatedAt はアカウント保存（Discordログイン）の同期判定用。旧セーブは0扱い
 const SAVE_KEY = 'fishing-save-v2';
 function defaultSave() {
   return {
@@ -862,38 +890,170 @@ function defaultSave() {
     ownedRods: ['wood'], rodId: 'wood',
     baitStock: { worm: 0, shrimp: 0, squid: 0 }, baitId: null,
     ownedBoats: [], boatId: null,
-    bag: [], book: {},
+    bag: [], book: {}, updatedAt: 0,
   };
+}
+// ローカル／サーバーどちらのセーブも同じ形に整える
+function normalizeSave(raw) {
+  const d = Object.assign(defaultSave(),
+    (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {});
+  d.baitStock = Object.assign({ worm: 0, shrimp: 0, squid: 0 },
+    (d.baitStock && typeof d.baitStock === 'object') ? d.baitStock : {});
+  if (!Array.isArray(d.ownedRods) || !d.ownedRods.includes('wood')) d.ownedRods = ['wood'];
+  if (!d.ownedRods.includes(d.rodId)) d.rodId = 'wood';
+  // 船（Phase 2で追加。旧セーブには無いので空で補完）
+  if (!Array.isArray(d.ownedBoats)) d.ownedBoats = [];
+  d.ownedBoats = d.ownedBoats.filter((id) => boatById(id));
+  if (!d.ownedBoats.includes(d.boatId)) d.boatId = d.ownedBoats[0] || null;
+  if (!Array.isArray(d.bag)) d.bag = [];
+  if (!d.book || typeof d.book !== 'object' || Array.isArray(d.book)) d.book = {};
+  if (!Number.isFinite(d.updatedAt) || d.updatedAt < 0) d.updatedAt = 0;
+  return d;
 }
 function loadSave() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) {
-      const d = Object.assign(defaultSave(), JSON.parse(raw));
-      d.baitStock = Object.assign({ worm: 0, shrimp: 0, squid: 0 }, d.baitStock);
-      if (!Array.isArray(d.ownedRods) || !d.ownedRods.includes('wood')) d.ownedRods = ['wood'];
-      if (!d.ownedRods.includes(d.rodId)) d.rodId = 'wood';
-      // 船（Phase 2で追加。旧セーブには無いので空で補完）
-      if (!Array.isArray(d.ownedBoats)) d.ownedBoats = [];
-      d.ownedBoats = d.ownedBoats.filter((id) => boatById(id));
-      if (!d.ownedBoats.includes(d.boatId)) d.boatId = d.ownedBoats[0] || null;
-      if (!Array.isArray(d.bag)) d.bag = [];
-      if (!d.book || typeof d.book !== 'object') d.book = {};
-      return d;
-    }
+    if (raw) return normalizeSave(JSON.parse(raw));
   } catch (_) {}
   // 旧セーブから移行（コインと図鑑を引き継ぐ）
   const d = defaultSave();
   d.coins = Number(localStorage.getItem('fishing-coins') || 0) || 0;
   d.count = Number(localStorage.getItem('fishing-count') || 0) || 0;
   try { d.book = JSON.parse(localStorage.getItem('fishing-book') || '{}') || {}; } catch (_) {}
-  return d;
+  return normalizeSave(d);
 }
 const save = loadSave();
-function persist() {
+function writeLocalSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {}
 }
-persist();
+function persist() {
+  save.updatedAt = Date.now();
+  writeLocalSave();
+  scheduleCloudSave();
+}
+writeLocalSave(); // 起動時はupdatedAtを進めない（同期判定を壊さないため）
+
+// ---- Discordログイン＋アカウント保存 ----
+// サーバー側が未設定（configured:false）なら従来通りゲスト保存のみで動く
+const account = { configured: false, user: null };
+let cloudSaveTimer = null;
+let cloudSaveInFlight = false;
+let cloudSaveDirty = false;
+let lastCloudSavedAt = 0;
+
+function setCloudStatus(text) {
+  const el = document.getElementById('cloudstatus');
+  if (el) el.textContent = text || '';
+}
+function cloudSavedText(ts) {
+  const d = new Date(ts);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `☁ 保存済み ${hh}:${mm}`;
+}
+function hasLocalProgress() {
+  return save.coins > 0 || save.count > 0 || save.level > 1
+    || save.bag.length > 0 || save.ownedBoats.length > 0
+    || save.ownedRods.length > 1 || Object.keys(save.book).length > 0;
+}
+
+function scheduleCloudSave() {
+  if (!account.user) return;
+  cloudSaveDirty = true;
+  if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = setTimeout(() => { cloudSaveTimer = null; flushCloudSave(); }, 2000);
+}
+
+async function flushCloudSave(keepalive) {
+  if (!account.user || cloudSaveInFlight || !cloudSaveDirty) return;
+  if (cloudSaveTimer) { clearTimeout(cloudSaveTimer); cloudSaveTimer = null; }
+  cloudSaveInFlight = true;
+  cloudSaveDirty = false;
+  setCloudStatus('☁ 同期中…');
+  try {
+    const res = await fetch('/api/save', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(save),
+      keepalive: !!keepalive,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || !data.ok) throw new Error('save failed');
+    lastCloudSavedAt = data.updatedAt || Date.now();
+    // サーバー時刻を採用するが、再送ループにならないようpersist()は呼ばない
+    save.updatedAt = lastCloudSavedAt;
+    writeLocalSave();
+    setCloudStatus(cloudSavedText(lastCloudSavedAt));
+  } catch (_) {
+    cloudSaveDirty = true; // 次回persistで再送する。ゲームは止めない
+    setCloudStatus('☁ 保存失敗（あとで再送）');
+  } finally {
+    cloudSaveInFlight = false;
+    if (cloudSaveDirty && !keepalive) scheduleCloudSave();
+  }
+}
+
+// 起動時の同期：サーバーに無ければローカルを移行、両方あれば新しい方を採用
+async function syncCloudSave() {
+  const res = await fetch('/api/save');
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || !data.ok) throw new Error('load failed');
+  const serverSave = data.save;
+  const serverUpdatedAt = Number.isFinite(data.updatedAt) ? data.updatedAt : 0;
+  if (serverSave && serverUpdatedAt > (save.updatedAt || 0)) {
+    Object.assign(save, normalizeSave(serverSave));
+    save.updatedAt = serverUpdatedAt;
+    writeLocalSave();
+    lastCloudSavedAt = serverUpdatedAt;
+    setCloudStatus(cloudSavedText(serverUpdatedAt));
+  } else if (!serverSave && !hasLocalProgress() && !save.updatedAt) {
+    setCloudStatus('☁ Discordに保存中');
+  } else {
+    cloudSaveDirty = true;
+    await flushCloudSave();
+  }
+}
+
+function renderAuthBox() {
+  const box = $('authbox');
+  if (!account.configured) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  if (account.user) {
+    $('authstatus').textContent = `Discordログイン中：${account.user.name}（セーブは自動で保存されるよ）`;
+    $('discordlogin').style.display = 'none';
+    $('logoutbtn').classList.remove('hidden');
+  } else {
+    $('authstatus').textContent = 'ログインするとコイン・竿・船・図鑑が端末を変えても引き継げるよ。ゲストのままでも遊べる';
+    $('discordlogin').style.display = '';
+    $('logoutbtn').classList.add('hidden');
+  }
+}
+
+async function initAccount() {
+  try {
+    const res = await fetch('/api/me');
+    const data = await res.json().catch(() => null);
+    if (!data || !data.ok) return;
+    account.configured = !!data.configured;
+    account.user = data.user || null;
+  } catch (_) {
+    return; // 取得失敗時はゲストとして続行
+  }
+  renderAuthBox();
+  if (account.user) {
+    $('nameinput').value = account.user.name.slice(0, 12);
+    try {
+      await syncCloudSave();
+    } catch (_) {
+      setCloudStatus('☁ 同期できませんでした（ローカル保存で続行）');
+    }
+    updateChips();
+    renderBaitIndicator();
+  }
+  if (new URLSearchParams(location.search).get('auth') === 'error') {
+    $('joinerror').textContent = 'Discordログインに失敗しました。もう一度試してね';
+  }
+}
 function gainXp(amount) {
   save.xp += amount;
   let leveled = false;
@@ -2508,8 +2668,18 @@ function bindInput() {
   document.querySelectorAll('#shoptabs button').forEach((b) => {
     b.addEventListener('click', () => openShop(b.dataset.tab));
   });
-  $('resetbtn').addEventListener('click', () => {
+  $('resetbtn').addEventListener('click', async () => {
     if (!confirm('コイン・レベル・竿・餌・船・バッグ・図鑑をすべてリセットする？')) return;
+    if (account.user) {
+      // ログイン中はサーバー側のセーブも初期化する（再読込で復活しないように）
+      try {
+        await fetch('/api/save', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...defaultSave(), updatedAt: Date.now() }),
+        });
+      } catch (_) {}
+    }
     localStorage.removeItem(SAVE_KEY);
     localStorage.removeItem('fishing-coins');
     localStorage.removeItem('fishing-count');
@@ -3370,6 +3540,20 @@ async function boot() {
   updateChips();
   renderBaitIndicator();
   $('nameinput').value = store.name;
+  $('discordlogin').addEventListener('click', () => { location.href = '/auth/discord'; });
+  $('logoutbtn').addEventListener('click', async () => {
+    try { await fetch('/auth/logout', { method: 'POST' }); } catch (_) {}
+    location.href = '/';
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushCloudSave(true);
+  });
+  window.addEventListener('pagehide', () => flushCloudSave(true));
+  // Discordログイン状態とセーブ同期（遅い場合はゲストとして先に進む）
+  await Promise.race([
+    initAccount(),
+    new Promise((resolve) => setTimeout(resolve, 4000)),
+  ]);
   try {
     await initThree();
   } catch (err) {

@@ -57,13 +57,52 @@
   図鑑は島ごとの見出し付き
 
 > **コインについて**：コイン・レベル・竿・餌・船・バッグ・図鑑はこのWeb版の中だけの
-> 記録で、各端末のlocalStorageに保存されます（旧セーブのコインと図鑑は引き継ぎ）。
+> 記録です。Discordでログインするとアカウントに保存され、端末を変えても引き継げます
+> （ゲストは各端末のlocalStorageのみ。旧セーブのコインと図鑑は引き継ぎ）。
 > **Discordのコインとはまだ連携していません。**
+
+## Discordログイン＋アカウント保存
+
+入室パネルの「Discordでログインして保存」からDiscordアカウントでログインすると、
+セーブ（コイン・レベル・竿・餌・船・バッグ・図鑑）がサーバー側DB（Turso）に
+自動保存され、スマホでもPCでも同じデータで遊べる。ゲストのままでも従来通り遊べる。
+
+- 初回ログイン時にサーバー側セーブが無ければ、今の端末のローカルセーブを移行する
+- 両方にある場合は更新時刻が新しい方を採用する
+- 保存は変更の約2秒後に自動送信（目標表示の下に「☁ 保存済み HH:MM」が出る）。
+  送信に失敗してもゲームは止まらず、次回の変更時に再送する
+- セッションはHMAC署名クッキー（HttpOnly、30日）。ログアウトは入室パネルから
+
+### 有効化に必要な設定（管理者向け）
+
+環境変数が揃っていない環境ではログイン機能は無効になり、ゲスト保存のみで動く。
+
+| 環境変数 | 内容 |
+|---|---|
+| `DISCORD_CLIENT_ID` | DiscordアプリのClient ID |
+| `DISCORD_CLIENT_SECRET` | DiscordアプリのClient Secret |
+| `TURSO_DATABASE_URL` | Turso DBのURL（`libsql://…` または `https://…`） |
+| `TURSO_AUTH_TOKEN` | Turso DBの認証トークン |
+| `SESSION_SECRET` | 任意。セッション署名用（無ければClient Secretから導出） |
+
+手順：
+
+1. [Discord Developer Portal](https://discord.com/developers/applications) で
+   アプリを作成（または既存アプリを使う）。OAuth2 → Redirects に
+   `https://yorimichi-fishing.onrender.com/auth/discord/callback` を登録する
+   （ローカル確認用に `http://localhost:3000/auth/discord/callback` も追加可）。
+   Client IDとClient Secretを控える
+2. [Turso](https://turso.tech/) でDBを作成し、URLと認証トークンを発行する
+   （テーブル `fishing_accounts` は初回ログイン時に自動作成される）
+3. RenderのWeb Service（yorimichi-fishing）→ Environment に上記の環境変数を設定し、
+   再デプロイする。設定後にページを開くと入室パネルにログインボタンが出る
 
 ## 構成
 
 - 依存ゼロNode.js（>=18）：`server.js` のみ。`public/index.html` 単一ファイル
 - 状態配信はSSE（`/api/events`）、操作はPOST（`/api/join`, `/api/action`）
+- DiscordログインはOAuth2（`/auth/discord` → `/auth/discord/callback`）、
+  セーブ同期は `/api/me`・`/api/save`（GET/PUT）。保存先はTurso HTTP API
 - 魚の抽選・アタリ時刻・フッキング判定・リール最低時間の検証はサーバー権威
   （魚は釣り上げるまでクライアントに送られない）
 - 3DはThree.js（jsdelivr CDN、失敗時はunpkgへフォールバック）
@@ -80,7 +119,7 @@ node server.js          # http://localhost:3000
 テスト：
 
 ```sh
-node test/smoke.mjs     # 2人入室〜釣り一連〜チャット/スタンプを通しで検証
+node test/smoke.mjs     # 2人入室〜釣り一連〜船/島〜Discordログイン（未設定/ダミー設定）を検証
 ```
 
 テスト用にアタリ時間を短縮する環境変数（Lure短縮前の基準値）：

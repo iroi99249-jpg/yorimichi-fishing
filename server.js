@@ -354,6 +354,210 @@ function authPlayer(body) {
   return p;
 }
 
+// サイズ上限つきで生ボディを読む（セーブ保存用。既定のBODY_LIMITより大きい）
+function readRawBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    let tooLarge = false;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { tooLarge = true; chunks.length = 0; return; }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (tooLarge) {
+        const err = new Error('too large');
+        err.status = 413;
+        reject(err);
+        return;
+      }
+      resolve(Buffer.concat(chunks).toString('utf8'));
+    });
+    req.on('error', reject);
+  });
+}
+
+// ================= Discordログイン＋アカウント保存 =================
+// 環境変数が揃ったときだけ有効。未設定なら従来通りゲスト（localStorage保存）で動く。
+// 秘密情報はログ・エラー・レスポンスに出さない。
+const SAVE_BODY_LIMIT = 64 * 1024;
+const SESSION_COOKIE = 'fishing_session';
+const STATE_COOKIE = 'fishing_oauth_state';
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function authConfig() {
+  const clientId = process.env.DISCORD_CLIENT_ID || '';
+  const clientSecret = process.env.DISCORD_CLIENT_SECRET || '';
+  const tursoUrl = (process.env.TURSO_DATABASE_URL || '')
+    .replace(/^libsql:\/\//, 'https://').replace(/\/+$/, '');
+  const tursoToken = process.env.TURSO_AUTH_TOKEN || '';
+  const sessionSecret = process.env.SESSION_SECRET
+    || (clientSecret ? crypto.createHash('sha256').update('fishing-session:' + clientSecret).digest('hex') : '');
+  return {
+    clientId, clientSecret, tursoUrl, tursoToken, sessionSecret,
+    configured: !!(clientId && clientSecret && tursoUrl && tursoToken),
+  };
+}
+
+function requestOrigin(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim()
+    || (req.socket && req.socket.encrypted ? 'https' : 'http');
+  const host = req.headers.host || 'localhost';
+  return { origin: `${proto}://${host}`, secure: proto === 'https' };
+}
+
+function parseCookies(req) {
+  const out = {};
+  const raw = req.headers.cookie || '';
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    try { out[key] = decodeURIComponent(part.slice(idx + 1).trim()); } catch (_) { /* ignore */ }
+  }
+  return out;
+}
+
+function cookieHeader(name, value, maxAgeSec, secure) {
+  const parts = [
+    `${name}=${encodeURIComponent(value)}`,
+    'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${maxAgeSec}`,
+  ];
+  if (secure) parts.push('Secure');
+  return parts.join('; ');
+}
+
+function b64url(buf) {
+  return Buffer.from(buf).toString('base64url');
+}
+
+// セッションクッキー: base64url(JSON) + '.' + base64url(HMAC-SHA256)
+function signSession(user, secret) {
+  const payload = b64url(JSON.stringify({
+    id: user.id, name: user.name, exp: Date.now() + SESSION_TTL_MS,
+  }));
+  const sig = crypto.createHmac('sha256', secret).update(payload).digest();
+  return `${payload}.${b64url(sig)}`;
+}
+
+function verifySession(token, secret) {
+  if (!token || !secret || typeof token !== 'string') return null;
+  const dot = token.lastIndexOf('.');
+  if (dot <= 0) return null;
+  const payload = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  const expect = b64url(crypto.createHmac('sha256', secret).update(payload).digest());
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expect);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!data || typeof data.id !== 'string' || !/^\d{5,25}$/.test(data.id)) return null;
+    if (!Number.isFinite(data.exp) || data.exp <= Date.now()) return null;
+    return { id: data.id, name: sanitizeText(data.name, 32) || 'ゲスト' };
+  } catch (_) {
+    return null;
+  }
+}
+
+function sessionUser(req) {
+  const cfg = authConfig();
+  if (!cfg.configured) return null;
+  return verifySession(parseCookies(req)[SESSION_COOKIE], cfg.sessionSecret);
+}
+
+// ---- Turso (libSQL) HTTP pipeline ----
+function tursoArg(v) {
+  if (v === null || v === undefined) return { type: 'null' };
+  if (typeof v === 'number') {
+    return Number.isInteger(v) ? { type: 'integer', value: String(v) } : { type: 'float', value: v };
+  }
+  return { type: 'text', value: String(v) };
+}
+function tursoValue(cell) {
+  if (!cell || cell.type === 'null') return null;
+  if (cell.type === 'integer' || cell.type === 'float') return Number(cell.value);
+  if (cell.type === 'blob') return null;
+  return cell.value;
+}
+
+async function tursoExec(cfg, sql, args) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5000);
+  let data;
+  try {
+    const res = await fetch(cfg.tursoUrl + '/v2/pipeline', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + cfg.tursoToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        requests: [
+          { type: 'execute', stmt: { sql, args: (args || []).map(tursoArg) } },
+          { type: 'close' },
+        ],
+      }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) throw new Error('db http ' + res.status);
+    data = await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+  const r = data && data.results && data.results[0];
+  if (!r || r.type !== 'ok' || !r.response || r.response.type !== 'execute') {
+    throw new Error('db sql error');
+  }
+  const result = r.response.result || {};
+  return {
+    cols: (result.cols || []).map((c) => c.name),
+    rows: (result.rows || []).map((row) => row.map(tursoValue)),
+  };
+}
+
+let accountsTableReady = null;
+function ensureAccountsTable(cfg) {
+  if (!accountsTableReady) {
+    accountsTableReady = tursoExec(cfg,
+      `CREATE TABLE IF NOT EXISTS fishing_accounts (
+         discord_id TEXT PRIMARY KEY,
+         name TEXT,
+         save_json TEXT,
+         updated_at INTEGER
+       )`, [])
+      .catch((err) => { accountsTableReady = null; throw err; });
+  }
+  return accountsTableReady;
+}
+
+async function fetchWithTimeout(url, options, timeoutMs = 5000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// セーブJSONの検証（主要フィールドの型チェック程度）
+function validateSaveData(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  for (const key of ['coins', 'xp', 'level', 'count', 'updatedAt', 'version']) {
+    if (v[key] !== undefined && !Number.isFinite(v[key])) return false;
+  }
+  for (const key of ['ownedRods', 'ownedBoats', 'bag']) {
+    if (v[key] !== undefined && !Array.isArray(v[key])) return false;
+  }
+  for (const key of ['baitStock', 'book']) {
+    if (v[key] !== undefined
+      && (!v[key] || typeof v[key] !== 'object' || Array.isArray(v[key]))) return false;
+  }
+  for (const key of ['rodId', 'boatId', 'baitId']) {
+    if (v[key] !== undefined && v[key] !== null && typeof v[key] !== 'string') return false;
+  }
+  return true;
+}
+
 const indexHtml = () => fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
 
 const server = http.createServer(async (req, res) => {
@@ -366,6 +570,164 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/api/health') {
       return sendJson(res, 200, { ok: true, players: players.size });
+    }
+
+    // ---- Discordログイン＋アカウント保存 ----
+    if (req.method === 'GET' && url.pathname === '/api/me') {
+      const cfg = authConfig();
+      return sendJson(res, 200, {
+        ok: true, configured: cfg.configured,
+        user: cfg.configured ? sessionUser(req) : null,
+      });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/auth/discord') {
+      const cfg = authConfig();
+      if (!cfg.configured) return sendJson(res, 503, { ok: false, error: 'Discordログインは未設定です' });
+      const { origin, secure } = requestOrigin(req);
+      const state = crypto.randomBytes(24).toString('hex');
+      const params = new URLSearchParams({
+        client_id: cfg.clientId,
+        redirect_uri: origin + '/auth/discord/callback',
+        response_type: 'code',
+        scope: 'identify',
+        state,
+      });
+      res.writeHead(302, {
+        Location: 'https://discord.com/oauth2/authorize?' + params.toString(),
+        'Set-Cookie': cookieHeader(STATE_COOKIE, state, 600, secure),
+        'Cache-Control': 'no-store',
+      });
+      return res.end();
+    }
+
+    if (req.method === 'GET' && url.pathname === '/auth/discord/callback') {
+      const cfg = authConfig();
+      const { origin, secure } = requestOrigin(req);
+      const fail = () => {
+        res.writeHead(302, {
+          Location: '/?auth=error',
+          'Set-Cookie': cookieHeader(STATE_COOKIE, '', 0, secure),
+          'Cache-Control': 'no-store',
+        });
+        return res.end();
+      };
+      if (!cfg.configured) return fail();
+      const code = url.searchParams.get('code') || '';
+      const state = url.searchParams.get('state') || '';
+      const cookieState = parseCookies(req)[STATE_COOKIE] || '';
+      const stateOk = state && cookieState
+        && state.length === cookieState.length
+        && crypto.timingSafeEqual(Buffer.from(state), Buffer.from(cookieState));
+      if (!code || !stateOk) return fail();
+      try {
+        const tokenRes = await fetchWithTimeout('https://discord.com/api/oauth2/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            client_id: cfg.clientId,
+            client_secret: cfg.clientSecret,
+            grant_type: 'authorization_code',
+            code,
+            redirect_uri: origin + '/auth/discord/callback',
+          }).toString(),
+        });
+        if (!tokenRes.ok) return fail();
+        const tokenData = await tokenRes.json().catch(() => null);
+        if (!tokenData || !tokenData.access_token) return fail();
+        const meRes = await fetchWithTimeout('https://discord.com/api/users/@me', {
+          headers: { Authorization: 'Bearer ' + tokenData.access_token },
+        });
+        if (!meRes.ok) return fail();
+        const me = await meRes.json().catch(() => null);
+        if (!me || !/^\d{5,25}$/.test(String(me.id || ''))) return fail();
+        const user = {
+          id: String(me.id),
+          name: sanitizeText(me.global_name || me.username || '', 32) || 'ゲスト',
+        };
+        await ensureAccountsTable(cfg);
+        await tursoExec(cfg,
+          `INSERT INTO fishing_accounts (discord_id, name, save_json, updated_at)
+           VALUES (?, ?, NULL, 0)
+           ON CONFLICT(discord_id) DO UPDATE SET name = excluded.name`,
+          [user.id, user.name]);
+        res.writeHead(302, {
+          Location: '/?auth=ok',
+          'Set-Cookie': [
+            cookieHeader(SESSION_COOKIE, signSession(user, cfg.sessionSecret),
+              Math.floor(SESSION_TTL_MS / 1000), secure),
+            cookieHeader(STATE_COOKIE, '', 0, secure),
+          ],
+          'Cache-Control': 'no-store',
+        });
+        return res.end();
+      } catch (_) {
+        return fail();
+      }
+    }
+
+    if (req.method === 'POST' && url.pathname === '/auth/logout') {
+      const { secure } = requestOrigin(req);
+      res.setHeader('Set-Cookie', cookieHeader(SESSION_COOKIE, '', 0, secure));
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/save') {
+      const cfg = authConfig();
+      const user = cfg.configured ? sessionUser(req) : null;
+      if (!user) return sendJson(res, 401, { ok: false, error: 'ログインが必要です' });
+      try {
+        await ensureAccountsTable(cfg);
+        const out = await tursoExec(cfg,
+          'SELECT save_json, updated_at FROM fishing_accounts WHERE discord_id = ?',
+          [user.id]);
+        const row = out.rows[0];
+        if (!row || row[0] === null || row[0] === undefined) {
+          return sendJson(res, 200, { ok: true, save: null, updatedAt: null });
+        }
+        let save = null;
+        try { save = JSON.parse(row[0]); } catch (_) { save = null; }
+        return sendJson(res, 200, {
+          ok: true, save,
+          updatedAt: Number.isFinite(row[1]) ? row[1] : null,
+        });
+      } catch (_) {
+        return sendJson(res, 500, { ok: false, error: '保存データを取得できませんでした' });
+      }
+    }
+
+    if (req.method === 'PUT' && url.pathname === '/api/save') {
+      const cfg = authConfig();
+      const user = cfg.configured ? sessionUser(req) : null;
+      if (!user) return sendJson(res, 401, { ok: false, error: 'ログインが必要です' });
+      let raw;
+      try {
+        raw = await readRawBody(req, SAVE_BODY_LIMIT);
+      } catch (err) {
+        return sendJson(res, err.status || 400, { ok: false, error: 'セーブデータが大きすぎます' });
+      }
+      let save;
+      try { save = JSON.parse(raw); } catch (_) {
+        return sendJson(res, 400, { ok: false, error: 'セーブデータが不正です' });
+      }
+      if (!validateSaveData(save)) {
+        return sendJson(res, 400, { ok: false, error: 'セーブデータが不正です' });
+      }
+      const updatedAt = Date.now();
+      try {
+        await ensureAccountsTable(cfg);
+        await tursoExec(cfg,
+          `INSERT INTO fishing_accounts (discord_id, name, save_json, updated_at)
+           VALUES (?, ?, ?, ?)
+           ON CONFLICT(discord_id) DO UPDATE SET
+             name = excluded.name,
+             save_json = excluded.save_json,
+             updated_at = excluded.updated_at`,
+          [user.id, user.name, JSON.stringify(save), updatedAt]);
+        return sendJson(res, 200, { ok: true, updatedAt });
+      } catch (_) {
+        return sendJson(res, 500, { ok: false, error: '保存できませんでした' });
+      }
     }
 
     if (req.method === 'GET' && url.pathname === '/api/events') {
@@ -745,4 +1107,5 @@ if (require.main === module) {
 module.exports = {
   server, drawFish, FISH, FISH_POOLS, VARIANTS, RODS, BAITS, BOATS, ISLANDS,
   WALK_RECTS, inWalkArea, clampToWalkArea, islandAt, islandAtPier,
+  authConfig, signSession, verifySession, validateSaveData,
 };

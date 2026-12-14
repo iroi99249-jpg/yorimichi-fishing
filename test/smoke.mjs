@@ -3,6 +3,7 @@
 // フッキング→釣果（レアリティ/変異/重さ/XP）→チャット/スタンプ→
 // 船で夕凪島・星屑島へ航海→島別魚プール→health を検証
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,10 +17,13 @@ const check = (name, cond, extra = '') => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const guestEnv = { ...process.env };
+for (const key of ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET',
+  'TURSO_DATABASE_URL', 'TURSO_AUTH_TOKEN', 'SESSION_SECRET']) delete guestEnv[key];
 const server = spawn('node', ['server.js'], {
   cwd: root,
   env: {
-    ...process.env, PORT: String(PORT),
+    ...guestEnv, PORT: String(PORT),
     FISHING_BITE_MIN_MS: '2200', FISHING_BITE_MAX_MS: '2600',
     FISHING_BOAT_SPEED_MULT: '20', // 航海を約1/20に短縮
   },
@@ -98,6 +102,116 @@ try {
 
   const page = await (await fetch(BASE + '/')).text();
   check('トップページ配信', page.includes('よりみち釣り桟橋'));
+
+  // ---- Discordログイン（未設定環境ではゲストで完全動作） ----
+  const meGuest = await (await fetch(BASE + '/api/me')).json();
+  check('未設定環境の/api/meはconfigured:false',
+    meGuest.ok === true && meGuest.configured === false && meGuest.user === null,
+    JSON.stringify(meGuest));
+  const saveGuest = await fetch(BASE + '/api/save');
+  check('未ログインのGET /api/saveは401', saveGuest.status === 401);
+  const putGuest = await fetch(BASE + '/api/save', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ coins: 1 }),
+  });
+  check('未ログインのPUT /api/saveは401', putGuest.status === 401);
+  const authGuest = await fetch(BASE + '/auth/discord', { redirect: 'manual' });
+  check('未設定環境の/auth/discordは503', authGuest.status === 503);
+  const logoutGuest = await fetch(BASE + '/auth/logout', { method: 'POST' });
+  check('ログアウトはクッキー削除して200',
+    logoutGuest.status === 200
+    && (logoutGuest.headers.get('set-cookie') || '').includes('fishing_session=;'));
+
+  // ---- Discordログイン（ダミー設定環境。外部通信はDB到達不可のみ） ----
+  const AUTH_PORT = PORT + 1;
+  const AUTH_BASE = `http://127.0.0.1:${AUTH_PORT}`;
+  const authServer = spawn('node', ['server.js'], {
+    cwd: root,
+    env: {
+      ...guestEnv, PORT: String(AUTH_PORT),
+      DISCORD_CLIENT_ID: '123456789012345678',
+      DISCORD_CLIENT_SECRET: 'test-client-secret',
+      TURSO_DATABASE_URL: 'https://127.0.0.1:9',
+      TURSO_AUTH_TOKEN: 'test-turso-token',
+      SESSION_SECRET: 'test-session-secret',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    let authHealth = null;
+    for (let i = 0; i < 50; i++) {
+      try {
+        const res = await fetch(AUTH_BASE + '/api/health');
+        if (res.ok) { authHealth = await res.json(); break; }
+      } catch (_) {}
+      await sleep(100);
+    }
+    check('設定済み環境も起動する', authHealth && authHealth.ok === true);
+    const meConfigured = await (await fetch(AUTH_BASE + '/api/me')).json();
+    check('設定済み環境の/api/meはconfigured:true・未ログイン',
+      meConfigured.configured === true && meConfigured.user === null,
+      JSON.stringify(meConfigured));
+
+    const authRedirect = await fetch(AUTH_BASE + '/auth/discord', { redirect: 'manual' });
+    const location = authRedirect.headers.get('location') || '';
+    const stateCookie = authRedirect.headers.get('set-cookie') || '';
+    check('Discord認可URLへ302＋stateクッキー',
+      authRedirect.status === 302
+      && location.startsWith('https://discord.com/oauth2/authorize?')
+      && location.includes('scope=identify')
+      && decodeURIComponent(location).includes('/auth/discord/callback')
+      && /[?&]state=[0-9a-f]+/.test(location)
+      && stateCookie.includes('fishing_oauth_state=')
+      && stateCookie.includes('HttpOnly'),
+      location);
+
+    const badCallback = await fetch(
+      AUTH_BASE + '/auth/discord/callback?code=dummy&state=wrongstate',
+      { redirect: 'manual', headers: { Cookie: 'fishing_oauth_state=otherstate' } });
+    check('state不一致のコールバックはエラーへ戻す',
+      badCallback.status === 302
+      && (badCallback.headers.get('location') || '').includes('auth=error')
+      && !(badCallback.headers.get('set-cookie') || '').includes('fishing_session=ey'));
+
+    // 改ざんセッションクッキーは無効
+    const payload = Buffer.from(JSON.stringify({
+      id: '1113729501692698644', name: 'テスト', exp: Date.now() + 60000,
+    })).toString('base64url');
+    const tampered = `${payload}.${Buffer.from('tampered-signature').toString('base64url')}`;
+    const meTampered = await (await fetch(AUTH_BASE + '/api/me', {
+      headers: { Cookie: `fishing_session=${tampered}` },
+    })).json();
+    check('改ざんセッションクッキーは無効（user:null）', meTampered.user === null);
+    const saveTampered = await fetch(AUTH_BASE + '/api/save', {
+      headers: { Cookie: `fishing_session=${tampered}` },
+    });
+    check('改ざんセッションでの/api/saveは401', saveTampered.status === 401);
+
+    // 正しい署名のセッションは有効（DB障害でも/api/meは返る）
+    const sig = crypto.createHmac('sha256', 'test-session-secret')
+      .update(payload).digest().toString('base64url');
+    const validCookie = `fishing_session=${payload}.${sig}`;
+    const meValid = await (await fetch(AUTH_BASE + '/api/me', {
+      headers: { Cookie: validCookie },
+    })).json();
+    check('正しい署名のセッションは有効',
+      meValid.user && meValid.user.id === '1113729501692698644'
+      && meValid.user.name === 'テスト', JSON.stringify(meValid));
+    const saveDbDown = await fetch(AUTH_BASE + '/api/save', {
+      headers: { Cookie: validCookie },
+    });
+    check('DB障害時の/api/saveは500（ゲームは止まらない）', saveDbDown.status === 500);
+    const healthAfterDbDown = await (await fetch(AUTH_BASE + '/api/health')).json();
+    check('DB障害後もhealth応答', healthAfterDbDown.ok === true);
+    const putBadSave = await fetch(AUTH_BASE + '/api/save', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: validCookie },
+      body: JSON.stringify({ coins: 'たくさん' }),
+    });
+    check('型が不正なセーブPUTは400', putBadSave.status === 400);
+  } finally {
+    authServer.kill();
+  }
 
   // 2人入室
   const a = (await post('/api/join', { name: 'テストA', rodId: 'carbon', level: 4 })).data;
