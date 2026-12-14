@@ -999,12 +999,12 @@ async function flushCloudSave(keepalive) {
   cloudSaveDirty = false;
   setCloudStatus('☁ 同期中…');
   try {
-    const res = await fetch('/api/save', {
+    const res = await fetchWithTimeout('/api/save', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(save),
       keepalive: !!keepalive,
-    });
+    }, 10000);
     const data = await res.json().catch(() => null);
     if (!res.ok || !data || !data.ok) throw new Error('save failed');
     lastCloudSavedAt = data.updatedAt || Date.now();
@@ -1048,6 +1048,15 @@ async function syncCloudSave() {
 // 確定し、Botが定期同期してDiscord残高へ反映する。旧Webコインと旧バッグは
 // 初回に一度だけサーバーへ移行する。ゲスト（未設定環境）だけ従来のローカル。
 let wallet = null; // {balance, confirmedBalance, pendingDelta, bag, lastSyncAt, ...}
+let walletRefreshInFlight = false;
+// 通信が詰まっても待ち続けず、定期処理が積み上がらないようタイムアウトを付ける
+async function fetchWithTimeout(url, options, timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 8000);
+  try {
+    return await fetch(url, { ...(options || {}), signal: ctrl.signal });
+  } finally { clearTimeout(timer); }
+}
 function coinsNow() {
   return (account.user && wallet) ? wallet.balance : save.coins;
 }
@@ -1078,12 +1087,14 @@ function applyWallet(data) {
   return wallet;
 }
 async function refreshWallet() {
-  if (!account.user) return;
+  if (!account.user || walletRefreshInFlight) return;
+  walletRefreshInFlight = true;
   try {
-    const res = await fetch('/api/wallet');
+    const res = await fetchWithTimeout('/api/wallet', null, 8000);
     const data = await res.json().catch(() => null);
     if (res.ok && data && data.ok) applyWallet(data);
   } catch (_) { /* 次回ポーリングで再試行 */ }
+  finally { walletRefreshInFlight = false; }
 }
 async function initWallet() {
   if (!account.user) return;
@@ -1285,6 +1296,13 @@ async function initThree() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   $('scene').appendChild(renderer.domElement);
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    setHint('画面の描画が止まってしまった…再読み込みしてね');
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    location.reload();
+  });
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fdcf2);
   scene.fog = new THREE.Fog(0x9fdcf2, 65, 210);
@@ -1689,7 +1707,7 @@ function updateAvatarProfile(av, rodId, level) {
     av.level = level;
     const spr = textSprite(`Lv${level} ${av.name}`, { color: '#ffffff', worldH: 0.42 });
     spr.position.y = 2.62;
-    av.group.remove(av.nameSpr);
+    av.group.remove(av.nameSpr); disposeObject(av.nameSpr);
     av.nameSpr = spr;
     av.group.add(spr);
   }
@@ -1869,7 +1887,7 @@ function buildBoatMesh(boatId) {
 function syncAvatarBoat(av) {
   const wantId = av.sailing ? (av.sailing.boatId || av.boatId) : null;
   if (wantId && av.boatShownId !== wantId) {
-    if (av.boatGroup) av.group.remove(av.boatGroup);
+    if (av.boatGroup) { av.group.remove(av.boatGroup); disposeObject(av.boatGroup); }
     av.boatGroup = buildBoatMesh(wantId);
     av.boatGroup.position.y = -0.78; // デッキが足元に来る高さ
     av.group.add(av.boatGroup);
@@ -1881,6 +1899,8 @@ function syncAvatarBoat(av) {
 function removeAvatar(av) {
   scene.remove(av.group); scene.remove(av.line);
   scene.remove(av.bobber); scene.remove(av.shadow);
+  disposeObject(av.group); disposeObject(av.line);
+  disposeObject(av.bobber); disposeObject(av.shadow);
   avatars.delete(av.id);
 }
 
@@ -2022,10 +2042,30 @@ function buildFishModel(fish) {
 }
 
 // ---- エフェクト ----
+// Three.jsはsceneから外すだけではGPUリソースが解放されないため、
+// 短命オブジェクトは明示的にdisposeする（長時間プレイでのメモリ増・
+// WebGLコンテキスト喪失による固まり防止）。
+function disposeObject(root) {
+  if (!root) return;
+  root.traverse((obj) => {
+    if (obj.geometry) obj.geometry.dispose();
+    const mats = Array.isArray(obj.material) ? obj.material
+      : (obj.material ? [obj.material] : []);
+    for (const m of mats) {
+      if (m.map) m.map.dispose();
+      m.dispose();
+    }
+  });
+}
+let splashGeo = null, splashMat = null, rippleGeo = null;
 function spawnSplash(x, z, n, power) {
-  const mat = new THREE.MeshBasicMaterial({ color: 0xeaf9ff, transparent: true, opacity: 0.9 });
+  if (!splashGeo) {
+    splashGeo = new THREE.SphereGeometry(0.075, 6, 5);
+    splashMat = new THREE.MeshBasicMaterial({ color: 0xeaf9ff, transparent: true, opacity: 0.9 });
+  }
   for (let i = 0; i < (n || 14); i++) {
-    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.05 + Math.random() * 0.05, 6, 5), mat);
+    const drop = new THREE.Mesh(splashGeo, splashMat);
+    drop.scale.setScalar(0.7 + Math.random() * 0.7);
     drop.position.set(x, 0.15, z);
     splashes.push({
       mesh: drop,
@@ -2036,7 +2076,8 @@ function spawnSplash(x, z, n, power) {
   }
 }
 function spawnRipple(x, z, big) {
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.42, 28),
+  if (!rippleGeo) rippleGeo = new THREE.RingGeometry(0.32, 0.42, 28);
+  const ring = new THREE.Mesh(rippleGeo,
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2;
   ring.position.set(x, 0.06, z);
@@ -2067,6 +2108,7 @@ let heartbeatTimer = null;
 // 端末同士で奪い合いにならないよう、手動で入室し直すまで再接続しない
 let kickedOut = false;
 let lastMoveSent = 0, lastSentPos = { x: 0, z: 8.5 }, lastSentMoving = false;
+let moveInFlight = false;
 const keys = new Set();
 const joy = { active: false, id: null, x: 0, y: 0, mag: 0 };
 let lastSentRotY = 0;
@@ -2145,12 +2187,17 @@ function nearDockIsland() {
 }
 
 async function post(path, body) {
-  const res = await fetch(path, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  return { status: res.status, data };
+  try {
+    const res = await fetchWithTimeout(path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }, 10000);
+    const data = await res.json().catch(() => ({}));
+    return { status: res.status, data };
+  } catch (_) {
+    // タイムアウト/通信断。呼び出し側が状態を戻せるようstatus 0で返す
+    return { status: 0, data: {} };
+  }
 }
 async function action(type, extra) {
   if (!me) return { status: 0, data: {} };
@@ -2321,7 +2368,7 @@ function connectEvents() {
   });
   on('escape', (d) => {
     const av = avatars.get(d.id);
-    if (av) { av.state = 'idle'; av.bang.visible = false; av.bobberTarget = null; }
+    if (av) { av.state = 'idle'; av.bang.visible = false; av.bobberTarget = null; av.castAnim = null; }
     if (d.id === me.playerId) {
       const msgs = {
         early: '早合わせ！逃げられた…', late: '遅かった…逃げられた',
@@ -2338,7 +2385,7 @@ function connectEvents() {
   on('catch', (d) => {
     const av = avatars.get(d.id);
     if (av && av.bobberTarget) spawnJump(d.fish, av.bobberTarget.x, av.bobberTarget.z, av.x, av.z);
-    if (av) { av.state = 'idle'; av.bang.visible = false; av.bobberTarget = null; }
+    if (av) { av.state = 'idle'; av.bang.visible = false; av.bobberTarget = null; av.castAnim = null; }
     if (d.id !== me.playerId) addFeed(catchFeedText(d), d.color); // 自分の釣果は結果カードで表示
     if (d.id === me.playerId) onMyCatch(d.fish);
     else sfx.splash();
@@ -2786,7 +2833,7 @@ function bindHud() {
 function showStamp(id, stamp) {
   const av = avatars.get(id);
   if (!av) return;
-  if (av.stampSpr) av.group.remove(av.stampSpr);
+  if (av.stampSpr) { av.group.remove(av.stampSpr); disposeObject(av.stampSpr); }
   av.stampSpr = textSprite(stamp, { size: 72, bg: null, worldH: 0.95 });
   av.stampSpr.position.y = 3.3;
   av.group.add(av.stampSpr);
@@ -3662,13 +3709,25 @@ function updateReel(dt, now) {
   if (reel.progress <= 0) { finishReel(false, 'escaped'); return; }
 }
 
+let animateErrorCount = 0;
 function animate() {
+  try {
+    animateFrame();
+  } catch (err) {
+    // 1フレームの例外でsetAnimationLoopが止まり画面が固まったままに
+    // ならないよう、ここで握って次フレームへ進む
+    animateErrorCount += 1;
+    if (animateErrorCount <= 3) console.error('animate error', err);
+  }
+}
+function animateFrame() {
   const dt = Math.min(0.05, clock.getDelta());
   const t = clock.elapsedTime;
   const now = performance.now();
 
-  // 海の波
-  if (seaMesh) {
+  // 海の波（約20回/秒に間引く。毎フレームの頂点更新＋法線再計算は重い）
+  if (seaMesh && now - (animateFrame._seaAt || 0) >= 50) {
+    animateFrame._seaAt = now;
     const pos = seaMesh.geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = seaBase[i * 3], y = seaBase[i * 3 + 1];
@@ -3768,7 +3827,7 @@ function animate() {
     const movedDist = Math.hypot(myPos.x - lastSentPos.x, myPos.z - lastSentPos.z);
     let rotDiff = Math.abs(myRotY - lastSentRotY) % (Math.PI * 2);
     if (rotDiff > Math.PI) rotDiff = Math.PI * 2 - rotDiff;
-    if (myState === 'idle'
+    if (myState === 'idle' && !moveInFlight
         && ((now - lastMoveSent > 100
             && (movedDist > 0.03 || myMoving !== lastSentMoving || rotDiff > 0.02))
           || (wasMoving && !myMoving))) {
@@ -3776,13 +3835,14 @@ function animate() {
       lastSentPos = { ...myPos };
       lastSentMoving = myMoving;
       lastSentRotY = myRotY;
+      moveInFlight = true;
       action('move', {
         x: Math.round(myPos.x * 100) / 100,
         z: Math.round(myPos.z * 100) / 100,
         rotY: Math.round(myRotY * 1000) / 1000,
         moving: myMoving, running: myRunning,
         rodId: save.rodId, level: save.level, boatId: save.boatId,
-      });
+      }).catch(() => {}).finally(() => { moveInFlight = false; });
     }
     if (canCastHere() !== lastCanCast) updateActionBtn();
   }
@@ -3840,9 +3900,12 @@ function animate() {
       p.y += Math.sin(k * Math.PI) * 2.6;
       av.bobber.position.copy(p);
       if (k >= 1) {
+        const tx = av.castAnim.to.x, tz = av.castAnim.to.z;
         av.castAnim = null;
-        spawnSplash(av.bobberTarget.x, av.bobberTarget.z, 12, 0.9);
-        spawnRipple(av.bobberTarget.x, av.bobberTarget.z, true);
+        // 早合わせ等でbobberTargetが既に消えていても落ちない
+        // （ここで例外が出るとアニメーションループが止まり画面が固まる）
+        spawnSplash(tx, tz, 12, 0.9);
+        spawnRipple(tx, tz, true);
         if (av.id === (me && me.playerId)) sfx.splash();
       }
     } else if (av.state === 'reeling') {
@@ -3897,6 +3960,7 @@ function animate() {
     else av.bang.position.y = 3.25 + Math.sin(t * 10) * 0.09;
     if (av.stampSpr && now > av.stampUntil) {
       av.group.remove(av.stampSpr);
+      disposeObject(av.stampSpr);
       av.stampSpr = null;
     }
   }
@@ -3907,7 +3971,7 @@ function animate() {
     const s = 1 + r.life * (r.big ? 4.2 : 2.6);
     r.mesh.scale.set(s, s, 1);
     r.mesh.material.opacity = Math.max(0, 0.65 - r.life * 0.75);
-    if (r.life > 0.9) { scene.remove(r.mesh); return false; }
+    if (r.life > 0.9) { scene.remove(r.mesh); r.mesh.material.dispose(); return false; }
     return true;
   });
   splashes = splashes.filter((s) => {
@@ -3932,7 +3996,7 @@ function animate() {
       const c = new THREE.Color().setHSL((t * 0.9) % 1, 0.85, 0.6);
       for (const m of j.model.userData.mats) { m.color.copy(c); m.emissive.copy(c).multiplyScalar(0.45); }
     }
-    if (k >= 1) { scene.remove(j.model); return false; }
+    if (k >= 1) { scene.remove(j.model); disposeObject(j.model); return false; }
     return true;
   });
 
