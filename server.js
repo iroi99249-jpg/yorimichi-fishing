@@ -604,6 +604,484 @@ async function fetchWithTimeout(url, options, timeoutMs = 5000) {
   }
 }
 
+// ================= コイン統一（Discordコイン） =================
+// Webコインは廃止し、残高の正本はDiscord Bot側 economy（state/economy.json）。
+// 釣りサーバーはTursoに「最後にBotと同期した確定残高＋未同期の台帳」を持ち、
+// 売却・購入はサーバー取引として台帳に記録する。Botが定期的に台帳を取りに来て
+// Discord残高へ反映し、確定残高を送り返す（/api/coin-sync/*）。
+// 同期APIの認証は共有秘密 COIN_SYNC_SECRET（Render環境変数とBot側設定に同じ値）。
+// Botトークンを提示させる方式は、管理者権限級のトークンを毎回外部サーバーへ
+// 送ることになるため採らない。未設定時は同期APIだけ503になり、釣り自体と
+// 台帳の蓄積は続く（復旧後に同期される）。
+// FISHING_WALLET_STORE=memory はテスト専用（本番では設定しない）。
+const BAG_MAX = 40;
+const MIGRATION_COINS_MAX = 1000000; // 旧Webコイン合算の sanity 上限
+
+function coinSyncSecret() {
+  return (process.env.COIN_SYNC_SECRET || '').trim();
+}
+function walletStoreKind(cfg) {
+  if ((process.env.FISHING_WALLET_STORE || '').trim() === 'memory') return 'memory';
+  return cfg.configured ? 'turso' : null;
+}
+
+// ---- インメモリストア（テスト専用） ----
+const memoryWalletStore = {
+  wallets: new Map(), // discord_id -> row
+  ledger: new Map(), // tx_id -> entry
+  bag: new Map(), // id -> record
+};
+const memoryStore = {
+  async getWallet(user) {
+    let w = memoryWalletStore.wallets.get(user.id);
+    if (!w) {
+      w = {
+        discord_id: user.id, name: user.name, confirmed_balance: null,
+        migrated_at: null, last_sync_at: null, updated_at: Date.now(),
+      };
+      memoryWalletStore.wallets.set(user.id, w);
+    } else if (user.name) w.name = user.name;
+    return { ...w };
+  },
+  async listBag(uid) {
+    return [...memoryWalletStore.bag.values()]
+      .filter((r) => r.discord_id === uid && !r.sold_at)
+      .sort((a, b) => a.created_at - b.created_at)
+      .map((r) => ({ ...r, fish: JSON.parse(r.fish_json) }));
+  },
+  async addBag(uid, fish) {
+    const bag = await this.listBag(uid);
+    if (bag.length >= BAG_MAX) return null;
+    const rec = {
+      id: crypto.randomBytes(8).toString('hex'), discord_id: uid,
+      fish_json: JSON.stringify(fish), price: fish.price,
+      created_at: Date.now(), sold_at: null,
+    };
+    memoryWalletStore.bag.set(rec.id, rec);
+    return { ...rec, fish };
+  },
+  async markSold(uid, ids) {
+    for (const id of ids) {
+      const rec = memoryWalletStore.bag.get(id);
+      if (rec && rec.discord_id === uid && !rec.sold_at) rec.sold_at = Date.now();
+    }
+  },
+  async pendingDelta(uid) {
+    let sum = 0;
+    for (const e of memoryWalletStore.ledger.values()) {
+      if (e.discord_id === uid && !e.synced_at) sum += e.delta;
+    }
+    return sum;
+  },
+  async getTx(txId) {
+    const e = memoryWalletStore.ledger.get(txId);
+    return e ? { ...e } : null;
+  },
+  async insertLedger(entry) {
+    if (memoryWalletStore.ledger.has(entry.tx_id)) return false;
+    memoryWalletStore.ledger.set(entry.tx_id, { ...entry });
+    return true;
+  },
+  async setMigrated(uid, at) {
+    const w = memoryWalletStore.wallets.get(uid);
+    if (w) { w.migrated_at = at; w.updated_at = at; }
+  },
+  async syncPending(limit) {
+    const entries = [...memoryWalletStore.ledger.values()]
+      .filter((e) => !e.synced_at)
+      .sort((a, b) => a.created_at - b.created_at)
+      .slice(0, limit)
+      .map((e) => ({ ...e }));
+    const wallets = [...memoryWalletStore.wallets.values()]
+      .map((w) => ({ id: w.discord_id, name: w.name }));
+    return { entries, wallets };
+  },
+  async syncConfirm(users, ackTxIds) {
+    const now = Date.now();
+    for (const u of users) {
+      let w = memoryWalletStore.wallets.get(u.id);
+      if (!w) {
+        w = {
+          discord_id: u.id, name: u.name || '', confirmed_balance: null,
+          migrated_at: null, last_sync_at: null, updated_at: now,
+        };
+        memoryWalletStore.wallets.set(u.id, w);
+      }
+      if (u.name) w.name = u.name;
+      w.confirmed_balance = u.balance;
+      w.last_sync_at = now;
+      w.updated_at = now;
+    }
+    for (const txId of ackTxIds) {
+      const e = memoryWalletStore.ledger.get(txId);
+      if (e && !e.synced_at) e.synced_at = now;
+    }
+  },
+};
+
+// ---- Tursoストア（本番） ----
+let walletTablesReady = null;
+function ensureWalletTables(cfg) {
+  if (!walletTablesReady) {
+    walletTablesReady = (async () => {
+      await tursoExec(cfg,
+        `CREATE TABLE IF NOT EXISTS fishing_wallets (
+           discord_id TEXT PRIMARY KEY, name TEXT,
+           confirmed_balance INTEGER, migrated_at INTEGER,
+           last_sync_at INTEGER, updated_at INTEGER
+         )`, []);
+      await tursoExec(cfg,
+        `CREATE TABLE IF NOT EXISTS fishing_ledger (
+           tx_id TEXT PRIMARY KEY, discord_id TEXT, delta INTEGER,
+           kind TEXT, detail TEXT, created_at INTEGER,
+           synced_at INTEGER, result_json TEXT
+         )`, []);
+      await tursoExec(cfg,
+        `CREATE TABLE IF NOT EXISTS fishing_bag (
+           id TEXT PRIMARY KEY, discord_id TEXT, fish_json TEXT,
+           price INTEGER, created_at INTEGER, sold_at INTEGER
+         )`, []);
+    })().catch((err) => { walletTablesReady = null; throw err; });
+  }
+  return walletTablesReady;
+}
+function tursoStore(cfg) {
+  const exec = async (sql, args) => {
+    await ensureWalletTables(cfg);
+    return tursoExec(cfg, sql, args);
+  };
+  return {
+    async getWallet(user) {
+      await exec(
+        `INSERT INTO fishing_wallets (discord_id, name, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(discord_id) DO UPDATE SET name = excluded.name`,
+        [user.id, user.name, Date.now()]);
+      const out = await exec(
+        `SELECT discord_id, name, confirmed_balance, migrated_at,
+                last_sync_at, updated_at
+         FROM fishing_wallets WHERE discord_id = ?`, [user.id]);
+      const r = out.rows[0];
+      return {
+        discord_id: r[0], name: r[1], confirmed_balance: r[2],
+        migrated_at: r[3], last_sync_at: r[4], updated_at: r[5],
+      };
+    },
+    async listBag(uid) {
+      const out = await exec(
+        `SELECT id, fish_json, price, created_at FROM fishing_bag
+         WHERE discord_id = ? AND sold_at IS NULL ORDER BY created_at ASC`,
+        [uid]);
+      return out.rows.map((r) => {
+        let fish = {};
+        try { fish = JSON.parse(r[1]); } catch (_) { fish = {}; }
+        return {
+          id: r[0], discord_id: uid, fish, fish_json: r[1],
+          price: r[2], created_at: r[3], sold_at: null,
+        };
+      });
+    },
+    async addBag(uid, fish) {
+      const bag = await this.listBag(uid);
+      if (bag.length >= BAG_MAX) return null;
+      const rec = {
+        id: crypto.randomBytes(8).toString('hex'), discord_id: uid,
+        fish_json: JSON.stringify(fish), price: fish.price,
+        created_at: Date.now(), sold_at: null,
+      };
+      await exec(
+        `INSERT INTO fishing_bag (id, discord_id, fish_json, price, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+        [rec.id, uid, rec.fish_json, rec.price, rec.created_at]);
+      return { ...rec, fish };
+    },
+    async markSold(uid, ids) {
+      for (const id of ids) {
+        await exec(
+          `UPDATE fishing_bag SET sold_at = ?
+           WHERE id = ? AND discord_id = ? AND sold_at IS NULL`,
+          [Date.now(), id, uid]);
+      }
+    },
+    async pendingDelta(uid) {
+      const out = await exec(
+        `SELECT COALESCE(SUM(delta), 0) FROM fishing_ledger
+         WHERE discord_id = ? AND synced_at IS NULL`, [uid]);
+      return Number(out.rows[0][0]) || 0;
+    },
+    async getTx(txId) {
+      const out = await exec(
+        `SELECT tx_id, discord_id, delta, kind, detail, created_at,
+                synced_at, result_json
+         FROM fishing_ledger WHERE tx_id = ?`, [txId]);
+      const r = out.rows[0];
+      if (!r) return null;
+      return {
+        tx_id: r[0], discord_id: r[1], delta: r[2], kind: r[3],
+        detail: r[4], created_at: r[5], synced_at: r[6], result_json: r[7],
+      };
+    },
+    async insertLedger(entry) {
+      const existing = await this.getTx(entry.tx_id);
+      if (existing) return false;
+      await exec(
+        `INSERT INTO fishing_ledger
+           (tx_id, discord_id, delta, kind, detail, created_at, result_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [entry.tx_id, entry.discord_id, entry.delta, entry.kind,
+         entry.detail, entry.created_at, entry.result_json || null]);
+      return true;
+    },
+    async setMigrated(uid, at) {
+      await exec(
+        'UPDATE fishing_wallets SET migrated_at = ?, updated_at = ? WHERE discord_id = ?',
+        [at, at, uid]);
+    },
+    async syncPending(limit) {
+      const out = await exec(
+        `SELECT tx_id, discord_id, delta, kind, detail, created_at
+         FROM fishing_ledger WHERE synced_at IS NULL
+         ORDER BY created_at ASC LIMIT ?`, [limit]);
+      const wout = await exec(
+        'SELECT discord_id, name FROM fishing_wallets', []);
+      return {
+        entries: out.rows.map((r) => ({
+          tx_id: r[0], discord_id: r[1], delta: r[2], kind: r[3],
+          detail: r[4], created_at: r[5],
+        })),
+        wallets: wout.rows.map((r) => ({ id: r[0], name: r[1] })),
+      };
+    },
+    async syncConfirm(users, ackTxIds) {
+      const now = Date.now();
+      for (const u of users) {
+        await exec(
+          `INSERT INTO fishing_wallets
+             (discord_id, name, confirmed_balance, last_sync_at, updated_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(discord_id) DO UPDATE SET
+             name = COALESCE(excluded.name, fishing_wallets.name),
+             confirmed_balance = excluded.confirmed_balance,
+             last_sync_at = excluded.last_sync_at,
+             updated_at = excluded.updated_at`,
+          [u.id, u.name || null, u.balance, now, now]);
+      }
+      for (const txId of ackTxIds) {
+        await exec(
+          'UPDATE fishing_ledger SET synced_at = ? WHERE tx_id = ? AND synced_at IS NULL',
+          [now, txId]);
+      }
+    },
+  };
+}
+function walletStore(cfg) {
+  const kind = walletStoreKind(cfg);
+  if (kind === 'memory') return memoryStore;
+  if (kind === 'turso') return tursoStore(cfg);
+  return null;
+}
+
+// 同一ユーザーの取引を直列化（残高チェックと台帳記録の競合防止）
+const walletLocks = new Map();
+function withWalletLock(uid, fn) {
+  const prev = walletLocks.get(uid) || Promise.resolve();
+  const run = prev.then(fn, fn);
+  walletLocks.set(uid, run.catch(() => {}));
+  return run;
+}
+
+function publicBagFish(rec) {
+  const f = rec.fish || {};
+  return {
+    id: rec.id, name: f.name, rarity: f.rarity,
+    mutation: f.mutation || f.variant, mutationMult: f.mutationMult || f.variantMult,
+    variant: f.variant, variantMult: f.variantMult,
+    size: f.size, sizeFactor: f.sizeFactor, value: f.value,
+    weightKg: f.weightKg, price: rec.price, at: rec.created_at,
+  };
+}
+async function walletView(store, user) {
+  const w = await store.getWallet(user);
+  const pendingDelta = await store.pendingDelta(user.id);
+  const bag = await store.listBag(user.id);
+  const confirmed = (w.confirmed_balance === null || w.confirmed_balance === undefined)
+    ? null : Number(w.confirmed_balance);
+  return {
+    ok: true,
+    balance: (confirmed || 0) + pendingDelta,
+    confirmedBalance: confirmed,
+    pendingDelta,
+    bag: bag.map(publicBagFish),
+    bagMax: BAG_MAX,
+    migrated: !!w.migrated_at,
+    lastSyncAt: w.last_sync_at || null,
+    syncConfigured: !!coinSyncSecret(),
+  };
+}
+function validTxId(v) {
+  return (typeof v === 'string' && /^[A-Za-z0-9:_-]{8,80}$/.test(v)) ? v : null;
+}
+async function storedTxResult(store, txId, uid) {
+  if (!txId) return null;
+  const tx = await store.getTx(txId);
+  if (!tx || tx.discord_id !== uid || !tx.result_json) return null;
+  try {
+    const result = JSON.parse(tx.result_json);
+    return { ...result, duplicate: true };
+  } catch (_) { return null; }
+}
+
+// 売却：サーバー記録のある魚だけ。金額は記録時のサーバー計算価格。
+async function walletSell(store, user, body) {
+  const txId = validTxId(body.txId) || ('sell:' + crypto.randomBytes(8).toString('hex'));
+  return withWalletLock(user.id, async () => {
+    const dup = await storedTxResult(store, txId, user.id);
+    if (dup) return { status: 200, data: dup };
+    const bag = await store.listBag(user.id);
+    let targets;
+    if (body.all === true) {
+      targets = bag;
+    } else if (Array.isArray(body.fishIds) && body.fishIds.length) {
+      const ids = [...new Set(body.fishIds.filter((x) => typeof x === 'string'))];
+      targets = ids.map((id) => bag.find((r) => r.id === id));
+      if (targets.some((t) => !t)) {
+        return { status: 400, data: { ok: false, error: '記録のない魚は売れないよ' } };
+      }
+    } else {
+      return { status: 400, data: { ok: false, error: '売る魚が指定されていない' } };
+    }
+    if (!targets.length) {
+      return { status: 400, data: { ok: false, error: 'バッグは空っぽだよ' } };
+    }
+    const total = targets.reduce((sum, r) => sum + r.price, 0);
+    const before = await walletView(store, user);
+    await store.markSold(user.id, targets.map((r) => r.id));
+    const names = targets.slice(0, 3).map((r) => (r.fish && r.fish.name) || '魚').join('・');
+    const detail = targets.length > 3 ? `${names}ほか${targets.length}匹` : `${names} ${targets.length}匹`;
+    const result = {
+      ...before, balance: before.balance + total,
+      pendingDelta: before.pendingDelta + total,
+      bag: before.bag.filter((f) => !targets.some((r) => r.id === f.id)),
+      soldTotal: total, soldCount: targets.length, txId,
+    };
+    await store.insertLedger({
+      tx_id: txId, discord_id: user.id, delta: total, kind: 'sell',
+      detail, created_at: Date.now(), synced_at: null,
+      result_json: JSON.stringify(result),
+    });
+    return { status: 200, data: result };
+  });
+}
+
+// 購入：価格はサーバーカタログで決める。残高不足なら成立しない。
+async function walletBuy(store, user, body) {
+  const txId = validTxId(body.txId) || ('buy:' + crypto.randomBytes(8).toString('hex'));
+  return withWalletLock(user.id, async () => {
+    const dup = await storedTxResult(store, txId, user.id);
+    if (dup) return { status: 200, data: dup };
+    const kind = body.kind;
+    const itemId = typeof body.itemId === 'string' ? body.itemId : '';
+    let price = null;
+    let detail = '';
+    if (kind === 'rod' && RODS[itemId]) {
+      price = RODS[itemId].price; detail = RODS[itemId].name;
+    } else if (kind === 'boat' && BOATS[itemId]) {
+      price = BOATS[itemId].price; detail = BOATS[itemId].name;
+    } else if (kind === 'bait' && BAITS[itemId]) {
+      const packs = Math.max(1, Math.min(20, Math.floor(Number(body.packs) || 1)));
+      price = BAITS[itemId].price * 5 * packs;
+      detail = `${BAITS[itemId].name}×${packs * 5}`;
+    }
+    if (price === null || price <= 0) {
+      return { status: 400, data: { ok: false, error: '買えない商品だよ' } };
+    }
+    const before = await walletView(store, user);
+    if (before.balance < price) {
+      return {
+        status: 400,
+        data: {
+          ok: false, error: 'コインが足りないよ',
+          balance: before.balance, price,
+        },
+      };
+    }
+    const result = {
+      ...before, balance: before.balance - price,
+      pendingDelta: before.pendingDelta - price,
+      spent: price, txId,
+    };
+    await store.insertLedger({
+      tx_id: txId, discord_id: user.id, delta: -price, kind: 'buy',
+      detail, created_at: Date.now(), synced_at: null,
+      result_json: JSON.stringify(result),
+    });
+    return { status: 200, data: result };
+  });
+}
+
+// 旧Webコイン＋旧バッグの初回移行（一度だけ。二重合算は台帳IDと
+// migrated_at の両方で防ぐ）。魚はカタログで検証し、価格は上限で抑える。
+async function walletInit(store, user, body) {
+  return withWalletLock(user.id, async () => {
+    const w = await store.getWallet(user);
+    if (w.migrated_at) {
+      const view = await walletView(store, user);
+      return { status: 200, data: { ...view, migratedAlready: true } };
+    }
+    let coins = Math.floor(Number(body.legacyCoins) || 0);
+    if (!Number.isFinite(coins) || coins < 0) coins = 0;
+    coins = Math.min(coins, MIGRATION_COINS_MAX);
+    const legacyBag = Array.isArray(body.legacyBag) ? body.legacyBag.slice(0, BAG_MAX) : [];
+    let movedFish = 0;
+    for (const raw of legacyBag) {
+      if (!raw || typeof raw !== 'object') continue;
+      const cat = FISH.find((f) => f[0] === raw.name);
+      if (!cat) continue;
+      const maxPrice = Math.ceil(cat[1] * 1.6 * 10);
+      const price = Math.max(1, Math.min(maxPrice, Math.floor(Number(raw.price) || 0)));
+      if (!price) continue;
+      const fish = {
+        name: cat[0], value: cat[1], rarity: cat[5],
+        size: Math.max(cat[3], Math.min(cat[4], Math.floor(Number(raw.size) || cat[3]))),
+        sizeFactor: Number(raw.sizeFactor) || 1,
+        weightKg: Number(raw.weightKg) || 0.1,
+        variant: sanitizeText(raw.variant || raw.mutation || 'なし', 8) || 'なし',
+        variantMult: Number(raw.variantMult || raw.mutationMult) || 1,
+        mutation: sanitizeText(raw.mutation || raw.variant || 'なし', 8) || 'なし',
+        mutationMult: Number(raw.mutationMult || raw.variantMult) || 1,
+        price,
+      };
+      const rec = await store.addBag(user.id, fish);
+      if (!rec) break; // バッグ満杯
+      movedFish++;
+    }
+    if (coins > 0) {
+      await store.insertLedger({
+        tx_id: 'migrate:' + user.id, discord_id: user.id, delta: coins,
+        kind: 'migrate', detail: '旧Webコイン合算',
+        created_at: Date.now(), synced_at: null, result_json: null,
+      });
+    }
+    await store.setMigrated(user.id, Date.now());
+    const view = await walletView(store, user);
+    return {
+      status: 200,
+      data: { ...view, migratedCoins: coins, migratedFish: movedFish },
+    };
+  });
+}
+
+// Bot同期APIの認証（共有秘密。未設定なら同期無効）
+function coinSyncAuth(req) {
+  const secret = coinSyncSecret();
+  if (!secret) return 'unconfigured';
+  const given = String(req.headers['x-coin-sync-secret'] || '');
+  const a = Buffer.from(given);
+  const b = Buffer.from(secret);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return 'bad';
+  return 'ok';
+}
+
 // セーブJSONの検証（主要フィールドの型チェック程度）
 function validateSaveData(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
@@ -827,6 +1305,88 @@ const server = http.createServer(async (req, res) => {
       } catch (_) {
         return sendJson(res, 500, { ok: false, error: '保存できませんでした' });
       }
+    }
+
+    // ---- コイン統一（財布・売却・購入・Bot同期） ----
+    if (url.pathname.startsWith('/api/wallet') || url.pathname.startsWith('/api/coin-sync')) {
+      const cfg = authConfig();
+      const store = walletStore(cfg);
+      if (url.pathname.startsWith('/api/coin-sync')) {
+        const auth = coinSyncAuth(req);
+        if (auth === 'unconfigured') {
+          return sendJson(res, 503, { ok: false, error: 'コイン同期は未設定です' });
+        }
+        if (auth !== 'ok') return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+        if (!store) return sendJson(res, 503, { ok: false, error: '財布が使えません' });
+        try {
+          if (req.method === 'GET' && url.pathname === '/api/coin-sync/pending') {
+            const { entries, wallets } = await store.syncPending(500);
+            return sendJson(res, 200, {
+              ok: true,
+              entries: entries.map((e) => ({
+                txId: e.tx_id, discordId: e.discord_id, delta: e.delta,
+                kind: e.kind, detail: e.detail, at: e.created_at,
+              })),
+              wallets,
+            });
+          }
+          if (req.method === 'POST' && url.pathname === '/api/coin-sync/confirm') {
+            const raw = await readRawBody(req, 256 * 1024);
+            let body;
+            try { body = JSON.parse(raw); } catch (_) {
+              return sendJson(res, 400, { ok: false, error: 'bad json' });
+            }
+            const users = (Array.isArray(body.users) ? body.users : [])
+              .slice(0, 200)
+              .filter((u) => u && /^\d{5,25}$/.test(String(u.id || ''))
+                && Number.isFinite(Number(u.balance)))
+              .map((u) => ({
+                id: String(u.id),
+                name: sanitizeText(u.name, 32) || null,
+                balance: Math.max(0, Math.floor(Number(u.balance))),
+              }));
+            const ackTxIds = (Array.isArray(body.ackTxIds) ? body.ackTxIds : [])
+              .slice(0, 1000)
+              .filter((x) => typeof x === 'string' && x.length <= 80);
+            await store.syncConfirm(users, ackTxIds);
+            return sendJson(res, 200, { ok: true, users: users.length, acked: ackTxIds.length });
+          }
+        } catch (_) {
+          return sendJson(res, 500, { ok: false, error: '同期に失敗しました' });
+        }
+        return sendJson(res, 404, { ok: false, error: 'not found' });
+      }
+      // /api/wallet* はログイン必須
+      const user = cfg.configured ? sessionUser(req) : null;
+      if (!user) return sendJson(res, 401, { ok: false, error: 'ログインが必要です' });
+      if (!store) return sendJson(res, 503, { ok: false, error: '財布が使えません' });
+      try {
+        if (req.method === 'GET' && url.pathname === '/api/wallet') {
+          return sendJson(res, 200, await walletView(store, user));
+        }
+        if (req.method === 'POST' && url.pathname === '/api/wallet/init') {
+          const raw = await readRawBody(req, SAVE_BODY_LIMIT);
+          let body;
+          try { body = JSON.parse(raw); } catch (_) {
+            return sendJson(res, 400, { ok: false, error: 'bad json' });
+          }
+          const out = await walletInit(store, user, body || {});
+          return sendJson(res, out.status, out.data);
+        }
+        if (req.method === 'POST' && url.pathname === '/api/wallet/sell') {
+          const body = await readBody(req);
+          const out = await walletSell(store, user, body || {});
+          return sendJson(res, out.status, out.data);
+        }
+        if (req.method === 'POST' && url.pathname === '/api/wallet/buy') {
+          const body = await readBody(req);
+          const out = await walletBuy(store, user, body || {});
+          return sendJson(res, out.status, out.data);
+        }
+      } catch (_) {
+        return sendJson(res, 500, { ok: false, error: '財布の処理に失敗しました' });
+      }
+      return sendJson(res, 404, { ok: false, error: 'not found' });
     }
 
     if (req.method === 'GET' && url.pathname === '/api/events') {
@@ -1185,6 +1745,25 @@ const server = http.createServer(async (req, res) => {
             return sendJson(res, 200, { ok: true, caught: false, reason: 'timeout' });
           }
           const fish = p.fish;
+          // コイン統一: ログイン中は釣果をサーバーバッグへ記録する
+          // （売却はこの記録がある魚だけ）。満杯なら逃がす。
+          // bagged=null はゲスト／財布未使用（クライアントのローカルバッグ）。
+          fish.bagged = null;
+          fish.bagCount = null;
+          if (p.discordId) {
+            const store = walletStore(authConfig());
+            if (store) {
+              try {
+                const rec = await withWalletLock(p.discordId, () =>
+                  store.addBag(p.discordId, fish));
+                fish.bagged = !!rec;
+                fish.bagId = rec ? rec.id : null;
+                fish.bagCount = (await store.listBag(p.discordId)).length;
+              } catch (_) {
+                fish.bagged = false; // DB障害時は記録できず逃がす扱い
+              }
+            }
+          }
           const entry = {
             id: p.id, name: p.name, color: p.color, fish,
             at: Date.now(),
@@ -1237,4 +1816,5 @@ module.exports = {
   server, drawFish, FISH, FISH_POOLS, VARIANTS, RODS, BAITS, BOATS, ISLANDS,
   WALK_RECTS, inWalkArea, clampToWalkArea, islandAt, islandAtPier,
   authConfig, signSession, verifySession, validateSaveData,
+  walletSell, walletBuy, walletInit, walletView, memoryStore, BAG_MAX,
 };

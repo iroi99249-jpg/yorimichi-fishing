@@ -21,7 +21,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const guestEnv = { ...process.env };
 for (const key of ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET',
   'TURSO_DATABASE_URL', 'TURSO_AUTH_TOKEN', 'SESSION_SECRET',
-  'AUTH_RELAY_URL']) delete guestEnv[key];
+  'AUTH_RELAY_URL', 'COIN_SYNC_SECRET', 'FISHING_WALLET_STORE']) delete guestEnv[key];
 const server = spawn('node', ['server.js'], {
   cwd: root,
   env: {
@@ -430,6 +430,222 @@ try {
   } finally {
     relayAuthServer.kill();
     relayServer.close();
+  }
+
+  // ---- コイン統一（財布・売却・購入・Bot同期。メモリストアで外部通信なし） ----
+  const WALLET_PORT = PORT + 3;
+  const WALLET_BASE = `http://127.0.0.1:${WALLET_PORT}`;
+  const walletServer = spawn('node', ['server.js'], {
+    cwd: root,
+    env: {
+      ...guestEnv, PORT: String(WALLET_PORT),
+      DISCORD_CLIENT_ID: '123456789012345678',
+      DISCORD_CLIENT_SECRET: 'test-client-secret',
+      TURSO_DATABASE_URL: 'https://127.0.0.1:9',
+      TURSO_AUTH_TOKEN: 'test-turso-token',
+      SESSION_SECRET: 'test-session-secret',
+      FISHING_WALLET_STORE: 'memory',
+      COIN_SYNC_SECRET: 'test-sync-secret',
+      FISHING_BITE_MIN_MS: '300', FISHING_BITE_MAX_MS: '400',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    let walletHealth = null;
+    for (let i = 0; i < 50; i++) {
+      try {
+        const res = await fetch(WALLET_BASE + '/api/health');
+        if (res.ok) { walletHealth = await res.json(); break; }
+      } catch (_) {}
+      await sleep(100);
+    }
+    check('コイン統一サーバー起動', walletHealth && walletHealth.ok === true);
+    const wPayload = Buffer.from(JSON.stringify({
+      id: '3333729501692698646', name: '財布テスト', exp: Date.now() + 60000,
+    })).toString('base64url');
+    const wSig = crypto.createHmac('sha256', 'test-session-secret')
+      .update(wPayload).digest().toString('base64url');
+    const wCookie = `fishing_session=${wPayload}.${wSig}`;
+    const wFetch = async (pathname, opts = {}) => {
+      const res = await fetch(WALLET_BASE + pathname, {
+        ...opts,
+        headers: { 'Content-Type': 'application/json', Cookie: wCookie, ...(opts.headers || {}) },
+      });
+      return { status: res.status, data: await res.json().catch(() => ({})) };
+    };
+    const walletNoAuth = await fetch(WALLET_BASE + '/api/wallet');
+    check('未ログインの財布取得は401', walletNoAuth.status === 401);
+
+    // 旧Webコイン＋旧バッグの初回移行
+    const init1 = await wFetch('/api/wallet/init', {
+      method: 'POST',
+      body: JSON.stringify({
+        legacyCoins: 125,
+        legacyBag: [{ name: 'アジ', price: 28, size: 27, rarity: 'コモン' },
+                    { name: '存在しない魚', price: 99999, size: 10 }],
+      }),
+    });
+    check('旧Webコイン合算＋旧バッグ移行（不正な魚は除外）',
+      init1.status === 200 && init1.data.balance === 125
+      && init1.data.migratedCoins === 125 && init1.data.migratedFish === 1
+      && init1.data.bag.length === 1 && init1.data.bag[0].name === 'アジ',
+      JSON.stringify(init1.data));
+    const init2 = await wFetch('/api/wallet/init', {
+      method: 'POST',
+      body: JSON.stringify({ legacyCoins: 9999, legacyBag: [] }),
+    });
+    check('移行合算は一度だけ（二重合算しない）',
+      init2.data.migratedAlready === true && init2.data.balance === 125,
+      JSON.stringify(init2.data));
+
+    // 残高不足では買えない
+    const buyShort = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'rod', itemId: 'bamboo', txId: 'buy:short1' }),
+    });
+    check('残高不足で購入不可', buyShort.status === 400
+      && buyShort.data.balance === 125, JSON.stringify(buyShort.data));
+
+    // Bot同期：認証なし401、ありで台帳取得→確定残高反映
+    const pendingNoAuth = await fetch(WALLET_BASE + '/api/coin-sync/pending');
+    check('同期APIは共有秘密なしで401', pendingNoAuth.status === 401);
+    const syncHeaders = { 'x-coin-sync-secret': 'test-sync-secret' };
+    const pending1 = await (await fetch(WALLET_BASE + '/api/coin-sync/pending',
+      { headers: syncHeaders })).json();
+    check('同期台帳に移行分が載る＋財布一覧',
+      pending1.ok === true && pending1.entries.length === 1
+      && pending1.entries[0].kind === 'migrate' && pending1.entries[0].delta === 125
+      && pending1.wallets.some((w) => w.id === '3333729501692698646'),
+      JSON.stringify(pending1));
+    const confirm1 = await fetch(WALLET_BASE + '/api/coin-sync/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...syncHeaders },
+      body: JSON.stringify({
+        users: [{ id: '3333729501692698646', name: '財布テスト', balance: 1125 }],
+        ackTxIds: pending1.entries.map((e) => e.txId),
+      }),
+    });
+    check('同期confirm受付', confirm1.status === 200);
+    const walletAfterSync = await wFetch('/api/wallet');
+    check('確定残高が反映され未同期が消える',
+      walletAfterSync.data.balance === 1125
+      && walletAfterSync.data.confirmedBalance === 1125
+      && walletAfterSync.data.pendingDelta === 0,
+      JSON.stringify(walletAfterSync.data));
+
+    // 購入で減る＋同じ取引IDは冪等
+    const buy1 = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'rod', itemId: 'bamboo', txId: 'buy:test1' }),
+    });
+    check('竿購入で残高が減る（サーバー価格）',
+      buy1.status === 200 && buy1.data.balance === 825 && buy1.data.spent === 300,
+      JSON.stringify(buy1.data));
+    const buyDup = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'rod', itemId: 'bamboo', txId: 'buy:test1' }),
+    });
+    check('同じ取引IDの再送は二重に減らない',
+      buyDup.data.duplicate === true && buyDup.data.balance === 825,
+      JSON.stringify(buyDup.data));
+
+    // 記録のない魚は売れない／記録のある魚は売れて増える
+    const sellFake = await wFetch('/api/wallet/sell', {
+      method: 'POST',
+      body: JSON.stringify({ fishIds: ['deadbeefdeadbeef'], txId: 'sell:fake1' }),
+    });
+    check('記録のない魚は売れない', sellFake.status === 400,
+      JSON.stringify(sellFake.data));
+    const migratedFishId = walletAfterSync.data.bag[0].id;
+    const sell1 = await wFetch('/api/wallet/sell', {
+      method: 'POST',
+      body: JSON.stringify({ fishIds: [migratedFishId], txId: 'sell:test1' }),
+    });
+    check('売却で残高が増える',
+      sell1.status === 200 && sell1.data.soldTotal === 28
+      && sell1.data.balance === 853 && sell1.data.bag.length === 0,
+      JSON.stringify(sell1.data));
+    const sellDup = await wFetch('/api/wallet/sell', {
+      method: 'POST',
+      body: JSON.stringify({ fishIds: [migratedFishId], txId: 'sell:test1' }),
+    });
+    check('売却の再送も冪等（二重に増えない）',
+      sellDup.data.duplicate === true && sellDup.data.balance === 853,
+      JSON.stringify(sellDup.data));
+
+    // 釣った魚がサーバーバッグに記録され、売れる
+    const joinW = await wFetch('/api/join', { method: 'POST', body: JSON.stringify({}) });
+    const wp = joinW.data;
+    const wAct = (type, extra = {}) => wFetch('/api/action', {
+      method: 'POST',
+      body: JSON.stringify({ playerId: wp.playerId, token: wp.token, type, ...extra }),
+    });
+    let wPos = { x: wp.x, z: wp.z };
+    for (let i = 0; i < 40 && Math.abs(wPos.z - 1.5) > 0.15; i++) {
+      const dz = 1.5 - wPos.z;
+      const step = Math.max(-1.1, Math.min(1.1, dz));
+      const mv = await wAct('move', { x: wPos.x, z: wPos.z + step, rotY: 0, moving: true });
+      wPos = { x: mv.data.x, z: mv.data.z };
+      await sleep(110);
+    }
+    const wCast = await wAct('cast', { rodId: 'wood', power: 50 });
+    check('財布テスト用キャスト受付', wCast.data.ok === true, JSON.stringify(wCast.data));
+    await sleep((wCast.data.biteInMs || 400) + 60);
+    const wHook = await wAct('hook');
+    check('財布テスト用フッキング', wHook.data.hooked === true, JSON.stringify(wHook.data));
+    await sleep((wHook.data.minReelMs || 1500) + 100);
+    const wReel = await wAct('reel_result', { success: true });
+    check('釣果がサーバーバッグに記録される',
+      wReel.data.caught === true && wReel.data.fish.bagged === true
+      && wReel.data.fish.bagCount === 1,
+      JSON.stringify(wReel.data));
+    const walletWithFish = await wFetch('/api/wallet');
+    check('バッグに釣った魚が入っている',
+      walletWithFish.data.bag.length === 1
+      && walletWithFish.data.bag[0].price === wReel.data.fish.price,
+      JSON.stringify(walletWithFish.data.bag));
+    const sellAll = await wFetch('/api/wallet/sell', {
+      method: 'POST',
+      body: JSON.stringify({ all: true, txId: 'sell:all1' }),
+    });
+    check('全部売りで釣果分が増える',
+      sellAll.status === 200
+      && sellAll.data.balance === 853 + wReel.data.fish.price
+      && sellAll.data.bag.length === 0,
+      JSON.stringify(sellAll.data));
+
+    // 未同期台帳に購入・売却が溜まり、confirmで消える（冪等な再confirm含む）
+    const pending2 = await (await fetch(WALLET_BASE + '/api/coin-sync/pending',
+      { headers: syncHeaders })).json();
+    check('未同期台帳に購入・売却が溜まる',
+      pending2.entries.length === 3
+      && pending2.entries.some((e) => e.kind === 'buy' && e.delta === -300)
+      && pending2.entries.filter((e) => e.kind === 'sell').length === 2,
+      JSON.stringify(pending2.entries));
+    const confirmBody = {
+      users: [{ id: '3333729501692698646', name: '財布テスト', balance: sellAll.data.balance }],
+      ackTxIds: pending2.entries.map((e) => e.txId),
+    };
+    await fetch(WALLET_BASE + '/api/coin-sync/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...syncHeaders },
+      body: JSON.stringify(confirmBody),
+    });
+    await fetch(WALLET_BASE + '/api/coin-sync/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...syncHeaders },
+      body: JSON.stringify(confirmBody),
+    });
+    const pending3 = await (await fetch(WALLET_BASE + '/api/coin-sync/pending',
+      { headers: syncHeaders })).json();
+    const walletFinal = await wFetch('/api/wallet');
+    check('confirm再送でも台帳は空・残高不変',
+      pending3.entries.length === 0
+      && walletFinal.data.balance === sellAll.data.balance
+      && walletFinal.data.pendingDelta === 0,
+      JSON.stringify({ pending3, walletFinal: walletFinal.data }));
+  } finally {
+    walletServer.kill();
   }
 
   // 2人入室

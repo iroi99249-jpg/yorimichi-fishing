@@ -284,6 +284,8 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.35);
   }
   #cloudstatus:empty { display: none; }
+  #coinstatus { font-size: 11.5px; font-weight: 800; opacity: .9; margin-top: 3px; }
+  #coinstatus:empty { display: none; }
   #booklist { text-align: left; font-size: 14px; line-height: 1.9; }
   #booklist .row { display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.2); }
   #booklist .undiscovered { opacity: .45; }
@@ -584,6 +586,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     <div class="objhead">目標</div>
     <div class="objbody" id="objbody">桟橋で魚を釣ろう</div>
     <div id="cloudstatus"></div>
+    <div id="coinstatus"></div>
   </div>
 </div>
 
@@ -700,7 +703,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
     <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から別の島へ行ける。安い船は遅く、高い船は速い。<b>夕凪島</b>（東）ではカーボン竿・水色の竿と高めの魚、<b>星屑島</b>（北西）では伝説のクマ竿と深海の魚が待ってる。竿は島ごとに売っているものが違うよ。</p>
     <p>桟橋と後ろの広場を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りができるのは桟橋の上だけ。</p>
-    <p class="sub">コイン・レベル・竿・餌・船・バッグ・図鑑はこのWeb版の中だけの記録です。Discordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。Discordのコインとはまだ連携していません。</p>
+    <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
     <button class="bigbtn closebtn" data-close="helpoverlay">閉じる</button>
   </div>
@@ -895,7 +898,7 @@ function angleLerp(a, b, k) {
 // アバターの正面はローカル-Z。進行方向(dx,dz)へ向くrotY
 function rotYForDir(dx, dz) { return Math.atan2(-dx, -dz); }
 
-// ---- 保存データ（このWeb版内のみ。Discordコインとは未連携） ----
+// ---- 保存データ（レベル・竿・餌・船・図鑑。コインとバッグはサーバー管理でDiscordコインと統一） ----
 const store = {
   get name() { return localStorage.getItem('fishing-name') || ''; },
   set name(v) { localStorage.setItem('fishing-name', v); },
@@ -1039,6 +1042,88 @@ async function syncCloudSave() {
   }
 }
 
+
+// ---- コイン統一（Discordコイン） ----
+// ログイン中は残高・バッグをサーバーが管理する。売却・購入はサーバー取引で
+// 確定し、Botが定期同期してDiscord残高へ反映する。旧Webコインと旧バッグは
+// 初回に一度だけサーバーへ移行する。ゲスト（未設定環境）だけ従来のローカル。
+let wallet = null; // {balance, confirmedBalance, pendingDelta, bag, lastSyncAt, ...}
+function coinsNow() {
+  return (account.user && wallet) ? wallet.balance : save.coins;
+}
+function bagNow() {
+  return (account.user && wallet) ? wallet.bag : save.bag;
+}
+function setCoinStatus() {
+  const el = document.getElementById('coinstatus');
+  if (!el) return;
+  if (!account.user || !wallet) { el.textContent = ''; return; }
+  if (wallet.pendingDelta) {
+    el.textContent = '🪙 Discordコインと同期待ち…';
+  } else if (wallet.lastSyncAt) {
+    const d = new Date(wallet.lastSyncAt);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    el.textContent = `🪙 Discordコインと同期済み ${hh}:${mm}`;
+  } else {
+    el.textContent = '🪙 Discordコインと同期待ち…';
+  }
+}
+function applyWallet(data) {
+  if (data && data.ok) {
+    wallet = { ...(wallet || {}), ...data };
+    setCoinStatus();
+    updateChips();
+  }
+  return wallet;
+}
+async function refreshWallet() {
+  if (!account.user) return;
+  try {
+    const res = await fetch('/api/wallet');
+    const data = await res.json().catch(() => null);
+    if (res.ok && data && data.ok) applyWallet(data);
+  } catch (_) { /* 次回ポーリングで再試行 */ }
+}
+async function initWallet() {
+  if (!account.user) return;
+  const res = await fetch('/api/wallet/init', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ legacyCoins: save.coins, legacyBag: save.bag }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || !data.ok) throw new Error('wallet init failed');
+  applyWallet(data);
+  // 移行済み（または移行不要）なのでローカルの旧コイン・旧バッグは消す
+  if (save.coins || save.bag.length) {
+    save.coins = 0;
+    save.bag = [];
+    persist();
+  }
+  if (data.migratedCoins) {
+    setHint(`🪙 旧Webコイン ${data.migratedCoins.toLocaleString()} をDiscordコインに合算したよ`);
+  }
+}
+function newTxId(prefix) {
+  return prefix + ':' + Date.now().toString(36) + ':'
+    + Math.random().toString(36).slice(2, 10);
+}
+async function walletTrade(pathname, body) {
+  const res = await fetch(pathname, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || !data.ok) {
+    throw new Error((data && data.error) || '取引に失敗しました');
+  }
+  applyWallet(data);
+  return data;
+}
+setInterval(() => { if (account.user) refreshWallet(); }, 20000);
+
 function canJoin() {
   return account.checked && !account.checkFailed
     && (!account.configured || !!account.user);
@@ -1122,6 +1207,13 @@ async function initAccount() {
       await syncCloudSave();
     } catch (_) {
       setCloudStatus('☁ 同期できませんでした（ローカル保存で続行）');
+    }
+    try {
+      await initWallet();
+    } catch (_) {
+      setCoinStatus();
+      const el = document.getElementById('coinstatus');
+      if (el) el.textContent = '🪙 コイン残高を取得できませんでした';
     }
     updateChips();
     renderBaitIndicator();
@@ -2482,7 +2574,15 @@ function onMyCatch(fish) {
   entry.n += 1; entry.max = Math.max(entry.max, fish.size);
   save.book[fish.name] = entry;
   let bagNote;
-  if (save.bag.length < BAG_MAX) {
+  if (account.user) {
+    // バッグはサーバー管理（釣果はサーバーが記録済み）
+    if (fish.bagged) {
+      bagNote = `🎒 バッグへ（${fish.bagCount}/${BAG_MAX}）${currentIsland().merchant}に売ろう`;
+    } else {
+      bagNote = '🎒 バッグが満杯で逃がした…（図鑑には記録）';
+    }
+    refreshWallet();
+  } else if (save.bag.length < BAG_MAX) {
     save.bag.push({
       name: fish.name, rarity: fish.rarity, mutation: fish.mutation || fish.variant,
       mutationMult: fish.mutationMult || fish.variantMult,
@@ -2540,17 +2640,17 @@ const BAIT_SHORT = { worm: 'ミミズ', shrimp: 'エビ', squid: 'イカ' };
 function updateChips() {
   $('lvchip').firstChild.textContent = `レベル ${save.level}`;
   $('xpfill').style.width = Math.min(100, save.xp / xpNeed(save.level) * 100) + '%';
-  $('coinchip').textContent = `🪙 ${save.coins.toLocaleString()}`;
-  $('bagbtn').textContent = `🎒 ${save.bag.length}/${BAG_MAX}`;
+  $('coinchip').textContent = `🪙 ${coinsNow().toLocaleString()}`;
+  $('bagbtn').textContent = `🎒 ${bagNow().length}/${BAG_MAX}`;
   // ホットバーと目標トラッカー
   $('hotrodname').textContent = ROD_SHORT[save.rodId] || rodById(save.rodId).name;
-  $('hotbagname').textContent = save.bag.length ? `バッグ ${save.bag.length}` : 'バッグ';
+  $('hotbagname').textContent = bagNow().length ? `バッグ ${bagNow().length}` : 'バッグ';
   const isl = currentIsland();
   if (sailing) {
     $('objbody').textContent = `⛵ ${islandById(sailing.toIsland).name}へ航海中…`;
-  } else if (save.bag.length) {
-    $('objbody').textContent = `魚を${isl.merchant}に売ろう（${save.bag.length}/${BAG_MAX}）`;
-  } else if (!save.ownedBoats.length && save.coins >= BOATS[0].price) {
+  } else if (bagNow().length) {
+    $('objbody').textContent = `魚を${isl.merchant}に売ろう（${bagNow().length}/${BAG_MAX}）`;
+  } else if (!save.ownedBoats.length && coinsNow() >= BOATS[0].price) {
     $('objbody').textContent = `船を買って別の島へ行こう（${isl.merchant}）`;
   } else if (isl.id !== 'home') {
     $('objbody').textContent = `${isl.name}の桟橋で釣ろう`;
@@ -2937,7 +3037,7 @@ function bindInput() {
     b.addEventListener('click', () => openShop(b.dataset.tab));
   });
   $('resetbtn').addEventListener('click', async () => {
-    if (!confirm('コイン・レベル・竿・餌・船・バッグ・図鑑をすべてリセットする？')) return;
+    if (!confirm('レベル・竿・餌・船・図鑑をリセットする？（Discordコインとバッグの魚はそのまま）')) return;
     if (account.user) {
       // ログイン中はサーバー側のセーブも初期化する（再読込で復活しないように）
       try {
@@ -3131,9 +3231,9 @@ function mkEl(tag, cls, text) {
 function renderStats(el) {
   el.innerHTML = '';
   el.append(
-    mkEl('span', 'stat', `🪙 ${save.coins.toLocaleString()} コイン`),
+    mkEl('span', 'stat', `🪙 ${coinsNow().toLocaleString()} コイン`),
     mkEl('span', 'stat', `⭐ Lv${save.level}`),
-    mkEl('span', 'stat', `🎒 バッグ ${save.bag.length}/${BAG_MAX}`),
+    mkEl('span', 'stat', `🎒 バッグ ${bagNow().length}/${BAG_MAX}`),
   );
 }
 function sectionTitle(text, note) {
@@ -3224,16 +3324,29 @@ function renderShop() {
   const box = $('shopcontent');
   box.innerHTML = '';
   if (shopTab === 'sell') {
-    if (!save.bag.length) {
+    const bag = bagNow();
+    if (!bag.length) {
       box.appendChild(emptyCard('🎒 バッグは空っぽだよ。\n桟橋で魚を釣って持ってきてね。'));
       return;
     }
-    const total = save.bag.reduce((sum, f) => sum + f.price, 0);
+    const total = bag.reduce((sum, f) => sum + f.price, 0);
     const summary = mkEl('div', 'summarycard');
     summary.appendChild(mkEl('div', 'total',
-      `バッグ ${save.bag.length}匹 ／ 合計 🪙 ${total.toLocaleString()} コイン`));
+      `バッグ ${bag.length}匹 ／ 合計 🪙 ${total.toLocaleString()} コイン`));
     const allBtn = mkEl('button', 'shopbtn gold', `全部売る（🪙 ${total.toLocaleString()}）`);
-    allBtn.addEventListener('click', () => {
+    allBtn.addEventListener('click', async () => {
+      if (account.user) {
+        allBtn.disabled = true;
+        try {
+          const data = await walletTrade('/api/wallet/sell',
+            { all: true, txId: newTxId('sell') });
+          sfx.sell();
+          openShop('sell', `🪙 ${data.soldTotal.toLocaleString()} コインで全部売った！`);
+        } catch (e) {
+          openShop('sell', e.message);
+        }
+        return;
+      }
       save.coins += total;
       save.bag = [];
       persist(); updateChips(); sfx.sell();
@@ -3241,10 +3354,26 @@ function renderShop() {
     });
     summary.appendChild(allBtn);
     box.appendChild(summary);
-    save.bag.forEach((f, i) => {
+    bag.forEach((f, i) => {
       box.appendChild(fishCard(f, {
         label: `🪙 ${f.price.toLocaleString()} で売る`,
-        onClick: () => {
+        onClick: async () => {
+          if (account.user) {
+            if (!f.id) {
+              await refreshWallet();
+              openShop('sell', 'バッグを再取得したよ。もう一度売ってね');
+              return;
+            }
+            try {
+              await walletTrade('/api/wallet/sell',
+                { fishIds: [f.id], txId: newTxId('sell') });
+              sfx.sell();
+              openShop('sell', `${mutationLabel(f)}${f.name}を売った！`);
+            } catch (e) {
+              openShop('sell', e.message);
+            }
+            return;
+          }
           save.coins += f.price;
           save.bag.splice(i, 1);
           persist(); updateChips(); sfx.sell();
@@ -3260,7 +3389,7 @@ function renderShop() {
       const equipped = save.rodId === rod.id;
       const soldHere = rod.island === shopIsland.id;
       const locked = !owned && save.level < rod.level;
-      const short = !owned && !locked && save.coins < rod.price;
+      const short = !owned && !locked && coinsNow() < rod.price;
       const nameNodes = [document.createTextNode(rod.name)];
       if (equipped) nameNodes.push(badge('装備中'));
       else if (owned) nameNodes.push(badge('所有済み', 'owned'));
@@ -3280,10 +3409,17 @@ function renderShop() {
       else action = {
         label: `🪙 ${rod.price.toLocaleString()} で買う`,
         disabled: short, cls: 'gold',
-        reason: short ? `あと ${(rod.price - save.coins).toLocaleString()} コイン足りない` : null,
-        onClick: () => {
-          if (save.coins < rod.price || save.level < rod.level || rod.island !== shopIsland.id) return;
-          save.coins -= rod.price;
+        reason: short ? `あと ${(rod.price - coinsNow()).toLocaleString()} コイン足りない` : null,
+        onClick: async () => {
+          if (coinsNow() < rod.price || save.level < rod.level || rod.island !== shopIsland.id) return;
+          if (account.user) {
+            try {
+              await walletTrade('/api/wallet/buy',
+                { kind: 'rod', itemId: rod.id, txId: newTxId('buy') });
+            } catch (e) { openShop('rods', e.message); return; }
+          } else {
+            save.coins -= rod.price;
+          }
           save.ownedRods.push(rod.id);
           sfx.buy();
           equipRod(rod, `${rod.name}を買って装備した！`);
@@ -3311,7 +3447,7 @@ function renderShop() {
     for (const boat of BOATS) {
       const owned = save.ownedBoats.includes(boat.id);
       const selected = save.boatId === boat.id;
-      const short = !owned && save.coins < boat.price;
+      const short = !owned && coinsNow() < boat.price;
       const nameNodes = [document.createTextNode(boat.name)];
       if (selected) nameNodes.push(badge('選択中'));
       else if (owned) nameNodes.push(badge('所有済み', 'owned'));
@@ -3321,10 +3457,17 @@ function renderShop() {
       else action = {
         label: `🪙 ${boat.price.toLocaleString()} で買う`,
         disabled: short, cls: 'gold',
-        reason: short ? `あと ${(boat.price - save.coins).toLocaleString()} コイン足りない` : null,
-        onClick: () => {
-          if (save.coins < boat.price) return;
-          save.coins -= boat.price;
+        reason: short ? `あと ${(boat.price - coinsNow()).toLocaleString()} コイン足りない` : null,
+        onClick: async () => {
+          if (coinsNow() < boat.price) return;
+          if (account.user) {
+            try {
+              await walletTrade('/api/wallet/buy',
+                { kind: 'boat', itemId: boat.id, txId: newTxId('buy') });
+            } catch (e) { openShop('boats', e.message); return; }
+          } else {
+            save.coins -= boat.price;
+          }
           save.ownedBoats.push(boat.id);
           sfx.buy();
           selectBoat(boat, `${boat.name}を買った！桟橋の船着き場から出航できるよ`);
@@ -3346,7 +3489,7 @@ function renderShop() {
     for (const bait of BAITS) {
       const n = save.baitStock[bait.id] || 0;
       const cost = bait.price * 5;
-      const short = save.coins < cost;
+      const short = coinsNow() < cost;
       const nameNodes = [document.createTextNode(bait.name)];
       if (save.baitId === bait.id) nameNodes.push(badge('装備中'));
       box.appendChild(makeCard({
@@ -3358,10 +3501,17 @@ function renderShop() {
         action: {
           label: `5個 🪙 ${cost.toLocaleString()}`,
           disabled: short, cls: 'gold',
-          reason: short ? `あと ${(cost - save.coins).toLocaleString()} コイン足りない` : null,
-          onClick: () => {
-            if (save.coins < cost) return;
-            save.coins -= cost;
+          reason: short ? `あと ${(cost - coinsNow()).toLocaleString()} コイン足りない` : null,
+          onClick: async () => {
+            if (coinsNow() < cost) return;
+            if (account.user) {
+              try {
+                await walletTrade('/api/wallet/buy',
+                  { kind: 'bait', itemId: bait.id, packs: 1, txId: newTxId('buy') });
+              } catch (e) { openShop('bait', e.message); return; }
+            } else {
+              save.coins -= cost;
+            }
             save.baitStock[bait.id] = (save.baitStock[bait.id] || 0) + 5;
             persist(); updateChips(); renderBaitIndicator(); sfx.buy();
             openShop('bait', `${bait.name}を5個買った！装備はバッグからしてね`);
@@ -3439,13 +3589,14 @@ function renderBag() {
   }
 
   // 魚セクション
-  const total = save.bag.reduce((sum, f) => sum + f.price, 0);
-  box.appendChild(sectionTitle(`🐟 魚 ${save.bag.length}/${BAG_MAX}`,
-    save.bag.length ? `全部売ると 🪙 ${total.toLocaleString()} コイン` : ''));
-  if (!save.bag.length) {
+  const bag = bagNow();
+  const total = bag.reduce((sum, f) => sum + f.price, 0);
+  box.appendChild(sectionTitle(`🐟 魚 ${bag.length}/${BAG_MAX}`,
+    bag.length ? `全部売ると 🪙 ${total.toLocaleString()} コイン` : ''));
+  if (!bag.length) {
     box.appendChild(emptyCard('🎒 まだ魚がいないよ。\n桟橋で釣ってみよう！'));
   } else {
-    for (const f of save.bag) {
+    for (const f of bag) {
       box.appendChild(fishCard(f, nearMerchant() ? {
         label: 'お店で売る', cls: 'gold',
         onClick: () => { $('bagoverlay').classList.add('hidden'); openShop('sell', '', nearMerchantIsland() || currentIsland()); },
