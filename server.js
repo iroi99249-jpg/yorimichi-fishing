@@ -622,9 +622,10 @@ const server = http.createServer(async (req, res) => {
         && crypto.timingSafeEqual(Buffer.from(state), Buffer.from(cookieState));
       if (!code || !stateOk) return fail('state');
       try {
-        const tokenRes = await fetchWithTimeout('https://discord.com/api/oauth2/token', {
+        const discordUA = 'DiscordBot (https://yorimichi-fishing.onrender.com, 1.0)';
+        const exchangeCode = () => fetchWithTimeout('https://discord.com/api/v10/oauth2/token', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': discordUA },
           body: new URLSearchParams({
             client_id: cfg.clientId,
             client_secret: cfg.clientSecret,
@@ -633,11 +634,18 @@ const server = http.createServer(async (req, res) => {
             redirect_uri: origin + '/auth/discord/callback',
           }).toString(),
         });
+        let tokenRes = await exchangeCode();
+        if (tokenRes.status === 429) {
+          const wait = Math.min(5000, Math.max(500,
+            (Number(tokenRes.headers.get('retry-after')) || 1) * 1000));
+          await new Promise((r) => setTimeout(r, wait));
+          tokenRes = await exchangeCode();
+        }
         if (!tokenRes.ok) return fail('token' + tokenRes.status);
         const tokenData = await tokenRes.json().catch(() => null);
         if (!tokenData || !tokenData.access_token) return fail('token');
         const meRes = await fetchWithTimeout('https://discord.com/api/users/@me', {
-          headers: { Authorization: 'Bearer ' + tokenData.access_token },
+          headers: { Authorization: 'Bearer ' + tokenData.access_token, 'User-Agent': discordUA },
         });
         if (!meRes.ok) return fail('user' + meRes.status);
         const me = await meRes.json().catch(() => null);
