@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>よりみち釣り桟橋</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: #0e2a3a; color: #fff;
+    user-select: none; -webkit-user-select: none;
+    touch-action: none; overscroll-behavior: none;
+  }
+  #scene { position: fixed; inset: 0; }
+  #scene canvas { display: block; }
+  .glass {
+    background: rgba(17, 21, 28, 0.55);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 14px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 4px 18px rgba(0,0,0,0.25);
+  }
+  /* 上部バー */
+  #topbar {
+    position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px;
+    display: flex; align-items: center; gap: 8px; padding: 6px 10px; z-index: 20;
+    pointer-events: none;
+  }
+  #topbar .title { font-weight: 800; font-size: 15px; letter-spacing: .04em; white-space: nowrap; }
+  #topbar .spacer { flex: 1; }
+  .chip {
+    background: rgba(255,255,255,0.12); border-radius: 999px; padding: 3px 10px;
+    font-size: 13px; font-weight: 700; white-space: nowrap;
+  }
+  .iconbtn {
+    pointer-events: auto; border: 1px solid rgba(255,255,255,0.25); cursor: pointer;
+    background: rgba(255,255,255,0.12); color: #fff; border-radius: 999px;
+    padding: 4px 12px; font-size: 13px; font-weight: 700; font-family: inherit;
+  }
+  .iconbtn:active { transform: scale(0.95); }
+  /* 釣果フィード */
+  #feed {
+    position: fixed; top: calc(56px + env(safe-area-inset-top)); left: 8px; z-index: 15;
+    display: flex; flex-direction: column; gap: 4px; max-width: min(78vw, 360px);
+    pointer-events: none;
+  }
+  #feed .line {
+    padding: 4px 10px; font-size: 12.5px; font-weight: 600;
+    animation: feedin .25s ease-out;
+  }
+  #feed .line.fading { opacity: 0; transition: opacity 1s; }
+  @keyframes feedin { from { transform: translateX(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* チャット */
+  #chatbox {
+    position: fixed; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 20;
+    width: min(300px, 62vw); padding: 6px;
+  }
+  #chatlog { max-height: 96px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; margin-bottom: 5px; }
+  #chatlog .msg { font-size: 12.5px; line-height: 1.35; word-break: break-all; }
+  #chatlog .msg b { margin-right: 5px; }
+  #chatrow { display: flex; gap: 5px; }
+  #chatinput {
+    flex: 1; min-width: 0; border: 1px solid rgba(255,255,255,0.3); border-radius: 9px;
+    background: rgba(255,255,255,0.92); color: #14202b; padding: 7px 9px; font-size: 14px;
+    font-family: inherit; user-select: text; -webkit-user-select: text;
+  }
+  #chatsend {
+    border: none; border-radius: 9px; background: #55D6F5; color: #0b2b38;
+    font-weight: 800; padding: 0 13px; cursor: pointer; font-family: inherit; font-size: 13px;
+  }
+  #stamps { display: flex; gap: 4px; margin-bottom: 5px; }
+  #stamps button {
+    flex: 1; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.1);
+    border-radius: 9px; font-size: 16px; padding: 3px 0; cursor: pointer;
+  }
+  #stamps button:active { transform: scale(1.15); }
+  /* アクションボタンとゲージ */
+  #actionwrap {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 25;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    width: min(420px, 92vw); pointer-events: none;
+  }
+  #hint { font-size: 13px; font-weight: 700; text-shadow: 0 1px 6px rgba(0,0,0,.6); min-height: 18px; text-align: center; }
+  #gauges { width: 100%; padding: 8px 12px; display: none; }
+  #gauges.show { display: block; }
+  .gauge-label { font-size: 11px; font-weight: 800; display: flex; justify-content: space-between; margin: 2px 0; }
+  .gauge { height: 12px; border-radius: 999px; background: rgba(255,255,255,0.18); overflow: hidden; }
+  .gauge > div { height: 100%; width: 0%; border-radius: 999px; transition: width .08s linear; }
+  #tensionfill { background: linear-gradient(90deg, #55D6F5, #FFD166 65%, #FF6B6B); }
+  #distancefill { background: #8CE99A; }
+  #actionbtn {
+    pointer-events: auto; border: none; cursor: pointer; font-family: inherit;
+    background: #55D6F5; color: #0b2b38; font-size: 21px; font-weight: 900;
+    padding: 16px 44px; border-radius: 999px; min-width: min(320px, 80vw);
+    box-shadow: 0 6px 24px rgba(85,214,245,0.45), inset 0 -3px 0 rgba(0,0,0,0.15);
+    touch-action: none;
+  }
+  #actionbtn:active, #actionbtn.holding { transform: scale(0.96); }
+  #actionbtn.bite { background: #FFD166; color: #4a3200; animation: bitepulse .3s infinite alternate; }
+  #actionbtn.reeling { background: #FF8FA3; color: #4a0e1c; }
+  #actionbtn:disabled { opacity: .55; }
+  @keyframes bitepulse { from { transform: scale(1); } to { transform: scale(1.07); } }
+  /* 移動ボタン */
+  .movebtn {
+    position: fixed; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 22;
+    width: 58px; height: 58px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(17,21,28,0.5); color: #fff; font-size: 24px; cursor: pointer;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); touch-action: none;
+  }
+  .movebtn:active { background: rgba(85,214,245,0.55); }
+  #moveleft { left: 12px; }
+  #moveright { right: 12px; }
+  /* 結果カード */
+  #result {
+    position: fixed; left: 50%; top: 24%; transform: translate(-50%, -50%) scale(.9);
+    z-index: 30; padding: 18px 26px; text-align: center; opacity: 0; pointer-events: none;
+    transition: opacity .25s, transform .25s; min-width: min(320px, 86vw);
+  }
+  #result.show { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+  #result .fishname { font-size: 27px; font-weight: 900; }
+  #result .rare { color: #FFD166; font-weight: 900; font-size: 15px; min-height: 20px; }
+  #result .detail { font-size: 14px; opacity: .92; margin-top: 4px; line-height: 1.6; }
+  #result .price { font-size: 24px; font-weight: 900; color: #8CE99A; margin-top: 6px; }
+  /* 入室・モーダル */
+  .overlay {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    background: rgba(10, 24, 34, 0.45); padding: 16px;
+  }
+  .overlay.hidden { display: none; }
+  .panel { padding: 26px 28px; text-align: center; max-width: min(440px, 94vw); max-height: 88vh; overflow-y: auto; }
+  .panel h1 { margin: 0 0 6px; font-size: 30px; font-weight: 900; letter-spacing: .03em; }
+  .panel h2 { margin: 0 0 12px; font-size: 21px; font-weight: 900; }
+  .panel p { margin: 6px 0; font-size: 14px; line-height: 1.65; }
+  .panel .sub { opacity: .85; font-size: 13px; }
+  #nameinput {
+    width: 100%; margin: 14px 0 10px; padding: 13px; font-size: 17px; text-align: center;
+    border-radius: 12px; border: 2px solid rgba(85,214,245,0.7);
+    background: rgba(255,255,255,0.95); color: #14202b; font-family: inherit; font-weight: 700;
+    user-select: text; -webkit-user-select: text;
+  }
+  .bigbtn {
+    border: none; cursor: pointer; font-family: inherit; width: 100%;
+    background: #55D6F5; color: #0b2b38; font-size: 19px; font-weight: 900;
+    padding: 15px; border-radius: 999px; box-shadow: 0 6px 20px rgba(85,214,245,0.4);
+  }
+  .bigbtn:active { transform: scale(0.97); }
+  .bigbtn:disabled { opacity: .5; }
+  #joinerror { color: #FFB3C1; font-weight: 700; min-height: 20px; font-size: 13px; }
+  #booklist { text-align: left; font-size: 14px; line-height: 1.9; }
+  #booklist .row { display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.2); }
+  #booklist .undiscovered { opacity: .45; }
+  .closebtn { margin-top: 14px; }
+  #loaderror { color: #FFB3C1; font-weight: 700; }
+  @media (max-width: 640px) {
+    #topbar .title { display: none; }
+    #chatlog { max-height: 58px; }
+    #chatbox { width: 56vw; }
+    .movebtn { bottom: calc(178px + env(safe-area-inset-bottom)); width: 52px; height: 52px; }
+    #actionbtn { font-size: 19px; padding: 15px 30px; }
+    #feed { top: calc(50px + env(safe-area-inset-top)); }
+  }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<div id="topbar" class="glass">
+  <span class="title">🎣 よりみち釣り桟橋</span>
+  <span class="chip" id="coinchip">🪙 0</span>
+  <span class="chip" id="countchip">🐟 0匹</span>
+  <span class="spacer"></span>
+  <span class="chip" id="peoplechip">👥 0人</span>
+  <button class="iconbtn" id="bookbtn">図鑑</button>
+  <button class="iconbtn" id="mutebtn">🔊</button>
+  <button class="iconbtn" id="helpbtn">？</button>
+</div>
+
+<div id="feed"></div>
+
+<div id="chatbox" class="glass">
+  <div id="stamps"></div>
+  <div id="chatlog"></div>
+  <div id="chatrow">
+    <input id="chatinput" maxlength="80" placeholder="チャット…" autocomplete="off">
+    <button id="chatsend">送信</button>
+  </div>
+</div>
+
+<button class="movebtn" id="moveleft" aria-label="左へ移動">◀</button>
+<button class="movebtn" id="moveright" aria-label="右へ移動">▶</button>
+
+<div id="actionwrap">
+  <div id="hint"></div>
+  <div id="gauges" class="glass">
+    <div class="gauge-label"><span>テンション</span><span id="tensionstate"></span></div>
+    <div class="gauge"><div id="tensionfill"></div></div>
+    <div class="gauge-label"><span>魚までの距離</span><span id="distancetext"></span></div>
+    <div class="gauge"><div id="distancefill"></div></div>
+  </div>
+  <button id="actionbtn">🎣 投げる</button>
+</div>
+
+<div id="result" class="glass">
+  <div class="rare" id="resultrare"></div>
+  <div class="fishname" id="resultname"></div>
+  <div class="detail" id="resultdetail"></div>
+  <div class="price" id="resultprice"></div>
+</div>
+
+<div class="overlay" id="joinoverlay">
+  <div class="panel glass">
+    <h1>🎣 よりみち釣り桟橋</h1>
+    <p>みんなと同じ桟橋で釣りができるWebゲーム。<br>名前を入れて入ってね。</p>
+    <input id="nameinput" maxlength="12" placeholder="名前（12文字まで）" autocomplete="off">
+    <div id="joinerror"></div>
+    <button class="bigbtn" id="joinbtn">桟橋へ行く</button>
+    <p class="sub" id="loaderror"></p>
+    <p class="sub">PC：A/D・矢印キーで移動、Spaceで投げる／合わせる／長押しで巻く<br>
+    スマホ：◀▶で移動、ボタンで操作</p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="bookoverlay">
+  <div class="panel glass">
+    <h2>🎣 釣り図鑑</h2>
+    <div id="booklist"></div>
+    <button class="bigbtn closebtn" data-close="bookoverlay">閉じる</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="helpoverlay">
+  <div class="panel glass">
+    <h2>遊び方</h2>
+    <p>1. 「投げる」でキャスト。魚影が寄ってくるのを待つ<br>
+    2. 「！」が出たらすぐ「合わせる！」（早すぎ・遅すぎは逃げられる）<br>
+    3. 長押しで巻く。魚が暴れて赤くなったら離して、テンションがMAXになると糸が切れる</p>
+    <p>移動は A/D・矢印キー、ドラッグ、◀▶ボタン。Spaceキーでも投げる／合わせる／長押し巻きができるよ。</p>
+    <p class="sub">コインと図鑑はこのWeb版の中だけの記録で、この端末に保存されます。Discordのコインとはまだ連携していません。</p>
+    <button class="bigbtn closebtn" data-close="helpoverlay">閉じる</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const FISH_BOOK = ['長靴','イワシ','アジ','サバ','イカ','カニ','フグ','タイ','ヒラメ','タコ','マグロ','金の魚','伝説のクマ魚'];
+const STAMP_LIST = ['👍','🎣','🎉','😆','👏','🐟','✨','💦'];
+const PIER_MIN_X = -14, PIER_MAX_X = 14;
+
+// ---- 保存データ（このWeb版内のみ。Discordコインとは未連携） ----
+const store = {
+  get name() { return localStorage.getItem('fishing-name') || ''; },
+  set name(v) { localStorage.setItem('fishing-name', v); },
+  get coins() { return Number(localStorage.getItem('fishing-coins') || 0); },
+  set coins(v) { localStorage.setItem('fishing-coins', String(v)); },
+  get count() { return Number(localStorage.getItem('fishing-count') || 0); },
+  set count(v) { localStorage.setItem('fishing-count', String(v)); },
+  get book() { try { return JSON.parse(localStorage.getItem('fishing-book') || '{}'); } catch (_) { return {}; } },
+  set book(v) { localStorage.setItem('fishing-book', JSON.stringify(v)); },
+  get muted() { return localStorage.getItem('fishing-muted') === '1'; },
+  set muted(v) { localStorage.setItem('fishing-muted', v ? '1' : '0'); },
+};
+
+// ---- 効果音（WebAudio生成） ----
+let audioCtx = null;
+function beep(freq, dur, type, vol, slideTo) {
+  if (store.muted) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+    g.gain.setValueAtTime(vol || 0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (_) {}
+}
+const sfx = {
+  cast: () => beep(700, 0.25, 'sine', 0.06, 300),
+  splash: () => beep(320, 0.18, 'triangle', 0.1, 140),
+  bite: () => { beep(980, 0.12, 'square', 0.08); setTimeout(() => beep(1240, 0.16, 'square', 0.08), 110); },
+  hook: () => beep(520, 0.2, 'sawtooth', 0.07, 900),
+  escape: () => beep(500, 0.35, 'sine', 0.09, 180),
+  catch: () => [660, 880, 1100, 1320].forEach((f, i) => setTimeout(() => beep(f, 0.22, 'triangle', 0.11), i * 110)),
+  chat: () => beep(880, 0.07, 'sine', 0.04),
+};
+
+
+// ================= 3Dシーン =================
+let THREE = null, renderer, scene, camera, clock;
+const avatars = new Map(); // id -> avatar object
+let seaMesh, seaBase, clouds = [], ripples = [], splashes = [], jumpers = [];
+let camX = 0;
+
+async function initThree() {
+  try {
+    THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+  } catch (_) {
+    THREE = await import('https://unpkg.com/three@0.160.0/build/three.module.js');
+  }
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  $('scene').appendChild(renderer.domElement);
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9fdcf2);
+  scene.fog = new THREE.Fog(0x9fdcf2, 45, 110);
+  camera = new THREE.PerspectiveCamera(55, 1, 0.1, 300);
+  clock = new THREE.Clock();
+
+  const sun = new THREE.DirectionalLight(0xfff4dd, 2.6);
+  sun.position.set(18, 30, 14);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -22; sun.shadow.camera.right = 22;
+  sun.shadow.camera.top = 22; sun.shadow.camera.bottom = -22;
+  scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xcfefff, 0x3a6b7a, 1.15));
+
+  buildSea(); buildPier(); buildIslandAndLighthouse(); buildClouds();
+  onResize();
+  window.addEventListener('resize', onResize);
+  renderer.setAnimationLoop(animate);
+}
+
+function onResize() {
+  if (!renderer) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.fov = camera.aspect < 0.8 ? 68 : 55;
+  camera.updateProjectionMatrix();
+}
+
+function buildSea() {
+  const geo = new THREE.PlaneGeometry(240, 140, 72, 42);
+  seaBase = geo.attributes.position.array.slice();
+  const mat = new THREE.MeshPhongMaterial({
+    color: 0x1b8fb8, shininess: 140, specular: 0xbdf3ff,
+    transparent: true, opacity: 0.94, flatShading: true,
+  });
+  seaMesh = new THREE.Mesh(geo, mat);
+  seaMesh.rotation.x = -Math.PI / 2;
+  seaMesh.position.set(0, 0, -45);
+  seaMesh.receiveShadow = true;
+  scene.add(seaMesh);
+  // 桟橋の下〜手前の海
+  const geo2 = new THREE.PlaneGeometry(240, 40, 48, 10);
+  const sea2 = new THREE.Mesh(geo2, mat);
+  sea2.rotation.x = -Math.PI / 2;
+  sea2.position.set(0, -0.02, 22);
+  scene.add(sea2);
+}
+
+function buildPier() {
+  const wood = new THREE.MeshLambertMaterial({ color: 0x9a6b42 });
+  const woodDark = new THREE.MeshLambertMaterial({ color: 0x77522f });
+  const deck = new THREE.Group();
+  for (let x = -16.5; x <= 16.5; x += 1.02) {
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.18, 4.6), Math.random() < 0.5 ? wood : woodDark);
+    plank.position.set(x, 1.0, 1.6);
+    plank.receiveShadow = true; plank.castShadow = true;
+    deck.add(plank);
+  }
+  for (let x = -16; x <= 16; x += 4) {
+    for (const z of [-0.4, 3.6]) {
+      const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 2.6, 8), woodDark);
+      pile.position.set(x, 0, z);
+      pile.castShadow = true;
+      deck.add(pile);
+    }
+  }
+  // 後ろの柵とランプ
+  for (let x = -16; x <= 16; x += 2) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), woodDark);
+    post.position.set(x, 1.6, 3.8);
+    deck.add(post);
+  }
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(33, 0.1, 0.12), wood);
+  rail.position.set(0, 2.05, 3.8);
+  deck.add(rail);
+  for (const x of [-12, 0, 12]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.2, 8), woodDark);
+    pole.position.set(x, 2.6, 3.7);
+    deck.add(pole);
+    const lamp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a8 })
+    );
+    lamp.position.set(x, 4.25, 3.7);
+    deck.add(lamp);
+  }
+  // 樽とクーラーボックス
+  for (const [x, z] of [[-7.5, 3.1], [6.8, 3.2], [13.5, 3.0]]) {
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 0.85, 12), wood);
+    barrel.position.set(x, 1.52, z);
+    barrel.castShadow = true;
+    deck.add(barrel);
+  }
+  scene.add(deck);
+}
+
+function buildIslandAndLighthouse() {
+  const sand = new THREE.MeshLambertMaterial({ color: 0xe8d9a0 });
+  const green = new THREE.MeshLambertMaterial({ color: 0x5da85f });
+  const island = new THREE.Mesh(new THREE.ConeGeometry(11, 4.5, 24), sand);
+  island.position.set(-34, 0.4, -52);
+  scene.add(island);
+  const hill = new THREE.Mesh(new THREE.ConeGeometry(7.5, 5, 24), green);
+  hill.position.set(-34, 2.6, -52);
+  scene.add(hill);
+  for (let i = 0; i < 7; i++) {
+    const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 4;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 2.4, 6),
+      new THREE.MeshLambertMaterial({ color: 0x77522f }));
+    trunk.position.set(-34 + Math.cos(a) * r, 4.6, -52 + Math.sin(a) * r * 0.7);
+    scene.add(trunk);
+    const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.4, 8), green);
+    leaves.position.copy(trunk.position); leaves.position.y += 2.2;
+    scene.add(leaves);
+  }
+  // 灯台（右の岩場）
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(4.2, 0),
+    new THREE.MeshLambertMaterial({ color: 0x8a939c, flatShading: true }));
+  rock.position.set(30, 0.2, -44); rock.scale.y = 0.55;
+  scene.add(rock);
+  const white = new THREE.MeshLambertMaterial({ color: 0xf5f7f8 });
+  const red = new THREE.MeshLambertMaterial({ color: 0xe0503c });
+  let y = 1.6;
+  for (let i = 0; i < 4; i++) {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(1.25 - i * 0.14, 1.4 - i * 0.14, 2.1, 14), i % 2 ? red : white);
+    seg.position.set(30, y + 1.05, -44);
+    scene.add(seg);
+    y += 2.1;
+  }
+  const lampRoom = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.1, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffe9a8 }));
+  lampRoom.position.set(30, y + 0.55, -44);
+  scene.add(lampRoom);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.0, 10), red);
+  roof.position.set(30, y + 1.6, -44);
+  scene.add(roof);
+}
+
+function buildClouds() {
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
+  for (let i = 0; i < 9; i++) {
+    const cloud = new THREE.Group();
+    const n = 3 + Math.floor(Math.random() * 3);
+    for (let j = 0; j < n; j++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(1.4 + Math.random() * 1.6, 10, 8), mat);
+      puff.position.set(j * 1.9 - n, Math.random() * 0.7, Math.random() * 1.2);
+      puff.scale.y = 0.55;
+      cloud.add(puff);
+    }
+    cloud.position.set(-55 + Math.random() * 110, 17 + Math.random() * 9, -55 - Math.random() * 25);
+    scene.add(cloud);
+    clouds.push(cloud);
+  }
+}
+
+// ---- 名前・スタンプ表示スプライト ----
+function textSprite(text, opts) {
+  const o = Object.assign({ size: 44, color: '#ffffff', bg: 'rgba(17,21,28,0.55)', pad: 16 }, opts || {});
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  ctx.font = `800 ${o.size}px "Hiragino Sans","Noto Sans JP",sans-serif`;
+  const w = Math.ceil(ctx.measureText(text).width) + o.pad * 2;
+  const h = o.size + o.pad * 1.4;
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  if (o.bg) {
+    g.fillStyle = o.bg;
+    g.beginPath(); g.roundRect(0, 0, w, h, h / 2); g.fill();
+  }
+  g.font = `800 ${o.size}px "Hiragino Sans","Noto Sans JP",sans-serif`;
+  g.fillStyle = o.color; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, w / 2, h / 2 + 2);
+  const tex = new THREE.CanvasTexture(c);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  const scale = o.worldH || 0.5;
+  spr.scale.set(scale * (w / h), scale, 1);
+  spr.renderOrder = 10;
+  return spr;
+}
+
+// ---- アバター ----
+function createAvatar(player) {
+  const color = new THREE.Color(player.color);
+  const group = new THREE.Group();
+  const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
+  // 脚
+  for (const dx of [-0.14, 0.14]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.62, 8), mat(0x33475b));
+    leg.position.set(dx, 0.31, 0); leg.castShadow = true;
+    group.add(leg);
+  }
+  // 体
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.78, 12), mat(color));
+  body.position.y = 1.0; body.castShadow = true;
+  group.add(body);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), mat(color));
+  belly.position.y = 1.32; belly.scale.set(1, 0.8, 0.9);
+  group.add(belly);
+  // 頭と帽子
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 16, 12), mat(0xffd9b3));
+  head.position.y = 1.78; head.castShadow = true;
+  group.add(head);
+  const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.33, 0.22, 14), mat(color));
+  hatTop.position.y = 2.05;
+  group.add(hatTop);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.05, 16), mat(color));
+  brim.position.y = 1.95;
+  group.add(brim);
+  // 腕（左は下ろし、右は竿を持つ）
+  const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.62, 8), mat(color));
+  armL.position.set(-0.42, 1.08, 0); armL.rotation.z = 0.35;
+  group.add(armL);
+  const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.62, 8), mat(color));
+  armR.position.set(0.42, 1.12, -0.18); armR.rotation.x = -0.9; armR.rotation.z = -0.3;
+  group.add(armR);
+  // 竿（ピボットを手元に）
+  const rodPivot = new THREE.Group();
+  rodPivot.position.set(0.5, 1.18, -0.42);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.035, 3.0, 6), mat(0x5b4632));
+  rod.position.y = 1.5;
+  rodPivot.add(rod);
+  const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 10), mat(0x22303c));
+  reel.rotation.z = Math.PI / 2; reel.position.y = 0.32;
+  rodPivot.add(reel);
+  rodPivot.rotation.x = -0.85;
+  group.add(rodPivot);
+  // 名前
+  const nameSpr = textSprite(player.name, { color: '#ffffff', worldH: 0.42 });
+  nameSpr.position.y = 2.62;
+  group.add(nameSpr);
+  // 「！」とスタンプ
+  const bang = textSprite('！', { size: 64, color: '#FFD166', bg: null, worldH: 0.85 });
+  bang.position.y = 3.25; bang.visible = false;
+  group.add(bang);
+  group.position.set(player.x, 1.09, 1.15);
+  scene.add(group);
+
+  // 糸・ウキ・魚影
+  const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
+  line.visible = false; line.frustumCulled = false;
+  scene.add(line);
+  const bobber = new THREE.Group();
+  const bobTop = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), mat(0xe0503c));
+  bobTop.position.y = 0.05;
+  const bobBot = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), mat(0xf5f7f8));
+  bobBot.position.y = -0.07;
+  bobber.add(bobTop, bobBot);
+  bobber.visible = false;
+  scene.add(bobber);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.55, 18),
+    new THREE.MeshBasicMaterial({ color: 0x06303f, transparent: true, opacity: 0.45 }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.scale.set(1.6, 0.8, 1);
+  shadow.visible = false;
+  scene.add(shadow);
+
+  return {
+    id: player.id, name: player.name, color: player.color,
+    group, rodPivot, nameSpr, bang, line, bobber, shadow,
+    x: player.x, targetX: player.x, state: player.state || 'idle',
+    bobberTarget: player.bobber || null, castAnim: null,
+    stampSpr: null, stampUntil: 0, phase: Math.random() * 10,
+    reelStart: 0,
+  };
+}
+
+function removeAvatar(av) {
+  scene.remove(av.group); scene.remove(av.line);
+  scene.remove(av.bobber); scene.remove(av.shadow);
+  avatars.delete(av.id);
+}
+
+// ---- 魚モデル ----
+const FISH_COLORS = {
+  'イワシ': 0xb8c9d4, 'アジ': 0x8fb6c9, 'サバ': 0x4d7fa8, 'イカ': 0xf2c4ce,
+  'カニ': 0xe0503c, 'フグ': 0xf2d16b, 'タイ': 0xf28ba8, 'ヒラメ': 0xc9b18a,
+  'タコ': 0xd96a8a, 'マグロ': 0x2c5f8a, '金の魚': 0xffc93c, '伝説のクマ魚': 0x9a6b42,
+};
+function buildFishModel(fish) {
+  const g = new THREE.Group();
+  let base = FISH_COLORS[fish.name] || 0x9fc6d8;
+  let emissive = 0x000000;
+  if (fish.variant === '黄金') { base = 0xffc93c; emissive = 0x8a5a00; }
+  const mat = new THREE.MeshPhongMaterial({ color: base, shininess: 90, emissive });
+  const mats = [mat];
+  const add = (mesh) => { mesh.castShadow = true; g.add(mesh); return mesh; };
+
+  if (fish.name === '長靴') {
+    const bootMat = new THREE.MeshLambertMaterial({ color: 0x3f6b4f });
+    mats.push(bootMat);
+    const leg = add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 0.5), bootMat));
+    leg.position.y = 0.35;
+    const foot = add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.95), bootMat));
+    foot.position.set(0, -0.05, -0.3);
+    const sole = add(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 1.0),
+      new THREE.MeshLambertMaterial({ color: 0x2c2c2c })));
+    sole.position.set(0, -0.26, -0.3);
+  } else if (fish.name === 'カニ') {
+    const shell = add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), mat));
+    shell.scale.set(1.25, 0.55, 0.95);
+    for (const s of [-1, 1]) {
+      const claw = add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), mat));
+      claw.position.set(s * 0.75, 0.05, -0.45); claw.scale.set(1, 0.8, 1.3);
+      for (let i = 0; i < 3; i++) {
+        const leg = add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.03, 0.7, 6), mat));
+        leg.position.set(s * 0.8, -0.15, -0.1 + i * 0.28);
+        leg.rotation.z = s * 1.1;
+      }
+      const eye = add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0x14202b })));
+      eye.position.set(s * 0.22, 0.38, -0.42);
+    }
+  } else if (fish.name === 'イカ' || fish.name === 'タコ') {
+    const head = add(new THREE.Mesh(
+      fish.name === 'イカ' ? new THREE.ConeGeometry(0.42, 1.1, 12) : new THREE.SphereGeometry(0.52, 14, 12), mat));
+    head.position.y = 0.45;
+    const n = fish.name === 'イカ' ? 6 : 8;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const tent = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.02, 0.85, 6), mat));
+      tent.position.set(Math.cos(a) * 0.3, -0.35, Math.sin(a) * 0.3);
+      tent.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45);
+    }
+    for (const s of [-1, 1]) {
+      const eye = add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0x14202b })));
+      eye.position.set(s * 0.3, 0.25, -0.38);
+    }
+  } else {
+    const flat = fish.name === 'ヒラメ';
+    const body = add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), mat));
+    body.scale.set(flat ? 1.15 : 0.55, flat ? 0.22 : 0.72, 1.5);
+    const tail = add(new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.75, 4), mat));
+    tail.position.z = 1.05; tail.rotation.x = Math.PI / 2; tail.scale.set(0.25, 1, 1);
+    const dorsal = add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 4), mat));
+    dorsal.position.set(0, 0.48, 0.1); dorsal.scale.set(0.2, 1, 1.2);
+    for (const s of [-1, 1]) {
+      const fin = add(new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 4), mat));
+      fin.position.set(s * 0.4, -0.15, -0.25);
+      fin.rotation.z = s * 1.9; fin.scale.set(0.25, 1, 1);
+      const eye = add(new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0x14202b })));
+      eye.position.set(s * 0.26, 0.14, -0.68);
+    }
+    if (fish.name === 'フグ') {
+      body.scale.set(0.95, 0.95, 1.05);
+      for (let i = 0; i < 14; i++) {
+        const spike = add(new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.22, 5), mat));
+        const a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI - Math.PI / 2;
+        spike.position.set(Math.cos(a) * Math.cos(b) * 0.52, Math.sin(b) * 0.52, Math.sin(a) * Math.cos(b) * 0.55);
+        spike.lookAt(spike.position.clone().multiplyScalar(2));
+        spike.rotateX(Math.PI / 2);
+      }
+    }
+    if (fish.name === '伝説のクマ魚') {
+      for (const s of [-1, 1]) {
+        const ear = add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mat));
+        ear.position.set(s * 0.3, 0.52, -0.55);
+        const inner = add(new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8),
+          new THREE.MeshLambertMaterial({ color: 0xf2c4ce })));
+        inner.position.set(s * 0.3, 0.52, -0.7);
+      }
+      const snout = add(new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8),
+        new THREE.MeshLambertMaterial({ color: 0xe8d0ae })));
+      snout.position.set(0, -0.08, -0.82); snout.scale.set(1, 0.75, 0.8);
+      const nose = add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0x2c2c2c })));
+      nose.position.set(0, 0.02, -1.02);
+    }
+  }
+  const scale = Math.max(0.55, Math.min(2.3, fish.size / 42)) *
+    (fish.variant === '大物' ? 1.25 : fish.variant === '良型' ? 1.1 : 1);
+  g.scale.setScalar(scale);
+  g.userData.mats = mats;
+  g.userData.rainbow = fish.variant === '虹色';
+  return g;
+}
+
+// ---- エフェクト ----
+function spawnSplash(x, z, n, power) {
+  const mat = new THREE.MeshBasicMaterial({ color: 0xeaf9ff, transparent: true, opacity: 0.9 });
+  for (let i = 0; i < (n || 14); i++) {
+    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.05 + Math.random() * 0.05, 6, 5), mat);
+    drop.position.set(x, 0.15, z);
+    splashes.push({
+      mesh: drop,
+      vx: (Math.random() - 0.5) * 2.2, vy: (1.6 + Math.random() * 2.2) * (power || 1),
+      vz: (Math.random() - 0.5) * 2.2, life: 0,
+    });
+    scene.add(drop);
+  }
+}
+function spawnRipple(x, z, big) {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.42, 28),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(x, 0.06, z);
+  scene.add(ring);
+  ripples.push({ mesh: ring, life: 0, big: !!big });
+}
+function spawnJump(fish, fromX, fromZ, toX) {
+  const model = buildFishModel(fish);
+  model.position.set(fromX, 0.2, fromZ);
+  scene.add(model);
+  jumpers.push({ model, t: 0, fromX, fromZ, toX, rainbow: model.userData.rainbow });
+  spawnSplash(fromX, fromZ, 22, 1.4);
+}
+
+// ================= ゲーム状態・通信 =================
+let me = null; // {playerId, token, name, color}
+let myState = 'idle'; // idle | waiting | bite | reeling
+let myX = 0, myTargetX = 0;
+let reel = null; // {power, minReelMs, startedAt, distance, tension, holding, struggleUntil, nextStruggleAt, done}
+let es = null, joined = false, reconnectTimer = null;
+let lastMoveSent = 0, lastSentX = 0;
+const keys = new Set();
+let moveBtnDir = 0;
+
+async function post(path, body) {
+  const res = await fetch(path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+function action(type, extra) {
+  if (!me) return Promise.resolve({ status: 0, data: {} });
+  return post('/api/action', Object.assign({ playerId: me.playerId, token: me.token, type }, extra || {}));
+}
+
+async function join(name) {
+  const { status, data } = await post('/api/join', { name });
+  if (status !== 200 || !data.ok) throw new Error(data.error || '入室に失敗しました');
+  me = data;
+  myX = myTargetX = data.x;
+  joined = true;
+  connectEvents();
+  setInterval(() => { if (joined) action('heartbeat'); }, 15000);
+}
+
+function connectEvents() {
+  if (es) es.close();
+  es = new EventSource(`/api/events?playerId=${encodeURIComponent(me.playerId)}&token=${encodeURIComponent(me.token)}`);
+  const on = (ev, fn) => es.addEventListener(ev, (e) => { try { fn(JSON.parse(e.data)); } catch (_) {} });
+  on('snapshot', (d) => {
+    for (const p of d.players) upsertPlayer(p);
+    for (const id of [...avatars.keys()]) {
+      if (!d.players.some((p) => p.id === id)) removeAvatar(avatars.get(id));
+    }
+    $('chatlog').innerHTML = '';
+    d.chat.forEach(addChatLine);
+    d.feed.slice(-4).forEach((f) => addFeed(catchFeedText(f), f.color));
+    updatePeople(d.count);
+  });
+  on('join', (d) => {
+    upsertPlayer(d.player);
+    updatePeople(d.count);
+    if (d.player.id !== me.playerId) addFeed(`${d.player.name} が桟橋に来たよ`, d.player.color);
+  });
+  on('leave', (d) => {
+    const av = avatars.get(d.id);
+    if (av) removeAvatar(av);
+    updatePeople(d.count);
+    addFeed(`${d.name} が帰ったよ`, '#9fb6c4');
+  });
+  on('move', (d) => {
+    const av = avatars.get(d.id);
+    if (av && d.id !== me.playerId) av.targetX = d.x;
+  });
+  on('state', (p) => {
+    const av = avatars.get(p.id);
+    if (!av) { upsertPlayer(p); return; }
+    const prev = av.state;
+    av.state = p.state;
+    av.bobberTarget = p.bobber;
+    if (p.state === 'waiting' && prev !== 'waiting') startCastAnim(av);
+    if (p.state === 'reeling') av.reelStart = performance.now();
+    if (p.id === me.playerId) syncMyState(p.state);
+  });
+  on('bite', (d) => {
+    const av = avatars.get(d.id);
+    if (av) {
+      av.state = 'bite';
+      av.bang.visible = true;
+      if (av.bobberTarget) spawnSplash(av.bobberTarget.x, av.bobberTarget.z, 18, 1.2);
+    }
+    if (d.id === me.playerId) {
+      myState = 'bite';
+      sfx.bite();
+      updateActionBtn();
+      setHint('いまだ！合わせる！');
+      if (navigator.vibrate) navigator.vibrate(60);
+    }
+  });
+  on('escape', (d) => {
+    const av = avatars.get(d.id);
+    if (av) { av.state = 'idle'; av.bang.visible = false; av.bobberTarget = null; }
+    if (d.id === me.playerId) {
+      const msgs = {
+        early: '早合わせ！逃げられた…', late: '遅かった…逃げられた',
+        break: '糸が切れた！', escaped: '逃げられた…', timeout: '逃げられた…',
+      };
+      setHint(msgs[d.reason] || '逃げられた…');
+      sfx.escape();
+      endReel();
+      myState = 'idle';
+      updateActionBtn();
+    }
+  });
+  on('catch', (d) => {
+    const av = avatars.get(d.id);
+    if (av && av.bobberTarget) spawnJump(d.fish, av.bobberTarget.x, av.bobberTarget.z, av.x);
+    if (av) { av.state = 'idle'; av.bang.visible = false; av.bobberTarget = null; }
+    addFeed(catchFeedText(d), d.color);
+    if (d.id === me.playerId) onMyCatch(d.fish);
+    else sfx.splash();
+  });
+  on('chat', (d) => { addChatLine(d); if (d.id !== me.playerId) sfx.chat(); });
+  on('stamp', (d) => showStamp(d.id, d.stamp));
+  es.onerror = () => {
+    es.close();
+    if (!joined) return;
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(async () => {
+      // プレイヤーが掃除されていたら再入室
+      const { status } = await action('heartbeat').catch(() => ({ status: 0 }));
+      if (status === 401) {
+        try { await join(me.name); addFeed('再接続したよ', '#55D6F5'); }
+        catch (_) { reconnectTimer = setTimeout(connectEvents, 3000); }
+      } else connectEvents();
+    }, 1800);
+  };
+}
+
+function upsertPlayer(p) {
+  let av = avatars.get(p.id);
+  if (!av) {
+    av = createAvatar(p);
+    avatars.set(p.id, av);
+    if (p.state === 'waiting' || p.state === 'bite' || p.state === 'reeling') {
+      av.bobberTarget = p.bobber;
+    }
+  }
+  av.state = p.state;
+  if (p.id !== me.playerId) av.targetX = p.x;
+  return av;
+}
+
+function startCastAnim(av) {
+  if (!av.bobberTarget) return;
+  const tip = rodTip(av);
+  av.castAnim = {
+    t0: performance.now(),
+    from: tip.clone(),
+    to: new THREE.Vector3(av.bobberTarget.x, 0.12, av.bobberTarget.z),
+  };
+  av.bobber.visible = true;
+  av.line.visible = true;
+  if (av.id === me.playerId) sfx.cast();
+}
+
+function rodTip(av) {
+  const v = new THREE.Vector3(0, 3.0, 0);
+  return av.rodPivot.localToWorld(v);
+}
+
+function syncMyState(state) {
+  if (state === 'idle' && myState !== 'reeling') {
+    myState = 'idle';
+    updateActionBtn();
+  }
+}
+
+// ---- 自分の釣り操作 ----
+async function doCast() {
+  if (myState !== 'idle') return;
+  myState = 'waiting';
+  updateActionBtn();
+  setHint('魚影が寄ってくるのを待って…（今タップすると早合わせ）');
+  const { status, data } = await action('cast');
+  if (status !== 200 || !data.ok) {
+    myState = 'idle';
+    updateActionBtn();
+    setHint('投げられなかった。もう一度どうぞ');
+  }
+}
+
+async function doHook() {
+  if (myState !== 'waiting' && myState !== 'bite') return;
+  const wasBite = myState === 'bite';
+  myState = 'reeling'; // 楽観的に進め、結果で確定
+  const { status, data } = await action('hook');
+  if (status === 200 && data.hooked) {
+    sfx.hook();
+    reel = {
+      power: data.power, minReelMs: data.minReelMs,
+      startedAt: performance.now(), distance: 100, tension: 18,
+      holding: pressHeld, done: false,
+      struggleUntil: 0, nextStruggleAt: performance.now() + 700 + Math.random() * 900,
+    };
+    $('gauges').classList.add('show');
+    setHint('長押しで巻く！赤くなったら離して');
+    updateActionBtn();
+  } else {
+    // 早合わせ/遅合わせは escape イベントでも処理される
+    if (!wasBite || status !== 200) { /* escape待ち */ }
+    myState = 'idle';
+    updateActionBtn();
+  }
+}
+
+async function finishReel(success, reason) {
+  if (!reel || reel.done) return;
+  reel.done = true;
+  const { status, data } = await action('reel_result', { success, reason });
+  if (success && status === 400) {
+    // 最低時間未満で弾かれたら巻き直し（通常はクライアント側で防いでいる）
+    reel.done = false;
+    reel.distance = 6;
+    return;
+  }
+  endReel();
+  if (!success) { myState = 'idle'; updateActionBtn(); }
+  // 成功時は catch イベントで結果表示
+}
+
+function endReel() {
+  reel = null;
+  $('gauges').classList.remove('show');
+}
+
+function onMyCatch(fish) {
+  endReel();
+  myState = 'idle';
+  updateActionBtn();
+  sfx.catch();
+  if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
+  store.coins = store.coins + fish.price;
+  store.count = store.count + 1;
+  const book = store.book;
+  const entry = book[fish.name] || { n: 0, max: 0 };
+  entry.n += 1; entry.max = Math.max(entry.max, fish.size);
+  book[fish.name] = entry;
+  store.book = book;
+  updateChips();
+  const rare = fish.value >= 350 || fish.variantMult >= 5;
+  $('resultrare').textContent = rare ? '🎉 レア！' : '';
+  $('resultname').textContent =
+    `${fish.variant !== '通常' ? fish.variant + 'の' : ''}${fish.name}（${fish.size}cm）`;
+  $('resultdetail').textContent =
+    `基本${fish.value} × サイズ${fish.sizeFactor}倍 × 品種${fish.variantMult}倍`;
+  $('resultprice').textContent = `🪙 +${fish.price.toLocaleString()} コイン`;
+  $('result').classList.add('show');
+  setHint('');
+  clearTimeout(onMyCatch._t);
+  onMyCatch._t = setTimeout(() => $('result').classList.remove('show'), 3400);
+}
+
+function catchFeedText(d) {
+  const f = d.fish;
+  const rare = f.value >= 350 || f.variantMult >= 5 ? '🎉' : '🎣';
+  return `${rare} ${d.name} が ${f.variant !== '通常' ? f.variant + 'の' : ''}${f.name}（${f.size}cm）${f.price.toLocaleString()}コイン！`;
+}
+
+// ---- UI ----
+function updateChips() {
+  $('coinchip').textContent = `🪙 ${store.coins.toLocaleString()}`;
+  $('countchip').textContent = `🐟 ${store.count}匹`;
+}
+function updatePeople(n) { $('peoplechip').textContent = `👥 ${n}人`; }
+function setHint(t) { $('hint').textContent = t; }
+
+function updateActionBtn() {
+  const btn = $('actionbtn');
+  btn.classList.remove('bite', 'reeling');
+  if (myState === 'idle') btn.textContent = '🎣 投げる';
+  else if (myState === 'waiting') btn.textContent = '…待つ';
+  else if (myState === 'bite') { btn.textContent = '！合わせる！'; btn.classList.add('bite'); }
+  else if (myState === 'reeling') { btn.textContent = '長押しで巻く'; btn.classList.add('reeling'); }
+}
+
+function addFeed(text, color) {
+  const feed = $('feed');
+  const line = document.createElement('div');
+  line.className = 'line glass';
+  line.style.borderLeft = `4px solid ${color || '#55D6F5'}`;
+  line.textContent = text;
+  feed.appendChild(line);
+  while (feed.children.length > 5) feed.removeChild(feed.firstChild);
+  setTimeout(() => line.classList.add('fading'), 6500);
+  setTimeout(() => { if (line.parentNode) line.remove(); }, 7700);
+}
+
+function addChatLine(d) {
+  const log = $('chatlog');
+  const div = document.createElement('div');
+  div.className = 'msg';
+  const b = document.createElement('b');
+  b.textContent = d.name;
+  b.style.color = d.color;
+  div.appendChild(b);
+  div.appendChild(document.createTextNode(d.text));
+  log.appendChild(div);
+  while (log.children.length > 6) log.removeChild(log.firstChild);
+}
+
+function showStamp(id, stamp) {
+  const av = avatars.get(id);
+  if (!av) return;
+  if (av.stampSpr) av.group.remove(av.stampSpr);
+  av.stampSpr = textSprite(stamp, { size: 72, bg: null, worldH: 0.95 });
+  av.stampSpr.position.y = 3.3;
+  av.group.add(av.stampSpr);
+  av.stampUntil = performance.now() + 2400;
+}
+
+// ---- 入力 ----
+let pressHeld = false;
+function pressDown() {
+  if (!joined) return;
+  if (myState === 'idle') doCast();
+  else if (myState === 'waiting' || myState === 'bite') doHook();
+  else if (myState === 'reeling' && reel) reel.holding = true;
+  pressHeld = true;
+  $('actionbtn').classList.add('holding');
+}
+function pressUp() {
+  pressHeld = false;
+  if (reel) reel.holding = false;
+  $('actionbtn').classList.remove('holding');
+}
+
+function bindInput() {
+  const btn = $('actionbtn');
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); btn.setPointerCapture(e.pointerId); pressDown(); });
+  btn.addEventListener('pointerup', pressUp);
+  btn.addEventListener('pointercancel', pressUp);
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  window.addEventListener('keydown', (e) => {
+    if (document.activeElement === $('chatinput') || document.activeElement === $('nameinput')) return;
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) pressDown(); }
+    if (['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(e.code)) keys.add(e.code);
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') pressUp();
+    keys.delete(e.code);
+  });
+
+  const bindMove = (id, dir) => {
+    const el = $(id);
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); moveBtnDir = dir; });
+    const off = () => { if (moveBtnDir === dir) moveBtnDir = 0; };
+    el.addEventListener('pointerup', off);
+    el.addEventListener('pointercancel', off);
+    el.addEventListener('pointerleave', off);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+  };
+  bindMove('moveleft', -1);
+  bindMove('moveright', 1);
+
+  // キャンバスドラッグで移動
+  let dragX = null;
+  const canvas = renderer.domElement;
+  canvas.addEventListener('pointerdown', (e) => { dragX = e.clientX; });
+  canvas.addEventListener('pointermove', (e) => {
+    if (dragX === null || myState === 'reeling') return;
+    const dx = e.clientX - dragX;
+    dragX = e.clientX;
+    myTargetX = clampX(myTargetX + dx * 0.03);
+  });
+  const endDrag = () => { dragX = null; };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  $('chatsend').addEventListener('click', sendChat);
+  $('chatinput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { sendChat(); $('chatinput').blur(); }
+    e.stopPropagation();
+  });
+
+  const stamps = $('stamps');
+  for (const s of STAMP_LIST) {
+    const b = document.createElement('button');
+    b.textContent = s;
+    b.addEventListener('click', () => { if (joined) action('stamp', { stamp: s }); });
+    stamps.appendChild(b);
+  }
+
+  $('bookbtn').addEventListener('click', () => { renderBook(); $('bookoverlay').classList.remove('hidden'); });
+  $('helpbtn').addEventListener('click', () => $('helpoverlay').classList.remove('hidden'));
+  document.querySelectorAll('[data-close]').forEach((el) => {
+    el.addEventListener('click', () => $(el.dataset.close).classList.add('hidden'));
+  });
+  $('result').addEventListener('click', () => $('result').classList.remove('show'));
+
+  const muteBtn = $('mutebtn');
+  const syncMute = () => { muteBtn.textContent = store.muted ? '🔇' : '🔊'; };
+  muteBtn.addEventListener('click', () => { store.muted = !store.muted; syncMute(); });
+  syncMute();
+
+  window.addEventListener('beforeunload', () => {
+    if (me) {
+      navigator.sendBeacon('/api/action', new Blob(
+        [JSON.stringify({ playerId: me.playerId, token: me.token, type: 'leave' })],
+        { type: 'application/json' }));
+    }
+  });
+}
+
+function clampX(x) { return Math.max(PIER_MIN_X, Math.min(PIER_MAX_X, x)); }
+
+async function sendChat() {
+  const input = $('chatinput');
+  const text = input.value.trim();
+  if (!text || !joined) return;
+  input.value = '';
+  await action('chat', { text });
+}
+
+function renderBook() {
+  const book = store.book;
+  const list = $('booklist');
+  list.innerHTML = '';
+  for (const name of FISH_BOOK) {
+    const e = book[name];
+    const row = document.createElement('div');
+    row.className = 'row' + (e ? '' : ' undiscovered');
+    const left = document.createElement('span');
+    left.textContent = e ? name : '？？？';
+    const right = document.createElement('span');
+    right.textContent = e ? `×${e.n}（最大${e.max}cm）` : '未発見';
+    row.append(left, right);
+    list.appendChild(row);
+  }
+}
+
+// ================= アニメーション =================
+function updateReel(dt, now) {
+  if (!reel || reel.done) return;
+  // 魚の暴れ周期
+  const struggling = now < reel.struggleUntil;
+  if (!struggling && now >= reel.nextStruggleAt) {
+    reel.struggleUntil = now + 550 + Math.random() * 650 + reel.power * 110;
+    reel.nextStruggleAt = reel.struggleUntil + Math.max(850, 2100 - reel.power * 300) + Math.random() * 900;
+    const av = avatars.get(me.playerId);
+    if (av && av.bobberTarget) spawnSplash(av.bobberTarget.x, av.bobberTarget.z, 10, 1.1);
+  }
+  const isStruggling = now < reel.struggleUntil;
+  const rate = 100 / ((reel.minReelMs / 1000) * 1.18);
+  if (reel.holding) {
+    reel.distance -= rate * (isStruggling ? 0.22 : 1) * dt;
+    reel.tension += (isStruggling ? 52 + reel.power * 13 : 13) * dt;
+  } else {
+    reel.distance += 1.6 * dt;
+    reel.tension -= 42 * dt;
+  }
+  reel.distance = Math.min(100, reel.distance);
+  reel.tension = Math.max(0, Math.min(100, reel.tension));
+  const elapsed = now - reel.startedAt;
+  if (reel.distance <= 0 && elapsed < reel.minReelMs) reel.distance = 2.5;
+  $('tensionfill').style.width = reel.tension + '%';
+  $('distancefill').style.width = (100 - reel.distance) + '%';
+  $('distancetext').textContent = 'あと ' + Math.max(0, reel.distance).toFixed(0) + 'm';
+  const ts = $('tensionstate');
+  ts.textContent = isStruggling ? '暴れてる！離して' : (reel.holding ? '巻いてる…' : '長押しで巻く');
+  ts.style.color = isStruggling ? '#FF8FA3' : '#8CE99A';
+  if (reel.tension >= 100) { finishReel(false, 'break'); return; }
+  if (reel.distance <= 0) { finishReel(true); return; }
+}
+
+function animate() {
+  const dt = Math.min(0.05, clock.getDelta());
+  const t = clock.elapsedTime;
+  const now = performance.now();
+
+  // 海の波
+  if (seaMesh) {
+    const pos = seaMesh.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = seaBase[i * 3], y = seaBase[i * 3 + 1];
+      pos.array[i * 3 + 2] =
+        Math.sin(x * 0.22 + t * 1.3) * 0.16 +
+        Math.cos(y * 0.3 + t * 0.9) * 0.14;
+    }
+    pos.needsUpdate = true;
+    seaMesh.geometry.computeVertexNormals();
+  }
+  for (const cloud of clouds) {
+    cloud.position.x += dt * 0.55;
+    if (cloud.position.x > 70) cloud.position.x = -70;
+  }
+
+  // 自分の移動
+  if (joined && myState !== 'reeling') {
+    let dir = moveBtnDir;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) dir -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) dir += 1;
+    if (dir !== 0) myTargetX = clampX(myTargetX + dir * 5.2 * dt);
+  }
+  if (joined) {
+    const dx = myTargetX - myX;
+    myX += Math.max(-6 * dt, Math.min(6 * dt, dx));
+    const myAv = avatars.get(me.playerId);
+    if (myAv) { myAv.x = myX; myAv.targetX = myX; }
+    if (now - lastMoveSent > 110 && Math.abs(myX - lastSentX) > 0.04) {
+      lastMoveSent = now; lastSentX = myX;
+      action('move', { x: Math.round(myX * 100) / 100 });
+    }
+  }
+
+  updateReel(dt, now);
+
+  // アバター更新
+  for (const av of avatars.values()) {
+    if (av.id !== (me && me.playerId)) {
+      const dx = av.targetX - av.x;
+      av.x += Math.max(-6 * dt, Math.min(6 * dt, dx));
+    }
+    const walking = Math.abs(av.targetX - av.x) > 0.05;
+    av.group.position.x = av.x;
+    av.group.position.y = 1.09 + (walking ? Math.abs(Math.sin(t * 11 + av.phase)) * 0.07
+      : Math.sin(t * 1.8 + av.phase) * 0.02);
+    av.group.rotation.y = walking ? Math.sign(av.targetX - av.x) * 0.35 : 0;
+
+    // 竿の動き（状態別）
+    let rodTarget = -0.85 + Math.sin(t * 1.6 + av.phase) * 0.05;
+    if (av.castAnim) {
+      const k = Math.min(1, (now - av.castAnim.t0) / 650);
+      rodTarget = -0.85 - Math.sin(k * Math.PI) * 0.85;
+      const p = av.castAnim.from.clone().lerp(av.castAnim.to, k);
+      p.y += Math.sin(k * Math.PI) * 2.6;
+      av.bobber.position.copy(p);
+      if (k >= 1) {
+        av.castAnim = null;
+        spawnSplash(av.bobberTarget.x, av.bobberTarget.z, 12, 0.9);
+        spawnRipple(av.bobberTarget.x, av.bobberTarget.z, true);
+        if (av.id === (me && me.playerId)) sfx.splash();
+      }
+    } else if (av.state === 'reeling') {
+      rodTarget = -1.25 + Math.sin(t * 9 + av.phase) * 0.07;
+    } else if (av.state === 'bite') {
+      rodTarget = -1.05 + Math.sin(t * 16) * 0.06;
+    }
+    av.rodPivot.rotation.x += (rodTarget - av.rodPivot.rotation.x) * Math.min(1, dt * 10);
+
+    // ウキ・糸・魚影
+    const fishing = av.state === 'waiting' || av.state === 'bite' || av.state === 'reeling';
+    if (fishing && av.bobberTarget && !av.castAnim) {
+      av.bobber.visible = true;
+      av.line.visible = true;
+      let bx = av.bobberTarget.x, bz = av.bobberTarget.z;
+      if (av.state === 'reeling') {
+        let progress;
+        if (av.id === (me && me.playerId) && reel) progress = 1 - reel.distance / 100;
+        else progress = Math.min(0.92, (now - av.reelStart) / 9000);
+        bx = av.bobberTarget.x + (av.x - av.bobberTarget.x) * progress;
+        bz = av.bobberTarget.z + (-0.6 - av.bobberTarget.z) * progress;
+        if (Math.random() < dt * 2.2) spawnSplash(bx, bz, 6, 0.9);
+      }
+      const dip = av.state === 'bite' ? -0.16 : Math.sin(t * 2.6 + av.phase) * 0.07;
+      av.bobber.position.set(bx, 0.1 + dip, bz);
+      av.currentBobber = { x: bx, z: bz };
+      if ((av.state === 'waiting' || av.state === 'bite') && Math.random() < dt * 0.8) {
+        spawnRipple(bx, bz, false);
+      }
+      // 魚影がウキの周りを回る
+      av.shadow.visible = av.state !== 'reeling';
+      if (av.shadow.visible) {
+        const a = t * 0.85 + av.phase;
+        const r = av.state === 'bite' ? 0.35 : 1.15 + Math.sin(t * 0.7 + av.phase) * 0.4;
+        av.shadow.position.set(bx + Math.cos(a) * r, 0.05, bz + Math.sin(a) * r * 0.7);
+        av.shadow.rotation.z = -a;
+      }
+    } else if (!av.castAnim) {
+      av.bobber.visible = false;
+      av.line.visible = false;
+      av.shadow.visible = false;
+      av.currentBobber = null;
+    }
+    if (av.line.visible) {
+      const tip = rodTip(av);
+      const pos = av.line.geometry.attributes.position;
+      pos.setXYZ(0, tip.x, tip.y, tip.z);
+      pos.setXYZ(1, av.bobber.position.x, av.bobber.position.y + 0.1, av.bobber.position.z);
+      pos.needsUpdate = true;
+    }
+    if (av.state !== 'bite') av.bang.visible = false;
+    else av.bang.position.y = 3.25 + Math.sin(t * 10) * 0.09;
+    if (av.stampSpr && now > av.stampUntil) {
+      av.group.remove(av.stampSpr);
+      av.stampSpr = null;
+    }
+  }
+
+  // エフェクト更新
+  ripples = ripples.filter((r) => {
+    r.life += dt;
+    const s = 1 + r.life * (r.big ? 4.2 : 2.6);
+    r.mesh.scale.set(s, s, 1);
+    r.mesh.material.opacity = Math.max(0, 0.65 - r.life * 0.75);
+    if (r.life > 0.9) { scene.remove(r.mesh); return false; }
+    return true;
+  });
+  splashes = splashes.filter((s) => {
+    s.life += dt;
+    s.vy -= 9.5 * dt;
+    s.mesh.position.x += s.vx * dt;
+    s.mesh.position.y += s.vy * dt;
+    s.mesh.position.z += s.vz * dt;
+    if (s.life > 0.75 || s.mesh.position.y < -0.1) { scene.remove(s.mesh); return false; }
+    return true;
+  });
+  jumpers = jumpers.filter((j) => {
+    j.t += dt / 1.35;
+    const k = Math.min(1, j.t);
+    const x = j.fromX + (j.toX - j.fromX) * k;
+    const z = j.fromZ + (0.2 - j.fromZ) * k;
+    const y = 0.2 + Math.sin(k * Math.PI) * 2.9 + k * 1.5;
+    j.model.position.set(x, y, z);
+    j.model.rotation.y += dt * 7;
+    j.model.rotation.z = Math.sin(k * Math.PI * 2) * 0.7;
+    if (j.rainbow) {
+      const c = new THREE.Color().setHSL((t * 0.9) % 1, 0.85, 0.6);
+      for (const m of j.model.userData.mats) { m.color.copy(c); m.emissive.copy(c).multiplyScalar(0.45); }
+    }
+    if (k >= 1) { scene.remove(j.model); return false; }
+    return true;
+  });
+
+  // カメラ（自分の後方上空から追従）
+  const portrait = camera.aspect < 0.8;
+  const focusX = joined ? myX : 0;
+  camX += (focusX * 0.62 - camX) * Math.min(1, dt * 2.6);
+  camera.position.set(camX, portrait ? 9.5 : 7.6, portrait ? 16.5 : 13.5);
+  camera.lookAt(camX * 1.08, 1.1, -7);
+
+  renderer.render(scene, camera);
+}
+
+// ================= 起動 =================
+async function boot() {
+  updateChips();
+  $('nameinput').value = store.name;
+  try {
+    await initThree();
+  } catch (err) {
+    $('loaderror').textContent = '3Dの読み込みに失敗しました。通信環境を確認して再読み込みしてね。';
+    $('joinbtn').disabled = true;
+    return;
+  }
+  bindInput();
+  const doJoin = async () => {
+    const name = $('nameinput').value.trim().slice(0, 12);
+    $('joinbtn').disabled = true;
+    $('joinerror').textContent = '';
+    try {
+      store.name = name;
+      await join(name);
+      $('joinoverlay').classList.add('hidden');
+      setHint('「投げる」で釣り開始！ A/D・ドラッグで移動できるよ');
+      updateActionBtn();
+    } catch (err) {
+      $('joinerror').textContent = err.message;
+      $('joinbtn').disabled = false;
+    }
+  };
+  $('joinbtn').addEventListener('click', doJoin);
+  $('nameinput').addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoin(); });
+}
+boot();
+</script>
+</body>
+</html>

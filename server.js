@@ -1,0 +1,402 @@
+'use strict';
+// よりみち釣り桟橋 — Webマルチプレイ3D釣りゲーム サーバー（依存ゼロ Node.js）
+// 全員が同じ1つの桟橋に入る。魚の抽選はサーバー権威。
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = Number(process.env.PORT || 3000);
+const MAX_PLAYERS = 30;
+const PIER_MIN_X = -14;
+const PIER_MAX_X = 14;
+const MAX_MOVE_SPEED = 7; // units/sec
+const HOOK_WINDOW_MS = 1200;
+const HOOK_GRACE_MS = 300;
+const BITE_MIN_MS = Number(process.env.FISHING_BITE_MIN_MS || 2500);
+const BITE_MAX_MS = Number(process.env.FISHING_BITE_MAX_MS || 7000);
+const BODY_LIMIT = 4096;
+
+// 既存Discord釣りと同一テーブル: [名前, 基本価格, 出現重み, 最小cm, 最大cm]
+const FISH = [
+  ['長靴', 5, 8, 20, 30],
+  ['イワシ', 15, 22, 10, 20],
+  ['アジ', 20, 20, 15, 30],
+  ['サバ', 25, 16, 20, 40],
+  ['イカ', 40, 10, 20, 45],
+  ['カニ', 60, 8, 10, 25],
+  ['フグ', 70, 6, 20, 40],
+  ['タイ', 90, 5, 30, 60],
+  ['ヒラメ', 100, 3, 40, 80],
+  ['タコ', 120, 1.5, 30, 70],
+  ['マグロ', 350, 0.4, 100, 200],
+  ['金の魚', 1000, 0.08, 20, 30],
+  ['伝説のクマ魚', 5000, 0.02, 50, 50],
+];
+const VARIANTS = [
+  ['通常', 1.0, 70],
+  ['良型', 1.5, 20],
+  ['大物', 2.5, 7],
+  ['黄金', 5.0, 2.5],
+  ['虹色', 10.0, 0.5],
+];
+const COLORS = [
+  '#55D6F5', '#FF8FA3', '#FFD166', '#8CE99A', '#B197FC', '#FFA94D',
+  '#63E6BE', '#F783AC', '#74C0FC', '#E599F7', '#A9E34B', '#FFC078',
+];
+const STAMPS = ['👍', '🎣', '🎉', '😆', '👏', '🐟', '✨', '💦'];
+
+function drawFish() {
+  const totalW = FISH.reduce((s, f) => s + f[2], 0);
+  let r = Math.random() * totalW;
+  let fish = FISH[0];
+  for (const f of FISH) { r -= f[2]; if (r <= 0) { fish = f; break; } }
+  const [name, value, , lo, hi] = fish;
+  const size = lo + Math.floor(Math.random() * (hi - lo + 1));
+  const totalV = VARIANTS.reduce((s, v) => s + v[2], 0);
+  let rv = Math.random() * totalV;
+  let variant = VARIANTS[0];
+  for (const v of VARIANTS) { rv -= v[2]; if (rv <= 0) { variant = v; break; } }
+  const sizeFactor = 0.7 + ((size - lo) / Math.max(1, hi - lo)) * 0.9;
+  const price = Math.max(1, Math.round(value * sizeFactor * variant[1]));
+  return {
+    name, value, size, sizeFactor: Math.round(sizeFactor * 100) / 100,
+    variant: variant[0], variantMult: variant[1], price,
+  };
+}
+
+// 魚の強さ（リール戦の難しさと最低所要時間）。価格とサイズで決まる。
+function fishPower(fish) {
+  const p = Math.min(3, fish.price / 250) + Math.min(1, fish.size / 120);
+  return Math.round(p * 100) / 100; // 0〜4程度
+}
+function minReelMs(fish) {
+  return Math.round(1600 + fishPower(fish) * 1400);
+}
+const MAX_REEL_MS = 60000;
+
+const players = new Map(); // id -> player
+const feed = []; // 釣果フィード（直近20）
+const chatLog = []; // 直近30
+
+function sanitizeText(s, maxLen) {
+  if (typeof s !== 'string') return '';
+  return s.replace(/[<>\u0000-\u001f\u007f]/g, '').trim().slice(0, maxLen);
+}
+
+function publicPlayer(p) {
+  return {
+    id: p.id, name: p.name, color: p.color, x: p.x, state: p.state,
+    bobber: p.bobber || null,
+  };
+}
+
+function broadcast(event, data) {
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const p of players.values()) {
+    if (p.sse) { try { p.sse.write(payload); } catch (_) { /* ignore */ } }
+  }
+}
+function sendTo(p, event, data) {
+  if (p.sse) {
+    try { p.sse.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch (_) {}
+  }
+}
+
+function clearTimers(p) {
+  if (p.biteTimer) clearTimeout(p.biteTimer);
+  if (p.escapeTimer) clearTimeout(p.escapeTimer);
+  if (p.reelTimer) clearTimeout(p.reelTimer);
+  p.biteTimer = p.escapeTimer = p.reelTimer = null;
+}
+
+function setIdle(p) {
+  clearTimers(p);
+  p.state = 'idle';
+  p.fish = null;
+  p.bobber = null;
+  p.biteAt = 0;
+  p.hookAt = 0;
+}
+
+function escape(p, reason) {
+  setIdle(p);
+  broadcast('escape', { id: p.id, reason });
+  broadcast('state', publicPlayer(p));
+}
+
+function removePlayer(p, silent) {
+  clearTimers(p);
+  if (p.sse) { try { p.sse.end(); } catch (_) {} p.sse = null; }
+  players.delete(p.id);
+  if (!silent) broadcast('leave', { id: p.id, name: p.name, count: players.size });
+}
+
+// 切断・無応答プレイヤーの掃除
+setInterval(() => {
+  const now = Date.now();
+  for (const p of [...players.values()]) {
+    const idleMs = now - p.lastSeen;
+    if (!p.sse && idleMs > 20000) removePlayer(p);
+    else if (idleMs > 90000) removePlayer(p);
+  }
+}, 5000).unref();
+
+// SSEハートビート
+setInterval(() => {
+  for (const p of players.values()) {
+    if (p.sse) { try { p.sse.write(': ping\n\n'); } catch (_) {} }
+  }
+}, 15000).unref();
+
+function rateOk(p, key, intervalMs) {
+  const now = Date.now();
+  if (now - (p.rate[key] || 0) < intervalMs) return false;
+  p.rate[key] = now;
+  return true;
+}
+
+function sendJson(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > BODY_LIMIT) { reject(new Error('too large')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); }
+      catch (_) { reject(new Error('bad json')); }
+    });
+    req.on('error', reject);
+  });
+}
+
+function authPlayer(body) {
+  if (!body || typeof body.playerId !== 'string' || typeof body.token !== 'string') return null;
+  const p = players.get(body.playerId);
+  if (!p || p.token !== body.token) return null;
+  return p;
+}
+
+const indexHtml = () => fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+
+    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(indexHtml());
+    }
+    if (req.method === 'GET' && url.pathname === '/api/health') {
+      return sendJson(res, 200, { ok: true, players: players.size });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/events') {
+      const p = authPlayer({
+        playerId: url.searchParams.get('playerId'),
+        token: url.searchParams.get('token'),
+      });
+      if (!p) return sendJson(res, 401, { ok: false, error: 'unknown player' });
+      if (p.sse) { try { p.sse.end(); } catch (_) {} }
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-store',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      p.sse = res;
+      p.lastSeen = Date.now();
+      sendTo(p, 'snapshot', {
+        you: p.id,
+        players: [...players.values()].map(publicPlayer),
+        feed, chat: chatLog, count: players.size,
+      });
+      req.on('close', () => {
+        if (p.sse === res) p.sse = null;
+        p.lastSeen = Date.now();
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/join') {
+      const body = await readBody(req);
+      if (players.size >= MAX_PLAYERS) {
+        return sendJson(res, 503, { ok: false, error: '桟橋がいっぱいです（30人まで）' });
+      }
+      let name = sanitizeText(body.name, 12);
+      if (!name) name = 'ゲスト' + Math.floor(100 + Math.random() * 900);
+      const used = new Set([...players.values()].map((q) => q.color));
+      const color = COLORS.find((c) => !used.has(c)) || COLORS[Math.floor(Math.random() * COLORS.length)];
+      // 空いている場所に立たせる
+      let x = 0;
+      for (let i = 0; i < 40; i++) {
+        const cand = Math.round((Math.random() * 24 - 12) * 10) / 10;
+        if ([...players.values()].every((q) => Math.abs(q.x - cand) > 1.6)) { x = cand; break; }
+        x = cand;
+      }
+      const p = {
+        id: crypto.randomBytes(6).toString('hex'),
+        token: crypto.randomBytes(16).toString('hex'),
+        name, color, x, state: 'idle', fish: null, bobber: null,
+        biteAt: 0, hookAt: 0, sse: null, lastSeen: Date.now(),
+        lastMoveAt: Date.now(), rate: {},
+        biteTimer: null, escapeTimer: null, reelTimer: null,
+      };
+      players.set(p.id, p);
+      broadcast('join', { player: publicPlayer(p), count: players.size });
+      return sendJson(res, 200, {
+        ok: true, playerId: p.id, token: p.token, name: p.name, color: p.color, x: p.x,
+      });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/action') {
+      const body = await readBody(req);
+      const p = authPlayer(body);
+      if (!p) return sendJson(res, 401, { ok: false, error: 'unknown player' });
+      p.lastSeen = Date.now();
+      const type = body.type;
+
+      if (type === 'heartbeat') return sendJson(res, 200, { ok: true });
+
+      if (type === 'leave') {
+        removePlayer(p);
+        return sendJson(res, 200, { ok: true });
+      }
+
+      if (type === 'move') {
+        const x = Number(body.x);
+        if (!Number.isFinite(x)) return sendJson(res, 400, { ok: false, error: 'bad x' });
+        if (!rateOk(p, 'move', 40)) return sendJson(res, 200, { ok: true, dropped: true });
+        const now = Date.now();
+        const dt = Math.max(0.05, (now - p.lastMoveAt) / 1000);
+        const clamped = Math.max(PIER_MIN_X, Math.min(PIER_MAX_X, x));
+        const maxDx = MAX_MOVE_SPEED * dt + 0.5;
+        p.x = Math.round((p.x + Math.max(-maxDx, Math.min(maxDx, clamped - p.x))) * 100) / 100;
+        p.lastMoveAt = now;
+        broadcast('move', { id: p.id, x: p.x });
+        return sendJson(res, 200, { ok: true, x: p.x });
+      }
+
+      if (type === 'cast') {
+        if (p.state !== 'idle') return sendJson(res, 409, { ok: false, error: 'not idle' });
+        if (!rateOk(p, 'cast', 800)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        p.fish = drawFish(); // 秘匿抽選（クライアントには送らない）
+        p.state = 'waiting';
+        p.bobber = {
+          x: Math.round((p.x + (Math.random() * 3 - 1.5)) * 100) / 100,
+          z: Math.round((-6 - Math.random() * 4) * 100) / 100,
+        };
+        const delay = BITE_MIN_MS + Math.random() * Math.max(0, BITE_MAX_MS - BITE_MIN_MS);
+        p.biteAt = Date.now() + delay;
+        clearTimers(p);
+        p.biteTimer = setTimeout(() => {
+          if (p.state !== 'waiting' || !players.has(p.id)) return;
+          p.state = 'bite';
+          broadcast('bite', { id: p.id });
+          broadcast('state', publicPlayer(p));
+          p.escapeTimer = setTimeout(() => {
+            if (p.state === 'bite' && players.has(p.id)) escape(p, 'late');
+          }, HOOK_WINDOW_MS + HOOK_GRACE_MS);
+        }, delay);
+        broadcast('state', publicPlayer(p));
+        return sendJson(res, 200, { ok: true, bobber: p.bobber });
+      }
+
+      if (type === 'hook') {
+        if (p.state === 'waiting') {
+          escape(p, 'early');
+          return sendJson(res, 200, { ok: true, hooked: false, reason: 'early' });
+        }
+        if (p.state !== 'bite') return sendJson(res, 409, { ok: false, error: 'no bite' });
+        if (Date.now() > p.biteAt + HOOK_WINDOW_MS + HOOK_GRACE_MS) {
+          escape(p, 'late');
+          return sendJson(res, 200, { ok: true, hooked: false, reason: 'late' });
+        }
+        clearTimers(p);
+        p.state = 'reeling';
+        p.hookAt = Date.now();
+        p.reelTimer = setTimeout(() => {
+          if (p.state === 'reeling' && players.has(p.id)) escape(p, 'timeout');
+        }, MAX_REEL_MS);
+        broadcast('state', publicPlayer(p));
+        return sendJson(res, 200, {
+          ok: true, hooked: true,
+          power: fishPower(p.fish), minReelMs: minReelMs(p.fish),
+        });
+      }
+
+      if (type === 'reel_result') {
+        if (p.state !== 'reeling' || !p.fish) {
+          return sendJson(res, 409, { ok: false, error: 'not reeling' });
+        }
+        const elapsed = Date.now() - p.hookAt;
+        if (body.success) {
+          if (elapsed < minReelMs(p.fish) * 0.85) {
+            return sendJson(res, 400, { ok: false, error: 'too fast' });
+          }
+          if (elapsed > MAX_REEL_MS) {
+            escape(p, 'timeout');
+            return sendJson(res, 200, { ok: true, caught: false, reason: 'timeout' });
+          }
+          const fish = p.fish;
+          const entry = {
+            id: p.id, name: p.name, color: p.color, fish,
+            at: Date.now(),
+          };
+          feed.push(entry);
+          if (feed.length > 20) feed.shift();
+          setIdle(p);
+          broadcast('catch', entry);
+          broadcast('state', publicPlayer(p));
+          return sendJson(res, 200, { ok: true, caught: true, fish });
+        }
+        escape(p, body.reason === 'break' ? 'break' : 'escaped');
+        return sendJson(res, 200, { ok: true, caught: false });
+      }
+
+      if (type === 'chat') {
+        if (!rateOk(p, 'chat', 1200)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        const text = sanitizeText(body.text, 80);
+        if (!text) return sendJson(res, 400, { ok: false, error: 'empty' });
+        const msg = { id: p.id, name: p.name, color: p.color, text, at: Date.now() };
+        chatLog.push(msg);
+        if (chatLog.length > 30) chatLog.shift();
+        broadcast('chat', msg);
+        return sendJson(res, 200, { ok: true });
+      }
+
+      if (type === 'stamp') {
+        if (!rateOk(p, 'stamp', 900)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        if (!STAMPS.includes(body.stamp)) return sendJson(res, 400, { ok: false, error: 'bad stamp' });
+        broadcast('stamp', { id: p.id, stamp: body.stamp });
+        return sendJson(res, 200, { ok: true });
+      }
+
+      return sendJson(res, 400, { ok: false, error: 'unknown type' });
+    }
+
+    return sendJson(res, 404, { ok: false, error: 'not found' });
+  } catch (err) {
+    if (!res.headersSent) sendJson(res, 400, { ok: false, error: 'bad request' });
+    else { try { res.end(); } catch (_) {} }
+  }
+});
+
+if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log(`yorimichi-fishing listening on :${PORT}`);
+  });
+}
+module.exports = { server, drawFish, FISH, VARIANTS };

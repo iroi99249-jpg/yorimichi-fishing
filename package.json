@@ -1,0 +1,1 @@
+{"description":"Webでみんなと同じ桟橋で釣れる3Dマルチプレイ釣りゲーム（依存ゼロNode.js＋SSE）","engines":{"node":">=18"},"name":"yorimichi-fishing","private":true,"scripts":{"start":"node server.js","test":"node test/smoke.mjs"},"version":"0.1.0"}
