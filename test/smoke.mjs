@@ -566,6 +566,22 @@ try {
       init2.data.migratedAlready === true && init2.data.balance === 125,
       JSON.stringify(init2.data));
 
+    // 購入は入室中プレイヤーの現在島・レベルでサーバー検証される
+    const joinLow = await wFetch('/api/join', {
+      method: 'POST', body: JSON.stringify({ level: 1 }),
+    });
+    const buyLocked = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'rod', itemId: 'bamboo', txId: 'buy:locked1' }),
+    });
+    check('必要レベル不足では竿を買えない（サーバー検証）',
+      joinLow.data.ok === true && buyLocked.status === 409
+      && String(buyLocked.data.error).includes('Lv2'),
+      JSON.stringify(buyLocked.data));
+    const joinHigh = await wFetch('/api/join', {
+      method: 'POST', body: JSON.stringify({ level: 15 }),
+    });
+    let wp = joinHigh.data;
     // 残高不足では買えない
     const buyShort = await wFetch('/api/wallet/buy', {
       method: 'POST',
@@ -617,6 +633,25 @@ try {
       buyDup.data.duplicate === true && buyDup.data.balance === 825,
       JSON.stringify(buyDup.data));
 
+    // 島限定商品は販売島以外では買えない（竿・餌・船）
+    const buyCoralHome = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'rod', itemId: 'coral', txId: 'buy:coralhome' }),
+    });
+    const buyLavaBaitHome = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'bait', itemId: 'lavaworm', packs: 1, txId: 'buy:lavabaithome' }),
+    });
+    const buyLavaJetHome = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'boat', itemId: 'lavajet', txId: 'buy:lavajethome' }),
+    });
+    check('島限定の竿・餌・船は販売島以外で買えない',
+      buyCoralHome.status === 409 && String(buyCoralHome.data.error).includes('珊瑚島')
+      && buyLavaBaitHome.status === 409 && String(buyLavaBaitHome.data.error).includes('火山島')
+      && buyLavaJetHome.status === 409 && String(buyLavaJetHome.data.error).includes('火山島'),
+      JSON.stringify([buyCoralHome.data, buyLavaBaitHome.data, buyLavaJetHome.data]));
+
     // 記録のない魚は売れない／記録のある魚は売れて増える
     const sellFake = await wFetch('/api/wallet/sell', {
       method: 'POST',
@@ -641,9 +676,7 @@ try {
       sellDup.data.duplicate === true && sellDup.data.balance === 853,
       JSON.stringify(sellDup.data));
 
-    // 釣った魚がサーバーバッグに記録され、売れる
-    const joinW = await wFetch('/api/join', { method: 'POST', body: JSON.stringify({}) });
-    let wp = joinW.data;
+    // 釣った魚がサーバーバッグに記録され、売れる（入室済みプレイヤーを使う）
     const wAct = (type, extra = {}) => wFetch('/api/action', {
       method: 'POST',
       body: JSON.stringify({ playerId: wp.playerId, token: wp.token, type, ...extra }),
@@ -724,6 +757,16 @@ try {
       && world0.islands.find((i) => i.id === 'home').fish.length === 17
       && world0.islands.find((i) => i.id === 'sango').fish.length === 8,
       JSON.stringify(world0.islands && world0.islands.map((i) => [i.id, i.requiredLevel, i.fish.length])));
+    check('カタログ配信（竿9・餌7・船6）と島ごとの品揃え',
+      world0.catalog && world0.catalog.rods.length === 9
+      && world0.catalog.baits.length === 7 && world0.catalog.boats.length === 6
+      && world0.catalog.rods.some((r) => r.id === 'volcano' && r.price === 15000)
+      && world0.islands.find((i) => i.id === 'home').shop.rods.join() === 'wood,bamboo'
+      && world0.islands.find((i) => i.id === 'sango').shop.rods.includes('coral')
+      && world0.islands.find((i) => i.id === 'kazan').shop.baits.includes('lavaworm')
+      && world0.islands.find((i) => i.id === 'hoshikuzu').shop.boats.includes('staryacht')
+      && !world0.islands.find((i) => i.id === 'home').shop.boats.includes('jet'),
+      JSON.stringify(world0.catalog && world0.islands.map((i) => [i.id, i.shop])));
     const subW = subscribe(wp, WALLET_BASE);
     await subW.waitFor((e) => e.event === 'snapshot');
     // 権限なし（一般セッションのみ・秘密なし）は追加拒否
@@ -739,7 +782,13 @@ try {
       body: JSON.stringify({ island: { id: 'overlap', name: '重なり島', ox: 5, oz: 5, fish: [{ name: '重なり魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア' }] } }),
     });
     check('既存島と重なる島追加は400', addOverlap.status === 400);
-    // 共有秘密で島を追加するとSSEで全員へ配信される
+    const addBadShop = await fetch(WALLET_BASE + '/api/admin/world/islands', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...syncHeaders },
+      body: JSON.stringify({ island: { id: 'badshop', name: '不正島', ox: 0, oz: -120, shop: { rods: ['nope'] }, fish: [{ name: '不正魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア' }] } }),
+    });
+    check('不明な商品IDの品揃え指定は400', addBadShop.status === 400);
+    // 共有秘密で島を追加するとSSEで全員へ配信される（品揃え指定つき）
     const addIsland = await fetch(WALLET_BASE + '/api/admin/world/islands', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...syncHeaders },
@@ -747,6 +796,7 @@ try {
         island: {
           id: 'testisle', name: 'テスト島', icon: '🧪', ox: 0, oz: -120,
           requiredLevel: 1, merchant: '商人テスト', desc: 'リアルタイム追加テスト',
+          shop: { rods: ['volcano'], baits: ['lavaworm'], boats: ['lavajet'] },
           fish: [{ name: 'テスト魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア', color: '#55d6f5', model: 'fish' }],
         },
       }),
@@ -757,7 +807,8 @@ try {
     ).catch(() => null);
     check('島のリアルタイム追加がSSE配信される',
       addIsland.status === 200 && addIslandBody.ok === true && !!worldEv
-      && worldEv.data.changed && worldEv.data.changed.type === 'island-added',
+      && worldEv.data.changed && worldEv.data.changed.type === 'island-added'
+      && worldEv.data.islands.find((i) => i.id === 'testisle').shop.rods.join() === 'volcano',
       JSON.stringify({ status: addIsland.status, ev: worldEv && worldEv.data.changed }));
     // 追加島へ航海して釣れる（魚プールは追加魚のみ）
     for (let i = 0; i < 40 && Math.abs(wPos.x - 13.5) > 0.15; i++) {
@@ -944,6 +995,68 @@ try {
     await fetch(WALLET_BASE + '/api/admin/world/islands/posisle', {
       method: 'DELETE', headers: adminHeaders,
     });
+    await wAct('leave');
+
+    // ---- 新竿・島限定餌/船を販売島で買える ----
+    // Discord側残高を同期で大きくしてから、珊瑚島・火山島で購入する
+    await fetch(WALLET_BASE + '/api/coin-sync/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...syncHeaders },
+      body: JSON.stringify({
+        users: [{ id: '3333729501692698646', name: '財布テスト', balance: 50000 }],
+        ackTxIds: [],
+      }),
+    });
+    const rejoinShop = await wFetch('/api/join', {
+      method: 'POST', body: JSON.stringify({ level: 15 }),
+    });
+    wp = rejoinShop.data;
+    wPos = { x: wp.x, z: wp.z };
+    await moveToW(13.5, 1.5, 0);
+    const sailSango = await wAct('sail', { toIsland: 'sango', boatId: 'jet' });
+    await sleep((sailSango.data.durationMs || 1000) + 400);
+    await wAct('sail_arrive');
+    const buyCoral = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'rod', itemId: 'coral', txId: 'buy:coral1', price: 1 }),
+    });
+    const buyCoralBait = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'bait', itemId: 'coralshrimp', packs: 1, txId: 'buy:coralbait1' }),
+    });
+    const buyCoralBoat = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'boat', itemId: 'coralcat', txId: 'buy:coralboat1' }),
+    });
+    check('珊瑚島で珊瑚の竿・サンゴエビ・珊瑚カタマランを買える（価格はサーバー決定）',
+      sailSango.data.ok === true
+      && buyCoral.status === 200 && buyCoral.data.spent === 3500
+      && buyCoralBait.status === 200 && buyCoralBait.data.spent === 250
+      && buyCoralBoat.status === 200 && buyCoralBoat.data.spent === 4000
+      && buyCoralBoat.data.balance === 50000 - 3500 - 250 - 4000,
+      JSON.stringify([buyCoral.data, buyCoralBait.data, buyCoralBoat.data]));
+    await sleep(1100); // 出航レート制限（1秒）を避ける
+    const sailKazan = await wAct('sail', { toIsland: 'kazan', boatId: 'jet' });
+    await sleep((sailKazan.data.durationMs || 1000) + 400);
+    await wAct('sail_arrive');
+    const buyVolcano = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'rod', itemId: 'volcano', txId: 'buy:volcano1' }),
+    });
+    const buyLavaBait = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'bait', itemId: 'lavaworm', packs: 1, txId: 'buy:lavabait1' }),
+    });
+    const buyLavaJet = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'boat', itemId: 'lavajet', txId: 'buy:lavajet1' }),
+    });
+    check('火山島で火山の竿・溶岩ミミズ・溶岩ジェットを買える',
+      sailKazan.data.ok === true
+      && buyVolcano.status === 200 && buyVolcano.data.spent === 15000
+      && buyLavaBait.status === 200 && buyLavaBait.data.spent === 450
+      && buyLavaJet.status === 200 && buyLavaJet.data.spent === 12000,
+      JSON.stringify([buyVolcano.data, buyLavaBait.data, buyLavaJet.data]));
     await wAct('leave');
   } finally {
     walletServer.kill();

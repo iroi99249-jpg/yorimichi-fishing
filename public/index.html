@@ -711,7 +711,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     3. 「！」が出たらすぐ合わせる（早すぎ・遅すぎは逃げられる）<br>
     4. <b>リールバー</b>：長押しで白バーが右、離すと左。魚アイコンに重ね続けると進捗が溜まり、外れると減る</p>
     <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
-    <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から別の島へ行ける。安い船は遅く、高い船は速い。島ごとに釣れる魚・買える竿・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜）。レベルが足りない島では全く釣れないけど、移動と商人の利用はできるよ。新しい島や魚がプレイ中に追加されることもある。</p>
+    <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から別の島へ行ける。安い船は遅く、高い船は速い。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜）。レベルが足りない島では全く釣れないけど、移動と商人の利用はできるよ。新しい島や魚がプレイ中に追加されることもある。</p>
     <p>桟橋と後ろの広場を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りができるのは桟橋の上だけ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。</p>
     <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
@@ -727,6 +727,14 @@ const $ = (id) => document.getElementById(id);
 // worldイベントで受け取って、その場で島を出現・消去する（再読み込み不要）。
 // FALLBACK_WORLD は取得失敗時の組み込み定義（サーバーの組み込み島と同一）。
 const FALLBACK_WORLD = [{"id":"home","name":"よりみち島","icon":"🏝","ox":0,"oz":0,"requiredLevel":1,"merchant":"商人まる","merchantColor":"#2f7d6b","merchantHat":"#ffd166","desc":"はじまりの島。木の竿・竹の竿が買える","theme":{"sand":"#e8d9a0","grass":"#69b96b","path":"#d9c9a3","pierWood":"#9a6b42","pierDark":"#77522f","leaves":["#4e9e57","#5da85f","#74c476"],"leafEmissive":"#000000","lamp":"#ffe9a8","stallRoofs":["#55d6f5","#ff8fa3"],"stallLabels":["魚買取・釣り具","たい焼き"],"flowers":["#ff8fa3","#ffd166","#ffffff","#b197fc"],"rock":"#9aa5ad","glow":false},"fish":[{"name":"長靴","value":5,"weight":8,"minCm":20,"maxCm":30,"rarity":"コモン","weightCoef":8,"color":"#3f6b4f","model":"boot"},{"name":"コハダ","value":12,"weight":10,"minCm":8,"maxCm":15,"rarity":"コモン","weightCoef":12,"color":"#c8d4dc","model":"fish"},{"name":"イワシ","value":15,"weight":22,"minCm":10,"maxCm":20,"rarity":"コモン","weightCoef":14,"color":"#b8c9d4","model":"fish"},{"name":"アジ","value":20,"weight":20,"minCm":15,"maxCm":30,"rarity":"コモン","weightCoef":14,"color":"#8fb6c9","model":"fish"},{"name":"サバ","value":25,"weight":16,"minCm":20,"maxCm":40,"rarity":"アンコモン","weightCoef":15,"color":"#4d7fa8","model":"fish"},{"name":"サンマ","value":32,"weight":8,"minCm":25,"maxCm":35,"rarity":"アンコモン","weightCoef":12,"color":"#7d94a8","model":"long"},{"name":"イカ","value":40,"weight":10,"minCm":20,"maxCm":45,"rarity":"アンコモン","weightCoef":10,"color":"#f2c4ce","model":"squid"},{"name":"カニ","value":60,"weight":8,"minCm":10,"maxCm":25,"rarity":"アンコモン","weightCoef":45,"color":"#e0503c","model":"crab"},{"name":"フグ","value":70,"weight":6,"minCm":20,"maxCm":40,"rarity":"レア","weightCoef":13,"color":"#f2d16b","model":"round"},{"name":"スズキ","value":75,"weight":4,"minCm":40,"maxCm":70,"rarity":"レア","weightCoef":15,"color":"#9ab8c4","model":"fish"},{"name":"タイ","value":90,"weight":5,"minCm":30,"maxCm":60,"rarity":"レア","weightCoef":16,"color":"#f28ba8","model":"fish"},{"name":"ヒラメ","value":100,"weight":3,"minCm":40,"maxCm":80,"rarity":"レア","weightCoef":16,"color":"#c9b18a","model":"flat"},{"name":"タコ","value":120,"weight":1.5,"minCm":30,"maxCm":70,"rarity":"エピック","weightCoef":16,"color":"#d96a8a","model":"octopus"},{"name":"ブリ","value":180,"weight":1.2,"minCm":60,"maxCm":100,"rarity":"エピック","weightCoef":16,"color":"#5a8ab0","model":"fish"},{"name":"マグロ","value":350,"weight":0.4,"minCm":100,"maxCm":200,"rarity":"レジェンダリー","weightCoef":16,"color":"#2c5f8a","model":"fish"},{"name":"金の魚","value":1000,"weight":0.08,"minCm":20,"maxCm":30,"rarity":"ミシック","weightCoef":14,"color":"#ffc93c","model":"fish"},{"name":"伝説のクマ魚","value":5000,"weight":0.02,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#9a6b42","model":"bear"}]},{"id":"yunagi","name":"夕凪島","icon":"🌇","ox":80,"oz":0,"requiredLevel":3,"merchant":"商人ゆう","merchantColor":"#b3543f","merchantHat":"#ffd166","desc":"夕焼け色の島。カーボン竿・水色の竿と高めの魚（Lv3〜）","theme":{"sand":"#f2c894","grass":"#7fb069","path":"#e8b98a","pierWood":"#a9744f","pierDark":"#7d4f30","leaves":["#e8875a","#f2a65a","#d96c4f"],"leafEmissive":"#000000","lamp":"#ffc98a","stallRoofs":["#f28c5a","#d96a8a"],"stallLabels":["魚買取・釣り具","夕焼け団子"],"flowers":["#ffb26b","#ff8fa3","#fff3b0","#f28c5a"],"rock":"#a89890","glow":false},"fish":[{"name":"カサゴ","value":30,"weight":22,"minCm":15,"maxCm":30,"rarity":"アンコモン","weightCoef":15,"color":"#c95a4a","model":"fish"},{"name":"メバル","value":38,"weight":19,"minCm":15,"maxCm":28,"rarity":"アンコモン","weightCoef":14,"color":"#8a6b4a","model":"fish"},{"name":"ホウボウ","value":45,"weight":10,"minCm":20,"maxCm":35,"rarity":"アンコモン","weightCoef":14,"color":"#c96a5a","model":"fish"},{"name":"アカハタ","value":55,"weight":14,"minCm":25,"maxCm":45,"rarity":"レア","weightCoef":16,"color":"#e0704a","model":"fish"},{"name":"シマアジ","value":85,"weight":10,"minCm":25,"maxCm":50,"rarity":"レア","weightCoef":15,"color":"#a8c8d8","model":"fish"},{"name":"イサキ","value":95,"weight":5,"minCm":25,"maxCm":45,"rarity":"レア","weightCoef":15,"color":"#b8a86a","model":"fish"},{"name":"アオリイカ","value":120,"weight":7,"minCm":25,"maxCm":50,"rarity":"エピック","weightCoef":10,"color":"#f2e3c2","model":"squid"},{"name":"カンパチ","value":170,"weight":4.5,"minCm":50,"maxCm":90,"rarity":"エピック","weightCoef":16,"color":"#7fa8b8","model":"fish"},{"name":"キンメダイ","value":260,"weight":2,"minCm":30,"maxCm":50,"rarity":"レジェンダリー","weightCoef":15,"color":"#e0503c","model":"fish"},{"name":"クエ","value":320,"weight":1,"minCm":60,"maxCm":120,"rarity":"レジェンダリー","weightCoef":18,"color":"#6b7a5a","model":"fish"},{"name":"夕凪タイ","value":600,"weight":0.5,"minCm":40,"maxCm":70,"rarity":"ミシック","weightCoef":16,"color":"#f28c5a","model":"fish"}]},{"id":"hoshikuzu","name":"星屑島","icon":"✨","ox":-55,"oz":-75,"requiredLevel":6,"merchant":"商人ほし","merchantColor":"#3a3f7d","merchantHat":"#9fe8ff","desc":"夜っぽい深海の島。伝説のクマ竿と深海の魚（Lv6〜）","theme":{"sand":"#8d99c4","grass":"#2e4a6b","path":"#5a6b9a","pierWood":"#5a4a6b","pierDark":"#3d3350","leaves":["#2a6b8a","#3a5a9a","#6b4a9a"],"leafEmissive":"#14405e","lamp":"#9fe8ff","stallRoofs":["#6b4a9a","#2a8ab8"],"stallLabels":["魚買取・釣り具","星屑飴"],"flowers":["#9fe8ff","#b197fc","#ffffff","#74c0fc"],"rock":"#6b7a9a","glow":true},"fish":[{"name":"メンダコ","value":40,"weight":20,"minCm":15,"maxCm":25,"rarity":"アンコモン","weightCoef":10,"color":"#f2a65a","model":"octopus"},{"name":"ハダカイワシ","value":50,"weight":10,"minCm":10,"maxCm":20,"rarity":"アンコモン","weightCoef":12,"color":"#8ab8d8","model":"fish"},{"name":"アンコウ","value":60,"weight":16,"minCm":40,"maxCm":80,"rarity":"レア","weightCoef":18,"color":"#6b5a7d","model":"angler"},{"name":"デメニギス","value":95,"weight":12,"minCm":15,"maxCm":25,"rarity":"エピック","weightCoef":12,"color":"#9fe8ff","model":"fish"},{"name":"チョウチンアンコウ","value":140,"weight":5,"minCm":30,"maxCm":60,"rarity":"エピック","weightCoef":16,"color":"#7d5a8a","model":"angler"},{"name":"リュウグウノツカイ","value":170,"weight":7,"minCm":150,"maxCm":300,"rarity":"エピック","weightCoef":5,"color":"#d8dee8","model":"long"},{"name":"ダイオウイカ","value":300,"weight":4,"minCm":200,"maxCm":350,"rarity":"レジェンダリー","weightCoef":6,"color":"#b3546b","model":"squid"},{"name":"ミツクリザメ","value":420,"weight":1.2,"minCm":150,"maxCm":250,"rarity":"ミシック","weightCoef":10,"color":"#c4a8b8","model":"fish"},{"name":"シーラカンス","value":480,"weight":2,"minCm":120,"maxCm":180,"rarity":"ミシック","weightCoef":16,"color":"#3a5a7d","model":"fish"},{"name":"星屑クマ魚","value":3500,"weight":0.15,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#6b5a9a","model":"bear"}]},{"id":"sango","name":"珊瑚島","icon":"🪸","ox":85,"oz":-90,"requiredLevel":8,"merchant":"商人らら","merchantColor":"#e05a7d","merchantHat":"#ffffff","desc":"珊瑚礁の南国島。高値の熱帯魚が釣れる（Lv8〜）","theme":{"sand":"#f7e3b0","grass":"#3fae8a","path":"#f2d8a0","pierWood":"#b08355","pierDark":"#8a6238","leaves":["#2fbf8f","#ff8fa3","#3fae8a"],"leafEmissive":"#000000","lamp":"#ffe9a8","stallRoofs":["#ff8fa3","#55d6f5"],"stallLabels":["魚買取・釣り具","珊瑚ソーダ"],"flowers":["#ff8fa3","#ffb26b","#ffffff","#f783ac"],"rock":"#d98a9a","glow":false},"fish":[{"name":"ルリスズメダイ","value":60,"weight":20,"minCm":5,"maxCm":12,"rarity":"アンコモン","weightCoef":14,"color":"#3a7bd8","model":"fish"},{"name":"クマノミ","value":75,"weight":16,"minCm":6,"maxCm":12,"rarity":"レア","weightCoef":14,"color":"#f28c3a","model":"fish"},{"name":"ナンヨウハギ","value":120,"weight":12,"minCm":15,"maxCm":30,"rarity":"レア","weightCoef":14,"color":"#2a5ad8","model":"fish"},{"name":"ハタタテダイ","value":165,"weight":9,"minCm":15,"maxCm":25,"rarity":"エピック","weightCoef":12,"color":"#f2f2f2","model":"flat"},{"name":"ブダイ","value":215,"weight":6,"minCm":30,"maxCm":50,"rarity":"エピック","weightCoef":16,"color":"#3ab8a0","model":"fish"},{"name":"ロウニンアジ","value":320,"weight":3.5,"minCm":60,"maxCm":110,"rarity":"レジェンダリー","weightCoef":16,"color":"#8ab8c4","model":"fish"},{"name":"ナポレオンフィッシュ","value":620,"weight":1.5,"minCm":80,"maxCm":150,"rarity":"ミシック","weightCoef":18,"color":"#5ab87a","model":"fish"},{"name":"珊瑚クマ魚","value":7000,"weight":0.1,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#e05a7d","model":"bear"}]},{"id":"kazan","name":"火山島","icon":"🌋","ox":-95,"oz":55,"requiredLevel":12,"merchant":"商人ほむら","merchantColor":"#b83a2f","merchantHat":"#ffd166","desc":"溶岩の島。伝説級の深海魚が眠る（Lv12〜）","theme":{"sand":"#6b5a52","grass":"#4a3a34","path":"#8a6a52","pierWood":"#5a4232","pierDark":"#3d2c20","leaves":["#b84a2f","#e0703a","#8a3a2f"],"leafEmissive":"#3d1408","lamp":"#ffa94d","stallRoofs":["#e0503c","#3d3350"],"stallLabels":["魚買取・釣り具","溶岩焼き芋"],"flowers":["#ffa94d","#e0503c","#ffd166","#ff8fa3"],"rock":"#4a3a34","glow":true},"fish":[{"name":"火山エビ","value":80,"weight":20,"minCm":10,"maxCm":20,"rarity":"アンコモン","weightCoef":20,"color":"#e0703a","model":"crab"},{"name":"アカマンボウ","value":120,"weight":15,"minCm":50,"maxCm":90,"rarity":"レア","weightCoef":14,"color":"#c94a4a","model":"round"},{"name":"バラムツ","value":180,"weight":11,"minCm":80,"maxCm":140,"rarity":"エピック","weightCoef":12,"color":"#5a4a6b","model":"long"},{"name":"オニキンメ","value":260,"weight":8,"minCm":40,"maxCm":70,"rarity":"エピック","weightCoef":16,"color":"#d83a3a","model":"fish"},{"name":"ヨロイザメ","value":380,"weight":5,"minCm":80,"maxCm":130,"rarity":"レジェンダリー","weightCoef":12,"color":"#7d6b5a","model":"fish"},{"name":"ラブカ","value":650,"weight":2.5,"minCm":120,"maxCm":200,"rarity":"ミシック","weightCoef":10,"color":"#8a6b7d","model":"long"},{"name":"メガマウス","value":1200,"weight":0.8,"minCm":300,"maxCm":500,"rarity":"ミシック","weightCoef":14,"color":"#6b7d8a","model":"fish"},{"name":"火山クマ魚","value":12000,"weight":0.08,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#b83a2f","model":"bear"}]}];
+// 組み込み島の品揃え（サーバー定義が取れないときのフォールバック）
+const FALLBACK_SHOP = {
+  home: { rods: ['wood', 'bamboo'], baits: ['worm', 'shrimp'], boats: ['woodboat'] },
+  yunagi: { rods: ['carbon', 'yunagi', 'sky'], baits: ['worm', 'shrimp', 'ami'], boats: ['woodboat', 'motor'] },
+  hoshikuzu: { rods: ['kuma', 'stardust'], baits: ['squid', 'plankton'], boats: ['motor', 'staryacht'] },
+  sango: { rods: ['sky', 'coral', 'kuma'], baits: ['shrimp', 'squid', 'coralshrimp'], boats: ['motor', 'coralcat', 'jet'] },
+  kazan: { rods: ['kuma', 'volcano'], baits: ['squid', 'lavaworm'], boats: ['jet', 'lavajet'] },
+};
 let ISLANDS = [];
 let worldVersion = 0;
 const FISH_DEFS = new Map(); // 魚名 -> 定義（色・モデル・レアリティ）
@@ -761,6 +769,13 @@ function normalizeIslandDef(raw) {
       rock: hexNum(th.rock, 0x9aa5ad), glow: th.glow === true,
     },
     fish: Array.isArray(raw.fish) ? raw.fish : [],
+    shop: (() => {
+      const rawShop = (raw.shop && typeof raw.shop === 'object') ? raw.shop : FALLBACK_SHOP[raw.id];
+      const ids = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+      return rawShop
+        ? { rods: ids(rawShop.rods), baits: ids(rawShop.baits), boats: ids(rawShop.boats) }
+        : { rods: [], baits: [], boats: [] };
+    })(),
     _raw: JSON.stringify(raw),
   };
 }
@@ -771,6 +786,7 @@ const islandGroups = new Map(); // islandId -> {root, merchant}
 // 片付ける。テーマ等が変わった島は作り直す。再読み込みは不要。
 function applyWorld(world, opts = {}) {
   if (!world || !Array.isArray(world.islands) || !world.islands.length) return;
+  if (world.catalog) applyCatalog(world.catalog);
   const prevById = new Map(ISLANDS.map((i) => [i.id, i]));
   const prevFishNames = new Set(FISH_DEFS.keys());
   const next = world.islands.map(normalizeIslandDef);
@@ -841,28 +857,59 @@ const RARITY_COLORS = {
   'エピック': '#B197FC', 'レジェンダリー': '#FFD166',
   'ミシック': '#FF8FA3', 'シークレット': '#FF6BFF',
 };
-// 竿カタログ（サーバーと同一の性能。色はアバターの竿表示用、islands=販売する島）
-const RODS = [
-  { id: 'wood',   name: '木の竿',       price: 0,    level: 1,  luck: 0,  lure: 0,  control: 0,  resilience: 0,  maxKg: 10,  islands: ['home'],      color: 0x5b4632, emissive: 0x000000, desc: '最初の一本。素朴で丈夫' },
-  { id: 'bamboo', name: '竹の竿',       price: 300,  level: 2,  luck: 10, lure: 10, control: 5,  resilience: 6,  maxKg: 25,  islands: ['home'],      color: 0x7fae4c, emissive: 0x000000, desc: 'しなやかで扱いやすい' },
-  { id: 'carbon', name: 'カーボン竿',   price: 800,  level: 4,  luck: 25, lure: 20, control: 10, resilience: 12, maxKg: 60,  islands: ['yunagi'],    color: 0x2b3440, emissive: 0x000000, desc: '軽くて強い本格派' },
-  { id: 'sky',    name: '水色の竿',     price: 2000, level: 7,  luck: 45, lure: 35, control: 18, resilience: 22, maxKg: 150, islands: ['yunagi', 'sango'],    color: 0x55D6F5, emissive: 0x1a6b84, desc: '水色に光る、桟橋の憧れ' },
-  { id: 'kuma',   name: '伝説のクマ竿', price: 5000, level: 10, luck: 80, lure: 50, control: 28, resilience: 35, maxKg: 999, islands: ['hoshikuzu', 'sango', 'kazan'], color: 0xffc93c, emissive: 0x8a5a00, desc: '金色に輝く伝説の一本' },
+// 商品カタログ（サーバーが正本。GET /api/world の catalog で上書きされる。
+// ここは取得失敗時のフォールバック。販売島は島定義の shop が決める）
+let RODS = [
+  { id: 'wood',     name: '木の竿',       price: 0,     level: 1,  luck: 0,   lure: 0,  control: 0,  resilience: 0,  maxKg: 10,   color: 0x5b4632, emissive: 0x000000, desc: '最初の一本。素朴で丈夫' },
+  { id: 'bamboo',   name: '竹の竿',       price: 300,   level: 2,  luck: 10,  lure: 10, control: 5,  resilience: 6,  maxKg: 25,   color: 0x7fae4c, emissive: 0x000000, desc: 'しなやかで扱いやすい' },
+  { id: 'carbon',   name: 'カーボン竿',   price: 800,   level: 4,  luck: 25,  lure: 20, control: 10, resilience: 12, maxKg: 60,   color: 0x2b3440, emissive: 0x000000, desc: '軽くて強い本格派' },
+  { id: 'yunagi',   name: '夕凪の竿',     price: 1200,  level: 5,  luck: 35,  lure: 28, control: 14, resilience: 16, maxKg: 90,   color: 0xe8875a, emissive: 0x5e2a10, desc: '夕焼け色にほんのり光る。アタリが早い' },
+  { id: 'sky',      name: '水色の竿',     price: 2000,  level: 7,  luck: 45,  lure: 35, control: 18, resilience: 22, maxKg: 150,  color: 0x55d6f5, emissive: 0x1a6b84, desc: '水色に光る、桟橋の憧れ' },
+  { id: 'coral',    name: '珊瑚の竿',     price: 3500,  level: 8,  luck: 60,  lure: 40, control: 24, resilience: 28, maxKg: 250,  color: 0xff8fa3, emissive: 0x7d2440, desc: '珊瑚色に光る南国の竿。粘り強い' },
+  { id: 'kuma',     name: '伝説のクマ竿', price: 5000,  level: 10, luck: 80,  lure: 50, control: 28, resilience: 35, maxKg: 999,  color: 0xffc93c, emissive: 0x8a5a00, desc: '金色に輝く伝説の一本' },
+  { id: 'stardust', name: '星屑の竿',     price: 8000,  level: 11, luck: 95,  lure: 55, control: 34, resilience: 42, maxKg: 600,  color: 0x9fe8ff, emissive: 0x2a5a9a, desc: '星屑をまとって瞬く深海の竿' },
+  { id: 'volcano',  name: '火山の竿',     price: 15000, level: 14, luck: 120, lure: 65, control: 40, resilience: 50, maxKg: 1500, color: 0xe0503c, emissive: 0x7d1a08, desc: '溶岩の熱を宿す最強の竿' },
 ];
 const rodById = (id) => RODS.find((r) => r.id === id) || RODS[0];
-// 船カタログ（サーバーと同一。安い船は遅く、高い船は速い）
-const BOATS = [
-  { id: 'woodboat', icon: '🛶', name: '木のボート',     price: 500,  speed: 4.2,  color: 0x9a6b42, accent: 0xf5f0e0, desc: 'のんびり帆走。隣の島まで約19秒' },
-  { id: 'motor',    icon: '🚤', name: 'モーターボート', price: 2000, speed: 8,    color: 0xe0503c, accent: 0xf5f7f8, desc: 'エンジンでぐんぐん進む。隣の島まで約10秒' },
-  { id: 'jet',      icon: '🛥', name: '水色ジェット',   price: 6000, speed: 12.5, color: 0x55D6F5, accent: 0x0b2b38, desc: '水色に光る高速艇。隣の島まで約6秒' },
+// 船カタログ（安い船は遅く、高い船は速い）
+let BOATS = [
+  { id: 'woodboat',  icon: '🛶', name: '木のボート',     price: 500,   level: 1,  speed: 4.2,  color: 0x9a6b42, accent: 0xf5f0e0, emissive: 0x000000, desc: 'のんびり帆走。隣の島まで約19秒' },
+  { id: 'motor',     icon: '🚤', name: 'モーターボート', price: 2000,  level: 1,  speed: 8,    color: 0xe0503c, accent: 0xf5f7f8, emissive: 0x000000, desc: 'エンジンでぐんぐん進む。隣の島まで約10秒' },
+  { id: 'coralcat',  icon: '⛵', name: '珊瑚カタマラン', price: 4000,  level: 8,  speed: 10.5, color: 0xff8fa3, accent: 0xffffff, emissive: 0x000000, desc: '双胴で安定した南国の船（珊瑚島限定）' },
+  { id: 'jet',       icon: '🛥', name: '水色ジェット',   price: 6000,  level: 1,  speed: 12.5, color: 0x55d6f5, accent: 0x0b2b38, emissive: 0x1a6b84, desc: '水色に光る高速艇。隣の島まで約6秒' },
+  { id: 'staryacht', icon: '⛵', name: '星屑ヨット',     price: 9000,  level: 6,  speed: 14,   color: 0x3a3f7d, accent: 0x9fe8ff, emissive: 0x2a5a9a, desc: '星屑に光る夜のヨット（星屑島限定）' },
+  { id: 'lavajet',   icon: '🚀', name: '溶岩ジェット',   price: 12000, level: 12, speed: 16,   color: 0xb83a2f, accent: 0xffd166, emissive: 0x7d1a08, desc: '溶岩色の最速艇（火山島限定）' },
 ];
 const boatById = (id) => BOATS.find((b) => b.id === id) || null;
-const BAITS = [
-  { id: 'worm',   icon: '🪱', name: 'ミミズ',       price: 10, luck: 10, lure: 0,  resilience: 0,  desc: 'Luck+10（レア魚が出やすい）' },
-  { id: 'shrimp', icon: '🦐', name: 'エビ',         price: 25, luck: 0,  lure: 15, resilience: 0,  desc: 'Lure+15（アタリが早い）' },
-  { id: 'squid',  icon: '🦑', name: 'イカの切り身', price: 60, luck: 25, lure: 0,  resilience: 10, desc: 'Luck+25・粘り+10' },
+let BAITS = [
+  { id: 'worm',        icon: '🪱', name: 'ミミズ',           price: 10,  level: 1,  luck: 10, lure: 0,  resilience: 0,  desc: 'Luck+10（レア魚が出やすい）' },
+  { id: 'shrimp',      icon: '🦐', name: 'エビ',             price: 25,  level: 1,  luck: 0,  lure: 15, resilience: 0,  desc: 'Lure+15（アタリが早い）' },
+  { id: 'ami',         icon: '🦐', name: '夕凪アミ',         price: 30,  level: 3,  luck: 15, lure: 20, resilience: 0,  desc: 'Luck+15・Lure+20（夕凪島限定）' },
+  { id: 'squid',       icon: '🦑', name: 'イカの切り身',     price: 60,  level: 1,  luck: 25, lure: 0,  resilience: 10, desc: 'Luck+25・粘り+10' },
+  { id: 'coralshrimp', icon: '🦐', name: 'サンゴエビ',       price: 50,  level: 8,  luck: 20, lure: 30, resilience: 5,  desc: 'Luck+20・Lure+30・粘り+5（珊瑚島限定）' },
+  { id: 'plankton',    icon: '✨', name: '星屑プランクトン', price: 60, level: 6,  luck: 40, lure: 10, resilience: 10, desc: 'Luck+40・Lure+10・粘り+10（星屑島限定）' },
+  { id: 'lavaworm',    icon: '🔥', name: '溶岩ミミズ',       price: 90, level: 12, luck: 55, lure: 15, resilience: 20, desc: 'Luck+55・Lure+15・粘り+20（火山島限定）' },
 ];
 const baitById = (id) => BAITS.find((b) => b.id === id) || null;
+// サーバーカタログを適用（色は数値化）。壊れた定義ではフォールバック維持
+function applyCatalog(catalog) {
+  const list = (v) => (Array.isArray(v) && v.length
+    && v.every((x) => x && typeof x.id === 'string' && typeof x.name === 'string')) ? v : null;
+  const rods = list(catalog.rods);
+  const boats = list(catalog.boats);
+  const baits = list(catalog.baits);
+  if (rods) RODS = rods.map((r) => ({ ...r, color: hexNum(r.color, 0x5b4632), emissive: hexNum(r.emissive, 0) }));
+  if (boats) BOATS = boats.map((b) => ({
+    ...b, color: hexNum(b.color, 0x9a6b42), accent: hexNum(b.accent, 0xf5f0e0),
+    emissive: hexNum(b.emissive, 0),
+  }));
+  if (baits) BAITS = baits;
+}
+// その商品を販売している島（「○○島で買えるよ」表示用）
+function soldAtNames(kind, itemId) {
+  const key = kind === 'rod' ? 'rods' : kind === 'bait' ? 'baits' : 'boats';
+  return ISLANDS.filter((i) => i.shop && i.shop[key].includes(itemId)).map((i) => i.name);
+}
 const BAG_MAX = 40;
 const islandById = (id) => ISLANDS.find((i) => i.id === id) || ISLANDS[0];
 const MERCHANT_LOCAL = { x: -11, z: 21.0, talkDist: 3.6 };
@@ -982,7 +1029,7 @@ function defaultSave() {
   return {
     version: 2, coins: 0, xp: 0, level: 1, count: 0,
     ownedRods: ['wood'], rodId: 'wood',
-    baitStock: { worm: 0, shrimp: 0, squid: 0 }, baitId: null,
+    baitStock: {}, baitId: null,
     ownedBoats: [], boatId: null,
     bag: [], book: {}, updatedAt: 0,
   };
@@ -991,7 +1038,7 @@ function defaultSave() {
 function normalizeSave(raw) {
   const d = Object.assign(defaultSave(),
     (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {});
-  d.baitStock = Object.assign({ worm: 0, shrimp: 0, squid: 0 },
+  d.baitStock = Object.assign(Object.fromEntries(BAITS.map((b) => [b.id, 0])),
     (d.baitStock && typeof d.baitStock === 'object') ? d.baitStock : {});
   if (!Array.isArray(d.ownedRods) || !d.ownedRods.includes('wood')) d.ownedRods = ['wood'];
   if (!d.ownedRods.includes(d.rodId)) d.rodId = 'wood';
@@ -1915,7 +1962,7 @@ function buildBoatMesh(boatId) {
   const boat = boatById(boatId) || BOATS[0];
   const g = new THREE.Group();
   const mat = (c, e) => new THREE.MeshLambertMaterial({ color: c, emissive: e || 0x000000 });
-  const hullMat = mat(boat.color, boat.id === 'jet' ? 0x1a6b84 : 0x000000);
+  const hullMat = mat(boat.color, boat.emissive || 0x000000);
   const accentMat = mat(boat.accent);
   const hull = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 3.1), hullMat);
   hull.position.y = 0.05; hull.castShadow = true;
@@ -1933,7 +1980,36 @@ function buildBoatMesh(boatId) {
   const seat = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.32, 0.4), accentMat);
   seat.position.set(0, 0.5, 0.75);
   g.add(seat);
-  if (boat.id === 'woodboat') {
+  if (boat.id === 'coralcat') {
+    // 双胴：左右に細い船体を足す
+    for (const dx of [-0.85, 0.85]) {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.5, 3.4), hullMat);
+      side.position.set(dx, -0.05, 0);
+      side.castShadow = true;
+      g.add(side);
+    }
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.4, 8), mat(0x8a6238));
+    mast.position.set(0, 1.55, -0.4);
+    g.add(mast);
+    const sail = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.9, 4), mat(0xffffff));
+    sail.position.set(0, 1.7, -0.32);
+    sail.scale.set(0.08, 1, 1);
+    sail.rotation.y = Math.PI / 4;
+    g.add(sail);
+  } else if (boat.id === 'staryacht') {
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.8, 8), mat(0x3d3350));
+    mast.position.set(0, 1.75, -0.5);
+    g.add(mast);
+    const sail = new THREE.Mesh(new THREE.ConeGeometry(1.0, 2.2, 4),
+      mat(0x9fe8ff, 0x2a5a9a));
+    sail.position.set(0, 1.9, -0.42);
+    sail.scale.set(0.08, 1, 1);
+    sail.rotation.y = Math.PI / 4;
+    g.add(sail);
+    const glow = new THREE.PointLight(0x9fe8ff, 5, 7);
+    glow.position.y = 0.7;
+    g.add(glow);
+  } else if (boat.id === 'woodboat') {
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.6, 8), mat(0x77522f));
     mast.position.set(0, 1.65, -0.5);
     g.add(mast);
@@ -1953,14 +2029,14 @@ function buildBoatMesh(boatId) {
     g.add(shield);
   } else {
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.14, 3.0),
-      new THREE.MeshBasicMaterial({ color: 0xbdf3ff }));
+      new THREE.MeshBasicMaterial({ color: boat.accent }));
     stripe.position.y = 0.22;
     g.add(stripe);
     const fin = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.9, 4), hullMat);
     fin.position.set(0, 0.85, 1.35);
     fin.scale.set(0.18, 1, 1);
     g.add(fin);
-    const glow = new THREE.PointLight(0x55D6F5, 5, 7);
+    const glow = new THREE.PointLight(boat.color, 5, 7);
     glow.position.y = 0.7;
     g.add(glow);
   }
@@ -2822,8 +2898,8 @@ function catchFeedText(d) {
 }
 
 // ---- UI ----
-const ROD_SHORT = { wood: '木の竿', bamboo: '竹の竿', carbon: 'カーボン', sky: '水色の竿', kuma: 'クマ竿' };
-const BAIT_SHORT = { worm: 'ミミズ', shrimp: 'エビ', squid: 'イカ' };
+const ROD_SHORT = { wood: '木の竿', bamboo: '竹の竿', carbon: 'カーボン', yunagi: '夕凪の竿', sky: '水色の竿', coral: '珊瑚の竿', kuma: 'クマ竿', stardust: '星屑の竿', volcano: '火山の竿' };
+const BAIT_SHORT = { worm: 'ミミズ', shrimp: 'エビ', ami: '夕凪アミ', squid: 'イカ', coralshrimp: 'サンゴエビ', plankton: 'プランクトン', lavaworm: '溶岩ミミズ' };
 function updateChips() {
   $('lvchip').firstChild.textContent = `レベル ${save.level}`;
   $('xpfill').style.width = Math.min(100, save.xp / xpNeed(save.level) * 100) + '%';
@@ -3601,20 +3677,20 @@ function renderShop() {
     for (const rod of RODS) {
       const owned = save.ownedRods.includes(rod.id);
       const equipped = save.rodId === rod.id;
-      const soldHere = rod.islands.includes(shopIsland.id);
+      const soldHere = shopIsland.shop.rods.includes(rod.id);
       const locked = !owned && save.level < rod.level;
       const short = !owned && !locked && coinsNow() < rod.price;
       const nameNodes = [document.createTextNode(rod.name)];
       if (equipped) nameNodes.push(badge('装備中'));
       else if (owned) nameNodes.push(badge('所有済み', 'owned'));
-      else if (!soldHere) nameNodes.push(badge(`${rod.islands.map((id) => islandById(id).name).join('・')}で販売`, 'locked'));
+      else if (!soldHere) nameNodes.push(badge(`${soldAtNames('rod', rod.id).join('・')}で販売`, 'locked'));
       else if (locked) nameNodes.push(badge(`Lv${rod.level}で解放`, 'locked'));
       let action;
       if (equipped) action = { label: '装備中', disabled: true, cls: 'ghost' };
       else if (owned) action = { label: '装備する', onClick: () => equipRod(rod) };
       else if (!soldHere) action = {
         label: `🪙 ${rod.price.toLocaleString()}`,
-        disabled: true, cls: 'ghost', reason: `${rod.islands.map((id) => islandById(id).name).join('・')}で買えるよ`,
+        disabled: true, cls: 'ghost', reason: `${soldAtNames('rod', rod.id).join('・')}で買えるよ`,
       };
       else if (locked) action = {
         label: `🪙 ${rod.price.toLocaleString()}`,
@@ -3625,7 +3701,7 @@ function renderShop() {
         disabled: short, cls: 'gold',
         reason: short ? `あと ${(rod.price - coinsNow()).toLocaleString()} コイン足りない` : null,
         onClick: async () => {
-          if (coinsNow() < rod.price || save.level < rod.level || !rod.islands.includes(shopIsland.id)) return;
+          if (coinsNow() < rod.price || save.level < rod.level || !shopIsland.shop.rods.includes(rod.id)) return;
           if (account.user) {
             try {
               await walletTrade('/api/wallet/buy',
@@ -3649,7 +3725,7 @@ function renderShop() {
         chips: [
           ['Luck', rod.luck],
           ['Lure', rod.lure],
-          ['バー幅', `${Math.round(Math.min(0.45, 0.30 + rod.control * 0.006) * 100)}%`],
+          ['バー幅', `${Math.round(Math.min(0.34, 0.255 + rod.control * 0.002) * 100)}%`],
           ['粘り', rod.resilience],
           ['耐荷重', `${rod.maxKg}kg`],
         ],
@@ -3657,23 +3733,37 @@ function renderShop() {
       }));
     }
   } else if (shopTab === 'boats') {
-    box.appendChild(sectionTitle('⛵ 船', '安い船は遅く、高い船は速い。桟橋の船着き場から出航できる'));
+    box.appendChild(sectionTitle('⛵ 船',
+      `${shopIsland.name}で買える船だけ購入できるよ（安い船は遅く、高い船は速い）`));
     for (const boat of BOATS) {
       const owned = save.ownedBoats.includes(boat.id);
       const selected = save.boatId === boat.id;
-      const short = !owned && coinsNow() < boat.price;
+      const soldHere = shopIsland.shop.boats.includes(boat.id);
+      const locked = !owned && save.level < (boat.level || 1);
+      const short = !owned && !locked && coinsNow() < boat.price;
       const nameNodes = [document.createTextNode(boat.name)];
       if (selected) nameNodes.push(badge('選択中'));
       else if (owned) nameNodes.push(badge('所有済み', 'owned'));
+      else if (!soldHere) nameNodes.push(badge(`${soldAtNames('boat', boat.id).join('・')}で販売`, 'locked'));
+      else if (locked) nameNodes.push(badge(`Lv${boat.level}で解放`, 'locked'));
       let action;
       if (selected) action = { label: '選択中', disabled: true, cls: 'ghost' };
       else if (owned) action = { label: 'この船にする', onClick: () => selectBoat(boat) };
+      else if (!soldHere) action = {
+        label: `🪙 ${boat.price.toLocaleString()}`,
+        disabled: true, cls: 'ghost', reason: `${soldAtNames('boat', boat.id).join('・')}で買えるよ`,
+      };
+      else if (locked) action = {
+        label: `🪙 ${boat.price.toLocaleString()}`,
+        disabled: true, cls: 'ghost', reason: `Lv${boat.level}で解放`,
+      };
       else action = {
         label: `🪙 ${boat.price.toLocaleString()} で買う`,
         disabled: short, cls: 'gold',
         reason: short ? `あと ${(boat.price - coinsNow()).toLocaleString()} コイン足りない` : null,
         onClick: async () => {
-          if (coinsNow() < boat.price) return;
+          if (coinsNow() < boat.price || save.level < (boat.level || 1)
+              || !shopIsland.shop.boats.includes(boat.id)) return;
           if (account.user) {
             try {
               await walletTrade('/api/wallet/buy',
@@ -3699,25 +3789,37 @@ function renderShop() {
       }));
     }
   } else {
-    box.appendChild(sectionTitle('🪱 餌', '買った餌の装備はバッグから'));
+    box.appendChild(sectionTitle('🪱 餌',
+      `${shopIsland.name}で買える餌だけ購入できるよ（装備はバッグから）`));
     for (const bait of BAITS) {
       const n = save.baitStock[bait.id] || 0;
       const cost = bait.price * 5;
-      const short = coinsNow() < cost;
+      const soldHere = shopIsland.shop.baits.includes(bait.id);
+      const locked = save.level < (bait.level || 1);
+      const short = !locked && coinsNow() < cost;
       const nameNodes = [document.createTextNode(bait.name)];
       if (save.baitId === bait.id) nameNodes.push(badge('装備中'));
+      else if (!soldHere) nameNodes.push(badge(`${soldAtNames('bait', bait.id).join('・')}で販売`, 'locked'));
+      else if (locked) nameNodes.push(badge(`Lv${bait.level}で解放`, 'locked'));
       box.appendChild(makeCard({
         icon: bait.icon,
         equipped: save.baitId === bait.id,
         nameNodes,
         sub: `${bait.desc}。キャストごとに1個消費`,
         chips: [['在庫', `×${n}`], ['1個', `🪙 ${bait.price}`]],
-        action: {
+        action: !soldHere ? {
+          label: `5個 🪙 ${cost.toLocaleString()}`,
+          disabled: true, cls: 'ghost', reason: `${soldAtNames('bait', bait.id).join('・')}で買えるよ`,
+        } : locked ? {
+          label: `5個 🪙 ${cost.toLocaleString()}`,
+          disabled: true, cls: 'ghost', reason: `Lv${bait.level}で解放`,
+        } : {
           label: `5個 🪙 ${cost.toLocaleString()}`,
           disabled: short, cls: 'gold',
           reason: short ? `あと ${(cost - coinsNow()).toLocaleString()} コイン足りない` : null,
           onClick: async () => {
-            if (coinsNow() < cost) return;
+            if (coinsNow() < cost || save.level < (bait.level || 1)
+                || !shopIsland.shop.baits.includes(bait.id)) return;
             if (account.user) {
               try {
                 await walletTrade('/api/wallet/buy',
