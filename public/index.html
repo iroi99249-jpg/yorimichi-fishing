@@ -277,7 +277,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   /* ホットバー（下部中央のアイテムスロット） */
   #hotbar {
     position: fixed; left: 50%; transform: translateX(-50%);
-    bottom: calc(132px + env(safe-area-inset-bottom)); z-index: 23;
+    bottom: calc(176px + env(safe-area-inset-bottom)); z-index: 23;
     display: flex; gap: 5px; pointer-events: none;
     transition: opacity .2s;
   }
@@ -303,8 +303,8 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     text-shadow: 0 1px 3px rgba(0,0,0,.8);
   }
   @media (pointer: coarse) {
-    /* ホットバーはスティック(上端≈下から146px)とアクション群の上に置く */
-    #hotbar { bottom: calc(158px + env(safe-area-inset-bottom)); }
+    /* ホットバーはスティックとアクション群（レベル表示・ヒント込み）の上に置く */
+    #hotbar { bottom: calc(192px + env(safe-area-inset-bottom)); }
   }
   /* キャストパワー */
   #powerwrap { width: 100%; padding: 8px 12px; display: none; }
@@ -343,7 +343,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   /* 商人と話すボタン */
   #talkbtn {
     position: fixed; left: 50%; transform: translateX(-50%);
-    bottom: calc(206px + env(safe-area-inset-bottom)); z-index: 24;
+    bottom: calc(244px + env(safe-area-inset-bottom)); z-index: 24;
     display: none; cursor: pointer; font-family: inherit;
     background: #FFD166; color: #4a3200; font-size: 16px; font-weight: 900;
     padding: 12px 26px; border-radius: 999px; border: none;
@@ -352,7 +352,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   #talkbtn.show { display: block; }
   @media (pointer: coarse) {
     #talkbtn { left: auto; right: calc(14px + env(safe-area-inset-right)); transform: none;
-      bottom: calc(230px + env(safe-area-inset-bottom)); }
+      bottom: calc(264px + env(safe-area-inset-bottom)); }
   }
   /* レベルアップ演出 */
   #levelup {
@@ -1250,7 +1250,7 @@ function createAvatar(player) {
   const armL = mkArm(-0.42);
   armL.rotation.z = 0.22;
   const armR = mkArm(0.42);
-  armR.rotation.x = -0.85; armR.rotation.z = -0.18;
+  armR.rotation.x = 0.85; armR.rotation.z = -0.18;
   // 竿（ピボットを手元に）
   const rodPivot = new THREE.Group();
   rodPivot.position.set(0.5, 1.18, -0.42);
@@ -2710,7 +2710,7 @@ function animate() {
     av.armL.rotation.x = -swing * 0.8;
     // 右腕は竿を持つ。歩行中は少しだけ振り、釣り中は前に構える
     const fishingPose = av.state !== 'idle';
-    const armRTargetX = fishingPose ? -0.95 : -0.55 + swing * 0.35;
+    const armRTargetX = fishingPose ? 0.95 : 0.55 + swing * 0.2;
     av.armR.rotation.x += (armRTargetX - av.armR.rotation.x) * Math.min(1, dt * 8);
     av.group.position.x = av.x;
     av.group.position.z = av.z;
@@ -2718,7 +2718,7 @@ function animate() {
       + Math.abs(Math.sin(av.walkPhase)) * 0.09 * av.speedSm
       + (walking ? 0 : Math.sin(t * 1.8 + av.phase) * 0.02);
     av.group.rotation.y = av.rotY;
-    av.group.rotation.x = av.speedSm * 0.07; // 走ると少し前傾
+    av.group.rotation.x = -av.speedSm * 0.07; // 走ると少し前傾（前方は-z）
 
     // 竿の動き（状態別）
     let rodTarget = -0.85 + Math.sin(t * 1.6 + av.phase) * 0.05;
