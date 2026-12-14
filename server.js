@@ -703,8 +703,7 @@ const server = http.createServer(async (req, res) => {
         const em = String(err && err.message || '');
         const m = /db http (\d+)/.exec(em);
         if (m) return fail('db' + m[1]);
-        const slug = em.replace(/^db sql\s*/, '').replace(/[^a-zA-Z0-9]+/g, '-').slice(0, 40);
-        return fail(slug ? 'db-' + slug : 'db');
+        return fail(em.startsWith('db sql') ? 'db-sql' : 'db');
       }
     }
 
