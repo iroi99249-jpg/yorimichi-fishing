@@ -390,10 +390,10 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   }
   .sectiontitle {
     font-size: 16px; font-weight: 900; margin: 16px 2px 8px;
-    display: flex; align-items: center; gap: 8px;
+    display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap;
   }
   .sectiontitle:first-child { margin-top: 2px; }
-  .sectiontitle .note { font-size: 12.5px; font-weight: 700; opacity: .85; }
+  .sectiontitle .note { font-size: 12.5px; font-weight: 700; opacity: .85; flex-basis: 100%; }
   .card {
     display: flex; align-items: center; gap: 12px; padding: 12px;
     background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16);
@@ -1250,10 +1250,10 @@ function createAvatar(player) {
   const armL = mkArm(-0.42);
   armL.rotation.z = 0.22;
   const armR = mkArm(0.42);
-  armR.rotation.x = 0.85; armR.rotation.z = -0.18;
+  armR.rotation.x = 1.0; armR.rotation.z = -0.18;
   // 竿（ピボットを手元に）
   const rodPivot = new THREE.Group();
-  rodPivot.position.set(0.5, 1.18, -0.42);
+  rodPivot.position.set(0.48, 1.02, -0.48);
   const rodMat = new THREE.MeshPhongMaterial({ color: 0x5b4632, shininess: 60 });
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.035, 3.0, 6), rodMat);
   rod.position.y = 1.5;
@@ -2484,9 +2484,7 @@ function renderBag() {
   const box = $('bagcontent');
   box.innerHTML = '';
   renderStats($('bagstats'));
-  $('bagmsg').textContent = nearMerchant()
-    ? '商人まるの近くにいるよ。下の魚はお店で売れる'
-    : '魚の売却は広場の商人まるの近くでできるよ';
+  $('bagmsg').textContent = '魚はショップタブ（ホットバー4）から売れるよ';
 
   // 餌セクション（装備はここから）
   box.appendChild(sectionTitle('🪱 餌', '装備する餌を選んでね（キャストごとに1個消費）'));
@@ -2710,7 +2708,7 @@ function animate() {
     av.armL.rotation.x = -swing * 0.8;
     // 右腕は竿を持つ。歩行中は少しだけ振り、釣り中は前に構える
     const fishingPose = av.state !== 'idle';
-    const armRTargetX = fishingPose ? 0.95 : 0.55 + swing * 0.2;
+    const armRTargetX = fishingPose ? 1.15 : 1.0 + swing * 0.15;
     av.armR.rotation.x += (armRTargetX - av.armR.rotation.x) * Math.min(1, dt * 8);
     av.group.position.x = av.x;
     av.group.position.z = av.z;
