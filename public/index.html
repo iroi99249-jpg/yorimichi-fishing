@@ -27,64 +27,135 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   #scene { position: fixed; inset: 0; }
   #scene canvas { display: block; }
   .glass {
-    background: rgba(17, 21, 28, 0.55);
-    border: 1px solid rgba(255,255,255,0.18);
-    border-radius: 14px;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    box-shadow: 0 4px 18px rgba(0,0,0,0.25);
+    background: rgba(10, 14, 20, 0.72);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 8px;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    box-shadow: 0 4px 18px rgba(0,0,0,0.3);
   }
-  /* 上部バー */
+  /* 上部HUD: 左=チャットボタン / 中央=コンパス+タブ / 右=人数・音 */
   #topbar {
-    position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px;
-    display: flex; align-items: center; gap: 8px; padding: 6px 10px; z-index: 20;
+    position: fixed; top: calc(6px + env(safe-area-inset-top)); left: 10px; right: 10px;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 8px; z-index: 20;
     pointer-events: none;
   }
-  #topbar .title { font-weight: 800; font-size: 15px; letter-spacing: .04em; white-space: nowrap; }
-  #topbar .spacer { flex: 1; }
+  #topleft { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  #topbar .title {
+    font-weight: 900; font-size: 15px; letter-spacing: .04em; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 5px rgba(0,0,0,.65);
+  }
+  #topright { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  #topcenter { width: min(340px, 52vw); display: flex; flex-direction: column; align-items: stretch; }
   .chip {
-    background: rgba(255,255,255,0.12); border-radius: 999px; padding: 3px 10px;
-    font-size: 13px; font-weight: 700; white-space: nowrap;
+    background: rgba(10,14,20,0.72); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 6px; padding: 5px 9px;
+    font-size: 13px; font-weight: 800; white-space: nowrap;
   }
   .iconbtn {
-    pointer-events: auto; border: 1px solid rgba(255,255,255,0.25); cursor: pointer;
-    background: rgba(255,255,255,0.12); color: #fff; border-radius: 999px;
-    padding: 4px 12px; font-size: 13px; font-weight: 700; font-family: inherit;
+    pointer-events: auto; border: 1px solid rgba(255,255,255,0.22); cursor: pointer;
+    background: rgba(10,14,20,0.72); color: #fff; border-radius: 6px;
+    padding: 5px 10px; font-size: 13px; font-weight: 800; font-family: inherit;
   }
   .iconbtn:active { transform: scale(0.95); }
-  /* 釣果フィード */
+  .hudhidden { display: none !important; }
+  /* コンパス */
+  #compass {
+    position: relative; height: 24px; overflow: hidden; pointer-events: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+  }
+  #compassstrip {
+    position: absolute; left: 50%; top: 0; height: 100%; display: flex; will-change: transform;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,0.4) 0 1px, transparent 1px 14px);
+    background-size: 14px 6px; background-repeat: repeat-x; background-position: 0 100%;
+  }
+  .compasslabel {
+    flex: 0 0 56px; width: 56px; text-align: center; font-size: 13px; font-weight: 900;
+    color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.8); line-height: 18px;
+  }
+  .compasslabel.north { color: #FFD166; }
+  #compassmarker {
+    position: absolute; left: 50%; top: 13px; transform: translateX(-50%);
+    color: #55D6F5; font-size: 10px; line-height: 1; text-shadow: 0 1px 4px rgba(0,0,0,.8);
+  }
+  /* 上部タブ */
+  #toptabs {
+    display: flex; pointer-events: auto; overflow: hidden; border-radius: 6px;
+    background: rgba(10,14,20,0.72); border: 1px solid rgba(255,255,255,0.16);
+  }
+  #toptabs button {
+    flex: 1; border: none; border-bottom: 3px solid transparent; cursor: pointer;
+    background: transparent; color: #fff; font-family: inherit;
+    font-size: 14px; font-weight: 900; padding: 7px 2px 5px; white-space: nowrap;
+  }
+  #toptabs button + button { border-left: 1px solid rgba(255,255,255,0.14); }
+  #toptabs button.sel { color: #55D6F5; border-bottom-color: #55D6F5; }
+  #toptabs button:active { background: rgba(255,255,255,0.1); }
+  /* チャット開閉ボタン */
+  #chattoggle {
+    position: relative; pointer-events: auto; cursor: pointer; font-family: inherit;
+    width: 46px; height: 40px; border-radius: 8px; font-size: 20px;
+    background: rgba(10,14,20,0.72); color: #fff; border: 1px solid rgba(255,255,255,0.22);
+  }
+  #chattoggle:active { transform: scale(0.94); }
+  #chatbadge {
+    position: absolute; top: -6px; right: -6px; min-width: 19px; height: 19px;
+    padding: 0 5px; border-radius: 999px; background: #2f9df4; color: #fff;
+    font-size: 11px; font-weight: 900; line-height: 19px; text-align: center;
+    border: 2px solid rgba(10,14,20,0.85);
+  }
+  #chatbadge.hidden { display: none; }
+  /* お知らせ（釣果フィード）: タブの下に枠なしアナウンス風 */
   #feed {
-    position: fixed; top: calc(58px + env(safe-area-inset-top)); right: 10px; z-index: 15;
-    display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: min(70vw, 340px);
-    pointer-events: none;
+    position: fixed; top: calc(80px + env(safe-area-inset-top)); left: 50%;
+    transform: translateX(-50%); z-index: 15; width: min(560px, 62vw);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    pointer-events: none; text-align: center;
   }
   #feed .line {
-    padding: 4px 10px; font-size: 12.5px; font-weight: 600;
+    font-size: 14.5px; font-weight: 900; color: #fff; line-height: 1.4;
+    text-shadow: 0 1px 3px rgba(0,0,0,.9), 0 0 10px rgba(0,0,0,.55);
     animation: feedin .25s ease-out;
   }
   #feed .line.fading { opacity: 0; transition: opacity 1s; }
-  @keyframes feedin { from { transform: translateX(8px); opacity: 0; } to { transform: none; opacity: 1; } }
-  /* チャット（左上。移動スティックや釣りボタンと重ならない） */
-  #chatbox {
-    position: fixed; left: 10px; top: calc(58px + env(safe-area-inset-top)); z-index: 20;
-    width: min(300px, 72vw); padding: 7px;
+  @keyframes feedin { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* 左側スタック: チャット（開閉）＋目標トラッカー */
+  #leftstack {
+    position: fixed; left: 10px; top: calc(166px + env(safe-area-inset-top)); z-index: 20;
+    display: flex; flex-direction: column; gap: 12px; align-items: flex-start;
+    pointer-events: none;
   }
+  #chatbox {
+    width: min(300px, 72vw); padding: 7px; pointer-events: auto;
+  }
+  #chatbox.closed { display: none; }
+  #objective {
+    width: min(230px, 56vw); padding: 7px 10px 8px; border-radius: 8px;
+    background: rgba(10,14,20,0.45); color: #fff;
+    text-shadow: 0 1px 4px rgba(0,0,0,.8);
+  }
+  #objective .objhead {
+    font-size: 14px; font-weight: 900; padding-bottom: 4px; margin-bottom: 5px;
+    border-bottom: 2px solid rgba(255,255,255,0.85);
+  }
+  #objective .objbody { font-size: 13px; font-weight: 800; line-height: 1.5; }
   #chatlog { max-height: 72px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; margin-bottom: 5px; }
   #chatlog .msg { font-size: 12.5px; line-height: 1.35; word-break: break-all; }
   #chatlog .msg b { margin-right: 5px; }
   #chatrow { display: flex; gap: 5px; }
   #chatinput {
-    flex: 1; min-width: 0; border: 1px solid rgba(255,255,255,0.3); border-radius: 9px;
+    flex: 1; min-width: 0; border: 1px solid rgba(255,255,255,0.3); border-radius: 6px;
     background: rgba(255,255,255,0.92); color: #14202b; padding: 6px 10px; font-size: 16px;
     font-family: inherit; user-select: text; -webkit-user-select: text;
   }
   #chatsend {
-    border: none; border-radius: 9px; background: #55D6F5; color: #0b2b38;
+    border: none; border-radius: 6px; background: #55D6F5; color: #0b2b38;
     font-weight: 800; padding: 0 13px; cursor: pointer; font-family: inherit; font-size: 13px;
   }
   #stamps { display: flex; gap: 4px; margin-bottom: 5px; }
   #stamps button {
     flex: 1; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.1);
-    border-radius: 8px; font-size: 15px; padding: 2px 0; cursor: pointer;
+    border-radius: 6px; font-size: 15px; padding: 2px 0; cursor: pointer;
   }
   #stamps button:active { transform: scale(1.15); }
   /* アクションボタンとゲージ */
@@ -96,8 +167,8 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   }
   #hint {
     font-size: 13px; font-weight: 700; text-align: center;
-    background: rgba(17,21,28,0.55); border: 1px solid rgba(255,255,255,0.16);
-    border-radius: 999px; padding: 5px 14px;
+    background: rgba(10,14,20,0.72); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 8px; padding: 5px 14px;
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   }
   #hint:empty { display: none; }
@@ -107,7 +178,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   #actionbtn {
     pointer-events: auto; border: none; cursor: pointer; font-family: inherit;
     background: #55D6F5; color: #0b2b38; font-size: 21px; font-weight: 900;
-    padding: 16px 44px; border-radius: 999px; min-width: min(320px, 80vw);
+    padding: 16px 44px; border-radius: 10px; min-width: min(320px, 80vw);
     box-shadow: 0 6px 24px rgba(85,214,245,0.45), inset 0 -3px 0 rgba(0,0,0,0.15);
     touch-action: none;
   }
@@ -122,7 +193,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 22;
     width: 128px; height: 128px; border-radius: 50%;
     border: 1px solid rgba(255,255,255,0.35);
-    background: rgba(17,21,28,0.42);
+    background: rgba(10,14,20,0.5);
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
     touch-action: none; display: none;
   }
@@ -145,7 +216,8 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     }
     #hint { text-align: center; }
     #actionbtn { min-width: 0; width: 100%; padding: 15px 10px; }
-    #baitchip { width: 100%; }
+    #feed { width: min(560px, 66vw); }
+    #leftstack { top: calc(172px + env(safe-area-inset-top)); }
   }
   /* 結果カード */
   #result {
@@ -189,19 +261,51 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   .closebtn { margin-top: 14px; }
   #loaderror { color: #FFB3C1; font-weight: 700; }
 
-  /* レベル・XP・バッグ・餌 */
-  #lvchip { display: flex; align-items: center; gap: 6px; }
-  #xpbar { width: 52px; height: 7px; border-radius: 999px; background: rgba(255,255,255,0.22); overflow: hidden; }
+  /* 右下ステータス（レベル・コイン）。アクション群の最上段に置く */
+  #statusbox {
+    display: flex; align-items: center; justify-content: flex-end; gap: 14px;
+    font-weight: 900; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.85);
+    pointer-events: none; padding-right: 2px;
+  }
+  #lvchip { display: flex; align-items: center; gap: 7px; font-size: 16px; white-space: nowrap; }
+  #coinchip { font-size: 16px; white-space: nowrap; }
+  #xpbar { width: 52px; height: 7px; border-radius: 999px; background: rgba(10,14,20,0.55); overflow: hidden; }
   #xpfill { height: 100%; width: 0%; background: #8CE99A; border-radius: 999px; transition: width .3s; }
   #bagbtn { pointer-events: auto; }
-  /* 装備中餌の表示（タップでバッグ。装備変更はバッグから） */
-  #baitchip {
-    pointer-events: auto; border: 1px solid rgba(255,255,255,0.3); cursor: pointer;
-    font-family: inherit; background: rgba(17,21,28,0.62); color: #fff;
-    border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 800;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  /* 装備中餌はホットバーのスロット5に統合。旧チップは表示しない（IDは維持） */
+  #baitchip { display: none; }
+  /* ホットバー（下部中央のアイテムスロット） */
+  #hotbar {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(132px + env(safe-area-inset-bottom)); z-index: 23;
+    display: flex; gap: 5px; pointer-events: none;
+    transition: opacity .2s;
   }
-  #baitchip:active { transform: scale(0.96); }
+  #hotbar.fishing { opacity: 0; pointer-events: none !important; }
+  #hotbar.fishing .hotslot { pointer-events: none; }
+  .hotslot {
+    position: relative; pointer-events: auto; cursor: pointer; font-family: inherit;
+    width: 54px; height: 58px; padding: 3px 2px 2px; border-radius: 6px;
+    background: rgba(10,14,20,0.72); color: #fff;
+    border: 2px solid rgba(255,255,255,0.28);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  }
+  .hotslot.sel { border-color: #FFD166; box-shadow: 0 0 0 1px rgba(255,209,102,0.55), 0 4px 14px rgba(0,0,0,0.35); }
+  .hotslot:active { transform: scale(0.94); }
+  .hotnum {
+    position: absolute; top: 2px; left: 5px; font-size: 10px; font-weight: 900;
+    color: rgba(255,255,255,0.85); text-shadow: 0 1px 3px rgba(0,0,0,.8);
+  }
+  .hoticon { font-size: 21px; line-height: 1.15; }
+  .hotname {
+    font-size: 10px; font-weight: 900; line-height: 1.15; max-width: 100%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    text-shadow: 0 1px 3px rgba(0,0,0,.8);
+  }
+  @media (pointer: coarse) {
+    /* ホットバーはスティック(上端≈下から146px)とアクション群の上に置く */
+    #hotbar { bottom: calc(158px + env(safe-area-inset-bottom)); }
+  }
   /* キャストパワー */
   #powerwrap { width: 100%; padding: 8px 12px; display: none; }
   #powerwrap.show { display: block; }
@@ -239,7 +343,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   /* 商人と話すボタン */
   #talkbtn {
     position: fixed; left: 50%; transform: translateX(-50%);
-    bottom: calc(104px + env(safe-area-inset-bottom)); z-index: 24;
+    bottom: calc(206px + env(safe-area-inset-bottom)); z-index: 24;
     display: none; cursor: pointer; font-family: inherit;
     background: #FFD166; color: #4a3200; font-size: 16px; font-weight: 900;
     padding: 12px 26px; border-radius: 999px; border: none;
@@ -248,7 +352,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   #talkbtn.show { display: block; }
   @media (pointer: coarse) {
     #talkbtn { left: auto; right: calc(14px + env(safe-area-inset-right)); transform: none;
-      bottom: calc(118px + env(safe-area-inset-bottom)); }
+      bottom: calc(230px + env(safe-area-inset-bottom)); }
   }
   /* レベルアップ演出 */
   #levelup {
@@ -349,48 +453,72 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   @media (max-width: 640px) {
     #topbar .title { display: none; }
     #chatlog { max-height: 58px; }
-    #actionbtn { font-size: 19px; padding: 15px 30px; }
-    #feed { top: calc(50px + env(safe-area-inset-top)); }
+    #actionbtn { font-size: 19px; }
     .panel.wide { padding: 14px 12px 16px; }
     .card { gap: 9px; padding: 11px 10px; }
     .card .icon { flex-basis: 44px; width: 44px; height: 44px; font-size: 23px; }
     .shopbtn { min-width: 106px; padding: 11px 12px; font-size: 14px; }
-    #xpbar { width: 26px; }
-    .chip { padding: 2px 5px; font-size: 11px; }
-    #topbar { gap: 4px; padding: 6px 6px; }
-    .iconbtn { padding: 3px 7px; font-size: 11.5px; }
+    #xpbar { width: 34px; }
+    .chip { padding: 4px 6px; font-size: 11.5px; }
+    #topbar { gap: 5px; left: 8px; right: 8px; }
+    .iconbtn { padding: 4px 7px; font-size: 12px; }
+    #toptabs button { font-size: 13px; padding: 6px 1px 4px; }
+    #feed .line { font-size: 13.5px; }
+    #lvchip, #coinchip { font-size: 15px; }
+    .hotslot { width: 52px; height: 56px; }
   }
 </style>
 </head>
 <body>
 <div id="scene"></div>
 
-<div id="topbar" class="glass">
-  <span class="title">🎣 よりみち釣り桟橋</span>
-  <span class="chip" id="lvchip">Lv1<span id="xpbar"><span id="xpfill" style="display:block"></span></span></span>
-  <span class="chip" id="coinchip">🪙 0</span>
-  <button class="iconbtn" id="bagbtn">🎒 0/40</button>
-  <span class="spacer"></span>
-  <span class="chip" id="peoplechip">👥 0人</span>
-  <button class="iconbtn" id="bookbtn">図鑑</button>
-  <button class="iconbtn" id="mutebtn">🔊</button>
-  <button class="iconbtn" id="helpbtn">？</button>
+<div id="topbar">
+  <div id="topleft">
+    <button id="chattoggle" title="チャットを開く／閉じる" aria-label="チャットを開く／閉じる">💬<span id="chatbadge" class="hidden">0</span></button>
+    <span class="title">🎣 よりみち釣り桟橋</span>
+  </div>
+  <div id="topcenter">
+    <div id="compass" aria-hidden="true"><div id="compassstrip"></div><div id="compassmarker">▼</div></div>
+    <nav id="toptabs">
+      <button data-toptab="shop">ショップ</button>
+      <button data-toptab="menu" class="sel">メニュー</button>
+      <button data-toptab="book">図鑑</button>
+    </nav>
+  </div>
+  <div id="topright">
+    <span class="chip" id="peoplechip">👥 0人</span>
+    <button class="iconbtn" id="mutebtn">🔊</button>
+    <!-- 旧ボタンはタブ／ホットバーへ統合。IDはJS互換のため残す -->
+    <button class="iconbtn hudhidden" id="bagbtn">🎒 0/40</button>
+    <button class="iconbtn hudhidden" id="bookbtn">図鑑</button>
+    <button class="iconbtn hudhidden" id="helpbtn">？</button>
+  </div>
 </div>
 
 <div id="feed"></div>
 
-<div id="chatbox" class="glass">
-  <div id="stamps"></div>
-  <div id="chatlog"></div>
-  <div id="chatrow">
-    <input id="chatinput" maxlength="80" placeholder="チャット…" autocomplete="off">
-    <button id="chatsend">送信</button>
+<div id="leftstack">
+  <div id="chatbox" class="glass">
+    <div id="stamps"></div>
+    <div id="chatlog"></div>
+    <div id="chatrow">
+      <input id="chatinput" maxlength="80" placeholder="チャット…" autocomplete="off">
+      <button id="chatsend">送信</button>
+    </div>
+  </div>
+  <div id="objective">
+    <div class="objhead">目標</div>
+    <div class="objbody" id="objbody">桟橋で魚を釣ろう</div>
   </div>
 </div>
 
 <div id="joystick" aria-label="移動ジョイスティック"><div class="ring"></div><div id="joyknob"></div></div>
 
 <div id="actionwrap">
+  <div id="statusbox">
+    <span id="lvchip">レベル 1<span id="xpbar"><span id="xpfill" style="display:block"></span></span></span>
+    <span id="coinchip">🪙 0</span>
+  </div>
   <div id="hint"></div>
   <div id="powerwrap" class="glass">
     <div class="gauge-label"><span>キャストパワー</span><span id="powertext"></span></div>
@@ -404,6 +532,14 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   </div>
   <button id="baitchip" title="タップでバッグを開く（餌の装備はバッグから）">餌：なし</button>
   <button id="actionbtn">🎣 長押しで投げる</button>
+</div>
+
+<div id="hotbar">
+  <button class="hotslot sel" id="hotrod" title="装備中の竿（タップでバッグ）"><span class="hotnum">1</span><span class="hoticon">🎣</span><span class="hotname" id="hotrodname">木の竿</span></button>
+  <button class="hotslot" id="hotbag" title="バッグ"><span class="hotnum">2</span><span class="hoticon">🎒</span><span class="hotname" id="hotbagname">バッグ</span></button>
+  <button class="hotslot" id="hotbook" title="図鑑"><span class="hotnum">3</span><span class="hoticon">📖</span><span class="hotname">図鑑</span></button>
+  <button class="hotslot" id="hotshop" title="ショップ"><span class="hotnum">4</span><span class="hoticon">🪙</span><span class="hotname">ショップ</span></button>
+  <button class="hotslot" id="hotbait" title="餌（装備はバッグから）"><span class="hotnum">5</span><span class="hoticon" id="hotbaiticon">🪱</span><span class="hotname" id="hotbaitname">餌なし</span></button>
 </div>
 
 <button id="shakebtn">Shake!</button>
@@ -1380,7 +1516,7 @@ function connectEvents() {
       if (!d.players.some((p) => p.id === id)) removeAvatar(avatars.get(id));
     }
     $('chatlog').innerHTML = '';
-    d.chat.forEach(addChatLine);
+    d.chat.forEach((c) => addChatLine(c, true)); // 履歴は未読に数えない
     d.feed.slice(-4).forEach((f) => addFeed(catchFeedText(f), f.color));
     updatePeople(d.count);
   });
@@ -1731,11 +1867,19 @@ function catchFeedText(d) {
 }
 
 // ---- UI ----
+const ROD_SHORT = { wood: '木の竿', bamboo: '竹の竿', carbon: 'カーボン', sky: '水色の竿', kuma: 'クマ竿' };
+const BAIT_SHORT = { worm: 'ミミズ', shrimp: 'エビ', squid: 'イカ' };
 function updateChips() {
-  $('lvchip').firstChild.textContent = `Lv${save.level}`;
+  $('lvchip').firstChild.textContent = `レベル ${save.level}`;
   $('xpfill').style.width = Math.min(100, save.xp / xpNeed(save.level) * 100) + '%';
   $('coinchip').textContent = `🪙 ${save.coins.toLocaleString()}`;
   $('bagbtn').textContent = `🎒 ${save.bag.length}/${BAG_MAX}`;
+  // ホットバーと目標トラッカー
+  $('hotrodname').textContent = ROD_SHORT[save.rodId] || rodById(save.rodId).name;
+  $('hotbagname').textContent = save.bag.length ? `バッグ ${save.bag.length}` : 'バッグ';
+  $('objbody').textContent = save.bag.length
+    ? `魚を商人まるに売ろう（${save.bag.length}/${BAG_MAX}）`
+    : '桟橋で魚を釣ろう';
   renderBaitIndicator();
 }
 // 装備中の餌を表示するだけ（装備変更はバッグから）。タップでバッグが開く
@@ -1745,6 +1889,9 @@ function renderBaitIndicator() {
   $('baitchip').textContent = bait && n > 0
     ? `${bait.icon} 餌：${bait.name}×${n}`
     : '餌：なし（バッグで装備）';
+  $('hotbaiticon').textContent = bait && n > 0 ? bait.icon : '🪱';
+  $('hotbaitname').textContent = bait && n > 0
+    ? `${BAIT_SHORT[bait.id] || bait.name}×${n}` : '餌なし';
 }
 function updatePeople(n) { $('peoplechip').textContent = `👥 ${n}人`; }
 function setHint(t) { $('hint').textContent = t; }
@@ -1762,21 +1909,35 @@ function updateActionBtn() {
   else if (myState === 'reeling') { btn.textContent = '長押し⇔離すでバー操作'; btn.classList.add('reeling'); }
   // 釣り中は餌表示を隠してリールバーを見やすくする
   $('baitchip').style.display = myState === 'idle' && !charging ? '' : 'none';
+  // 釣り中はホットバーを隠してパワー／リールバーと重ならないようにする
+  $('hotbar').classList.toggle('fishing', !(myState === 'idle' && !charging));
 }
 
 function addFeed(text, color) {
   const feed = $('feed');
   const line = document.createElement('div');
-  line.className = 'line glass';
-  line.style.borderLeft = `4px solid ${color || '#55D6F5'}`;
+  line.className = 'line';
   line.textContent = text;
   feed.appendChild(line);
-  while (feed.children.length > 5) feed.removeChild(feed.firstChild);
+  while (feed.children.length > 2) feed.removeChild(feed.firstChild);
   setTimeout(() => line.classList.add('fading'), 6500);
   setTimeout(() => { if (line.parentNode) line.remove(); }, 7700);
 }
 
-function addChatLine(d) {
+let chatOpen = true;
+let chatUnread = 0;
+function renderChatBadge() {
+  const badge = $('chatbadge');
+  badge.textContent = chatUnread > 99 ? '99+' : String(chatUnread);
+  badge.classList.toggle('hidden', chatOpen || chatUnread === 0);
+}
+function setChatOpen(open) {
+  chatOpen = open;
+  $('chatbox').classList.toggle('closed', !open);
+  if (open) chatUnread = 0;
+  renderChatBadge();
+}
+function addChatLine(d, silent) {
   const log = $('chatlog');
   const div = document.createElement('div');
   div.className = 'msg';
@@ -1787,6 +1948,75 @@ function addChatLine(d) {
   div.appendChild(document.createTextNode(d.text));
   log.appendChild(div);
   while (log.children.length > 6) log.removeChild(log.firstChild);
+  if (!silent && !chatOpen && (!me || d.id !== me.playerId)) {
+    chatUnread += 1;
+    renderChatBadge();
+  }
+}
+
+// ---- コンパス（海=-z方向をNとする。帯を横に流す） ----
+const COMPASS_DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const COMPASS_PX_PER_DEG = 56 / 45; // 1方角(45°) = 56px
+let lastCompassAt = 0;
+let lastCompassPx = null;
+function updateCompass(now) {
+  const strip = $('compassstrip');
+  if (!strip || !strip.children.length) return;
+  if (now - lastCompassAt < 80) return; // 約12回/秒に間引く
+  lastCompassAt = now;
+  // camYaw=0で海向き(N)。前方向(-sin, -cos)から方位角（N=0、時計回り）を出す
+  let heading = (-camYaw * 180 / Math.PI) % 360;
+  if (heading < 0) heading += 360;
+  const px = Math.round((heading + 360) * COMPASS_PX_PER_DEG) + 28; // ラベル中心を▼に合わせる
+  if (px === lastCompassPx) return;
+  lastCompassPx = px;
+  strip.style.transform = `translateX(${-px}px)`;
+}
+
+function openBook() { renderBook(); $('bookoverlay').classList.remove('hidden'); }
+function openHelp() { $('helpoverlay').classList.remove('hidden'); }
+
+// ---- 本家風HUD（コンパス・タブ・チャット開閉・ホットバー）の配線 ----
+function bindHud() {
+  // コンパスの帯を3周分作る（中央の周を現在方位に合わせる）
+  const strip = $('compassstrip');
+  if (!strip.children.length) {
+    for (let rep = 0; rep < 3; rep++) {
+      for (const dir of COMPASS_DIRS) {
+        const s = document.createElement('span');
+        s.className = 'compasslabel' + (dir === 'N' ? ' north' : '');
+        s.textContent = dir;
+        strip.appendChild(s);
+      }
+    }
+  }
+  lastCompassPx = null;
+  updateCompass(performance.now());
+
+  // チャットはスマホでは閉じた状態、PCでは開いた状態で開始
+  setChatOpen(!window.matchMedia('(pointer: coarse)').matches);
+  $('chattoggle').addEventListener('click', () => setChatOpen(!chatOpen));
+
+  // 上部タブ
+  const tabActions = {
+    shop: () => openShop('sell'),
+    menu: openHelp,
+    book: openBook,
+  };
+  document.querySelectorAll('#toptabs button').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#toptabs button').forEach((x) =>
+        x.classList.toggle('sel', x === b));
+      tabActions[b.dataset.toptab]();
+    });
+  });
+
+  // ホットバー（餌スロットはバッグを開くだけ。装備変更はバッグから）
+  $('hotrod').addEventListener('click', openBag);
+  $('hotbag').addEventListener('click', openBag);
+  $('hotbook').addEventListener('click', openBook);
+  $('hotshop').addEventListener('click', () => openShop('sell'));
+  $('hotbait').addEventListener('click', openBag);
 }
 
 function showStamp(id, stamp) {
@@ -1829,6 +2059,7 @@ function bindInput() {
     if (e.touches.length > 1) e.preventDefault();
   }, { passive: false });
   document.addEventListener('dblclick', (e) => e.preventDefault());
+  bindHud();
   const btn = $('actionbtn');
   btn.addEventListener('pointerdown', (e) => { e.preventDefault(); btn.setPointerCapture(e.pointerId); pressDown('button'); });
   btn.addEventListener('pointerup', pressUp);
@@ -1841,6 +2072,10 @@ function bindInput() {
     if (document.activeElement === $('chatinput') || document.activeElement === $('nameinput')) return;
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) pressDown('space'); }
     if (e.code === 'KeyE' && !e.repeat) tryTalk();
+    // ホットバーの数字キー（1:竿 2:バッグ 3:図鑑 4:ショップ 5:餌）
+    if (joined && !e.repeat && /^Digit[1-5]$/.test(e.code)) {
+      [openBag, openBag, openBook, () => openShop('sell'), openBag][Number(e.code.slice(5)) - 1]();
+    }
     if (MOVE_KEYS.includes(e.code)) {
       if (e.code.startsWith('Arrow')) e.preventDefault();
       keys.add(e.code);
@@ -1941,8 +2176,8 @@ function bindInput() {
     stamps.appendChild(b);
   }
 
-  $('bookbtn').addEventListener('click', () => { renderBook(); $('bookoverlay').classList.remove('hidden'); });
-  $('helpbtn').addEventListener('click', () => $('helpoverlay').classList.remove('hidden'));
+  $('bookbtn').addEventListener('click', openBook);
+  $('helpbtn').addEventListener('click', openHelp);
   document.querySelectorAll('[data-close]').forEach((el) => {
     el.addEventListener('click', () => $(el.dataset.close).classList.add('hidden'));
   });
@@ -2608,6 +2843,7 @@ function animate() {
     camFocus.z + Math.cos(camYaw) * cosP * camDist
   );
   camera.lookAt(camFocus.x, camFocus.y - 0.25, camFocus.z);
+  updateCompass(now);
 
   renderer.render(scene, camera);
 }
