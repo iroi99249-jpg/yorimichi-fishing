@@ -214,6 +214,20 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     background: rgba(10,14,20,0.78); border-radius: 10px;
   }
   #result.show { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+  /* シフトロック中の照準ドット（画面中央） */
+  #crosshair {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    z-index: 24; display: none; pointer-events: none; text-align: center;
+  }
+  #crosshair.show { display: block; }
+  #crosshair .dot {
+    width: 6px; height: 6px; margin: 0 auto; border-radius: 50%;
+    background: #fff; box-shadow: 0 0 0 2px rgba(10,14,20,.55), 0 0 8px rgba(85,214,245,.9);
+  }
+  #crosshair .label {
+    margin-top: 5px; font-size: 10.5px; font-weight: 900; color: #fff;
+    text-shadow: 0 1px 4px rgba(0,0,0,.9); letter-spacing: .08em;
+  }
   #result .fishname { font-size: 21px; font-weight: 900; white-space: nowrap; }
   #result .rare { color: #FFD166; font-weight: 900; font-size: 13px; min-height: 17px; }
   #result .detail { font-size: 12px; opacity: .92; margin-top: 3px; line-height: 1.5; }
@@ -235,13 +249,19 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     background: rgba(255,255,255,0.95); color: #14202b; font-family: inherit; font-weight: 700;
     user-select: text; -webkit-user-select: text;
   }
+  /* Discord表示名の表示専用（編集不可）。入力欄らしく見せない */
+  #nameinput[readonly] {
+    background: rgba(255,255,255,0.08); color: #fff; cursor: default;
+    border: 2px solid rgba(255,255,255,0.18); outline: none;
+  }
+  #nameinput[readonly]::placeholder { color: rgba(255,255,255,0.65); font-size: 14px; }
   .bigbtn {
     border: none; cursor: pointer; font-family: inherit; width: 100%;
     background: #55D6F5; color: #0b2b38; font-size: 19px; font-weight: 900;
     padding: 15px; border-radius: 999px; box-shadow: 0 6px 20px rgba(85,214,245,0.4);
   }
   .bigbtn:active { transform: scale(0.97); }
-  .bigbtn:disabled { opacity: .5; }
+  .bigbtn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
   #joinerror { color: #FFB3C1; font-weight: 700; min-height: 20px; font-size: 13px; }
   /* Discordログイン（アカウント保存） */
   #authbox { margin: 12px 0 2px; }
@@ -529,6 +549,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 </head>
 <body>
 <div id="scene"></div>
+<div id="crosshair" aria-hidden="true"><div class="dot"></div><div class="label">シフトロック中</div></div>
 
 <div id="topbar">
   <div id="topleft">
@@ -610,17 +631,17 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 <div class="overlay" id="joinoverlay">
   <div class="panel glass">
     <h1>🎣 よりみち釣り桟橋</h1>
-    <p>みんなと同じ桟橋で釣りができるWebゲーム。<br>名前を入れて入ってね。</p>
-    <input id="nameinput" maxlength="12" placeholder="名前（12文字まで）" autocomplete="off">
+    <p>みんなと同じ桟橋で釣りができるWebゲーム。<br>Discordでログインして入ってね。</p>
+    <input id="nameinput" maxlength="32" placeholder="ログイン状態を確認中…" autocomplete="off" readonly>
     <div id="joinerror"></div>
-    <button class="bigbtn" id="joinbtn">桟橋へ行く</button>
-    <div id="authbox" class="hidden">
-      <div id="authstatus"></div>
-      <button id="discordlogin">Discordでログインして保存</button>
+    <div id="authbox">
+      <div id="authstatus">ログイン状態を確認中…</div>
+      <button id="discordlogin" style="display:none">Discordでログイン</button>
       <button id="logoutbtn" class="hidden">ログアウト</button>
     </div>
+    <button class="bigbtn" id="joinbtn" disabled>桟橋へ行く</button>
     <p class="sub" id="loaderror"></p>
-    <p class="sub">PC：WASD・矢印キーで移動（Shiftで走る）、ドラッグで視点、ホイールでズーム<br>
+    <p class="sub">PC：WASD・矢印キーで移動（Shift長押しで走る／短く押すとシフトロック切替）、右ドラッグ・左ドラッグで視点、ホイールでズーム<br>
     スマホ：左下スティックで移動、右側ドラッグで視点<br>
     釣りは桟橋で。長押しでパワーを溜めて投げ、Shakeでアタリを早め、リールバーで魚を追う。<br>釣った魚は広場の商人まるに売って、竿や餌を買おう。船を買えば夕凪島・星屑島へも行けるよ</p>
   </div>
@@ -678,8 +699,8 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     4. <b>リールバー</b>：長押しで白バーが右、離すと左。魚アイコンに重ね続けると進捗が溜まり、外れると減る</p>
     <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
     <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から別の島へ行ける。安い船は遅く、高い船は速い。<b>夕凪島</b>（東）ではカーボン竿・水色の竿と高めの魚、<b>星屑島</b>（北西）では伝説のクマ竿と深海の魚が待ってる。竿は島ごとに売っているものが違うよ。</p>
-    <p>桟橋と後ろの広場を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shiftで走る）、マウスドラッグで視点回転、ホイールでズーム。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りができるのは桟橋の上だけ。</p>
-    <p class="sub">コイン・レベル・竿・餌・船・バッグ・図鑑はこのWeb版の中だけの記録です。Discordでログインするとアカウントに保存され、端末を変えても引き継げます（ゲストはこの端末のみ）。Discordのコインとはまだ連携していません。</p>
+    <p>桟橋と後ろの広場を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りができるのは桟橋の上だけ。</p>
+    <p class="sub">コイン・レベル・竿・餌・船・バッグ・図鑑はこのWeb版の中だけの記録です。Discordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。Discordのコインとはまだ連携していません。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
     <button class="bigbtn closebtn" data-close="helpoverlay">閉じる</button>
   </div>
@@ -934,8 +955,12 @@ function persist() {
 writeLocalSave(); // 起動時はupdatedAtを進めない（同期判定を壊さないため）
 
 // ---- Discordログイン＋アカウント保存 ----
-// サーバー側が未設定（configured:false）なら従来通りゲスト保存のみで動く
-const account = { configured: false, user: null };
+// 認証設定済み環境ではログイン必須（名前はDiscord表示名で固定）。
+// サーバー側が未設定（configured:false）の環境だけ従来通りゲスト入室可。
+// ログイン状態が判明するまでは入室ボタンを押せない（安全側）。
+const account = { configured: false, user: null, checked: false, checkFailed: false };
+let joinReady = false; // 3D読み込み完了＋入室ボタン有効化してよいか
+let joining = false;
 let cloudSaveTimer = null;
 let cloudSaveInFlight = false;
 let cloudSaveDirty = false;
@@ -1014,34 +1039,85 @@ async function syncCloudSave() {
   }
 }
 
+function canJoin() {
+  return account.checked && !account.checkFailed
+    && (!account.configured || !!account.user);
+}
+function updateJoinGate() {
+  $('joinbtn').disabled = !(joinReady && canJoin() && !joining);
+}
+
 function renderAuthBox() {
   const box = $('authbox');
-  if (!account.configured) { box.classList.add('hidden'); return; }
-  box.classList.remove('hidden');
-  if (account.user) {
-    $('authstatus').textContent = `Discordログイン中：${account.user.name}（セーブは自動で保存されるよ）`;
-    $('discordlogin').style.display = 'none';
-    $('logoutbtn').classList.remove('hidden');
-  } else {
-    $('authstatus').textContent = 'ログインするとコイン・竿・船・図鑑が端末を変えても引き継げるよ。ゲストのままでも遊べる';
-    $('discordlogin').style.display = '';
-    $('logoutbtn').classList.add('hidden');
+  const nameInput = $('nameinput');
+  const loginBtn = $('discordlogin');
+  // 未設定環境と判明した場合だけ、従来通り名前入力＋ゲスト入室可
+  if (account.checked && !account.configured) {
+    box.classList.add('hidden');
+    nameInput.readOnly = false;
+    nameInput.maxLength = 12;
+    nameInput.placeholder = '名前（12文字まで）';
+    if (!nameInput.value) nameInput.value = store.name;
+    updateJoinGate();
+    return;
   }
+  box.classList.remove('hidden');
+  nameInput.readOnly = true;
+  nameInput.maxLength = 32;
+  $('logoutbtn').classList.add('hidden');
+  if (account.checkFailed) {
+    $('authstatus').textContent = 'ログイン状態を確認できませんでした。通信を確認してもう一度試してね';
+    loginBtn.textContent = 'もう一度確認する';
+    loginBtn.style.display = '';
+    nameInput.value = '';
+    nameInput.placeholder = 'ログイン状態を確認できません';
+  } else if (!account.checked) {
+    $('authstatus').textContent = 'ログイン状態を確認中…';
+    loginBtn.style.display = 'none';
+    nameInput.value = '';
+    nameInput.placeholder = 'ログイン状態を確認中…';
+  } else if (account.user) {
+    $('authstatus').textContent = `Discordログイン中：${account.user.name}（セーブは自動で保存されるよ）`;
+    loginBtn.style.display = 'none';
+    $('logoutbtn').classList.remove('hidden');
+    nameInput.value = account.user.name;
+    nameInput.placeholder = '';
+  } else {
+    $('authstatus').textContent = '遊ぶにはDiscordログインが必要だよ。名前はDiscordの表示名になるよ';
+    loginBtn.textContent = 'Discordでログイン';
+    loginBtn.style.display = '';
+    nameInput.value = '';
+    nameInput.placeholder = 'ログインすると名前が表示されます';
+  }
+  updateJoinGate();
 }
 
 async function initAccount() {
+  account.checked = false;
+  account.checkFailed = false;
+  renderAuthBox();
   try {
-    const res = await fetch('/api/me');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4000);
+    let res;
+    try {
+      res = await fetch('/api/me', { signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
     const data = await res.json().catch(() => null);
-    if (!data || !data.ok) return;
+    if (!res.ok || !data || !data.ok) throw new Error('me failed');
     account.configured = !!data.configured;
     account.user = data.user || null;
+    account.checked = true;
   } catch (_) {
-    return; // 取得失敗時はゲストとして続行
+    // configuredかどうか不明な間は入室させない（再試行案内を出す）
+    account.checkFailed = true;
+    renderAuthBox();
+    return;
   }
   renderAuthBox();
   if (account.user) {
-    $('nameinput').value = account.user.name.slice(0, 12);
     try {
       await syncCloudSave();
     } catch (_) {
@@ -1897,6 +1973,67 @@ let es = null, joined = false, reconnectTimer = null;
 let lastMoveSent = 0, lastSentPos = { x: 0, z: 8.5 }, lastSentMoving = false;
 const keys = new Set();
 const joy = { active: false, id: null, x: 0, y: 0, mag: 0 };
+let lastSentRotY = 0;
+// ---- PC: シフトロック＋右ドラッグ視点（Pointer Lock） ----
+// Shift短押し=シフトロックON/OFF、Shift長押し=走る（両立）。
+let shiftLock = false;
+let pointerLockMode = null; // 'shift' | 'right' | null
+let rightPointerHeld = false;
+let shiftDownAt = 0;
+let shiftTapCandidate = null; // {code, at}
+function anyOverlayOpen() {
+  return !!document.querySelector('.overlay:not(.hidden)');
+}
+function pointerLockCanvas() {
+  return (typeof renderer !== 'undefined' && renderer) ? renderer.domElement : null;
+}
+function canUsePointerLock() {
+  const canvas = pointerLockCanvas();
+  return joined && !anyOverlayOpen()
+    && document.activeElement !== $('chatinput')
+    && document.activeElement !== $('nameinput')
+    && !!(canvas && canvas.requestPointerLock);
+}
+function updateCrosshair() {
+  const canvas = pointerLockCanvas();
+  $('crosshair').classList.toggle('show',
+    shiftLock && !!canvas && document.pointerLockElement === canvas);
+}
+function requestPointerLock(mode) {
+  const canvas = pointerLockCanvas();
+  if (!canvas || !canvas.requestPointerLock) return false;
+  pointerLockMode = mode;
+  if (document.pointerLockElement === canvas) { updateCrosshair(); return true; }
+  try {
+    const p = canvas.requestPointerLock();
+    if (p && p.catch) p.catch(() => {
+      // Pointer Lock不可環境では従来ドラッグへフォールバック
+      if (pointerLockMode === mode) pointerLockMode = null;
+      if (mode === 'shift') { shiftLock = false; updateCrosshair(); }
+    });
+    return true;
+  } catch (_) {
+    pointerLockMode = null;
+    return false;
+  }
+}
+function setShiftLock(on) {
+  if (on) {
+    if (!canUsePointerLock()) return;
+    shiftLock = true;
+    if (!requestPointerLock('shift')) { shiftLock = false; }
+  } else {
+    shiftLock = false;
+    if (pointerLockMode === 'shift' && document.pointerLockElement) {
+      pointerLockMode = null;
+      document.exitPointerLock();
+    } else if (pointerLockMode === 'shift') {
+      pointerLockMode = null;
+    }
+    // 右ドラッグ中（mode='right'）はそのままロックを維持する
+  }
+  updateCrosshair();
+}
 function canCastHere() {
   if (sailing) return false;
   const hit = islandAt(myPos.x, myPos.z);
@@ -1928,7 +2065,11 @@ async function join(name) {
   const { status, data } = await post('/api/join', {
     name, rodId: save.rodId, level: save.level, boatId: save.boatId,
   });
-  if (status !== 200 || !data.ok) throw new Error(data.error || '入室に失敗しました');
+  if (status !== 200 || !data.ok) {
+    const err = new Error(data.error || '入室に失敗しました');
+    err.status = status;
+    throw err;
+  }
   me = data;
   sailing = null;
   myPos = { x: data.x, z: data.z ?? 8.5 };
@@ -2532,10 +2673,18 @@ function bindInput() {
   window.addEventListener('keydown', (e) => {
     if (document.activeElement === $('chatinput') || document.activeElement === $('nameinput')) return;
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) pressDown('space'); }
+    // パネルを開くキーでは先にシフトロックを解除してカーソルを戻す
+    if ((e.code === 'KeyE' || /^Digit[1-4]$/.test(e.code)) && shiftLock) setShiftLock(false);
     if (e.code === 'KeyE' && !e.repeat) tryTalk();
     // ホットバーの数字キー（1:竿 2:バッグ 3:図鑑 4:餌）
     if (joined && !e.repeat && /^Digit[1-4]$/.test(e.code)) {
       [openBag, openBag, openBook, openBag][Number(e.code.slice(5)) - 1]();
+    }
+    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) {
+      if (!shiftDownAt) shiftDownAt = performance.now();
+      // チャット入力中・パネル表示中・未入室ではトグル候補にしない
+      shiftTapCandidate = canUsePointerLock()
+        ? { code: e.code, at: performance.now() } : null;
     }
     if (MOVE_KEYS.includes(e.code)) {
       if (e.code.startsWith('Arrow')) e.preventDefault();
@@ -2545,8 +2694,20 @@ function bindInput() {
   window.addEventListener('keyup', (e) => {
     if (e.code === 'Space') pressUp();
     keys.delete(e.code);
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      if (!keys.has('ShiftLeft') && !keys.has('ShiftRight')) shiftDownAt = 0;
+      // 短く押して離したらシフトロック切替。長押しは「走る」として扱い切替しない
+      if (shiftTapCandidate && shiftTapCandidate.code === e.code
+          && performance.now() - shiftTapCandidate.at < 250
+          && canUsePointerLock()) {
+        setShiftLock(!shiftLock);
+      }
+      shiftTapCandidate = null;
+    }
   });
-  window.addEventListener('blur', () => keys.clear());
+  window.addEventListener('blur', () => {
+    keys.clear(); shiftDownAt = 0; shiftTapCandidate = null;
+  });
   $('chatinput').addEventListener('focus', () => keys.clear());
 
   // バーチャルジョイスティック（左下）
@@ -2587,6 +2748,17 @@ function bindInput() {
   const camPointers = new Map(); // pointerId -> {x, y}
   let pinchDist = 0;
   canvas.addEventListener('pointerdown', (e) => {
+    // 右ドラッグ視点: Pointer Lockでカーソルを固定し、離したら解除する
+    if (e.pointerType === 'mouse' && e.button === 2) {
+      e.preventDefault();
+      if (shiftLock) return; // 既にロック中。シフトロックを維持
+      if (canUsePointerLock() && requestPointerLock('right')) {
+        rightPointerHeld = true;
+        return;
+      }
+      // Pointer Lock不可なら従来ドラッグへフォールバック（下へ続く）
+    }
+    if (document.pointerLockElement === canvas) return; // ロック中は移動量で回す
     if (e.pointerType === 'touch' && e.clientX < window.innerWidth * 0.42
         && camPointers.size === 0) return; // 左側はスティック領域
     camPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -2597,6 +2769,7 @@ function bindInput() {
     }
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (document.pointerLockElement === canvas) return; // mousemove側で処理
     const prev = camPointers.get(e.pointerId);
     if (!prev) return;
     const dx = e.clientX - prev.x;
@@ -2614,9 +2787,42 @@ function bindInput() {
     camYaw -= dx * 0.0052;
     camPitch = Math.max(0.1, Math.min(1.15, camPitch + dy * 0.0042));
   });
-  const endCamPointer = (e) => { camPointers.delete(e.pointerId); pinchDist = 0; };
+  const endCamPointer = (e) => {
+    camPointers.delete(e.pointerId); pinchDist = 0;
+    if (e.pointerType === 'mouse' && e.button === 2 && rightPointerHeld) {
+      rightPointerHeld = false;
+      if (shiftLock) {
+        pointerLockMode = 'shift'; // シフトロックとしてロック維持
+      } else if (pointerLockMode === 'right') {
+        pointerLockMode = null;
+        if (document.pointerLockElement === canvas) document.exitPointerLock();
+      }
+    }
+  };
   canvas.addEventListener('pointerup', endCamPointer);
   canvas.addEventListener('pointercancel', endCamPointer);
+  // Pointer Lock中は移動量（movementX/Y）でカメラ回転。カーソルは動かない
+  document.addEventListener('mousemove', (e) => {
+    if (document.pointerLockElement !== canvas) return;
+    camYaw -= (e.movementX || 0) * 0.0032;
+    camPitch = Math.max(0.1, Math.min(1.15, camPitch + (e.movementY || 0) * 0.0026));
+  });
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement === canvas) {
+      updateCrosshair();
+    } else {
+      // Esc等で解除されたらシフトロックもOFFにする
+      if (shiftLock) shiftLock = false;
+      pointerLockMode = null;
+      rightPointerHeld = false;
+      updateCrosshair();
+    }
+  });
+  document.addEventListener('pointerlockerror', () => {
+    pointerLockMode = null;
+    rightPointerHeld = false;
+    if (shiftLock) { shiftLock = false; updateCrosshair(); }
+  });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     camDist = Math.max(7, Math.min(22, camDist + Math.sign(e.deltaY) * 1.4));
@@ -3293,7 +3499,9 @@ function animate() {
     if (keys.has('KeyS') || keys.has('ArrowDown')) inputY -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight')) inputX += 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) inputX -= 1;
-    if (keys.has('ShiftLeft') || keys.has('ShiftRight')) wantRun = true;
+    // Shift長押し（250ms以上）で走る。短押しはシフトロック切替に使う
+    if ((keys.has('ShiftLeft') || keys.has('ShiftRight'))
+        && shiftDownAt && performance.now() - shiftDownAt >= 250) wantRun = true;
     if (joy.active && joy.mag > 0.14) {
       inputX += joy.x;
       inputY += -joy.y;
@@ -3325,6 +3533,10 @@ function animate() {
     myRunning = false;
     if (myState !== 'idle') myTargetRotY = 0; // 釣り中は海向き
   }
+  // シフトロック中はキャラがカメラの向き（yaw）を向く。移動はカメラ基準のまま
+  if (shiftLock && joined && myState === 'idle' && !sailing) {
+    myTargetRotY = camYaw;
+  }
   myRotY = angleLerp(myRotY, myTargetRotY, Math.min(1, dt * 11));
   if (joined) {
     const myAv = avatars.get(me.playerId);
@@ -3336,12 +3548,16 @@ function animate() {
     }
     // 約10回/秒に間引き送信。止まった瞬間も送る
     const movedDist = Math.hypot(myPos.x - lastSentPos.x, myPos.z - lastSentPos.z);
+    let rotDiff = Math.abs(myRotY - lastSentRotY) % (Math.PI * 2);
+    if (rotDiff > Math.PI) rotDiff = Math.PI * 2 - rotDiff;
     if (myState === 'idle'
-        && ((now - lastMoveSent > 100 && (movedDist > 0.03 || myMoving !== lastSentMoving))
+        && ((now - lastMoveSent > 100
+            && (movedDist > 0.03 || myMoving !== lastSentMoving || rotDiff > 0.02))
           || (wasMoving && !myMoving))) {
       lastMoveSent = now;
       lastSentPos = { ...myPos };
       lastSentMoving = myMoving;
+      lastSentRotY = myRotY;
       action('move', {
         x: Math.round(myPos.x * 100) / 100,
         z: Math.round(myPos.z * 100) / 100,
@@ -3539,8 +3755,11 @@ function animate() {
 async function boot() {
   updateChips();
   renderBaitIndicator();
-  $('nameinput').value = store.name;
-  $('discordlogin').addEventListener('click', () => { location.href = '/auth/discord'; });
+  renderAuthBox(); // 確認中表示＋入室ボタン無効の初期状態
+  $('discordlogin').addEventListener('click', () => {
+    if (account.checkFailed) { initAccount(); return; } // 再試行
+    location.href = '/auth/discord';
+  });
   $('logoutbtn').addEventListener('click', async () => {
     try { await fetch('/auth/logout', { method: 'POST' }); } catch (_) {}
     location.href = '/';
@@ -3549,7 +3768,8 @@ async function boot() {
     if (document.visibilityState === 'hidden') flushCloudSave(true);
   });
   window.addEventListener('pagehide', () => flushCloudSave(true));
-  // Discordログイン状態とセーブ同期（遅い場合はゲストとして先に進む）
+  // Discordログイン状態とセーブ同期。確認が終わるまで入室ボタンは無効のまま
+  // （initAccount側に4秒タイムアウトがあり、失敗時は再試行案内になる）
   await Promise.race([
     initAccount(),
     new Promise((resolve) => setTimeout(resolve, 4000)),
@@ -3558,23 +3778,37 @@ async function boot() {
     await initThree();
   } catch (err) {
     $('loaderror').textContent = '3Dの読み込みに失敗しました。通信環境を確認して再読み込みしてね。';
-    $('joinbtn').disabled = true;
+    joinReady = false;
+    updateJoinGate();
     return;
   }
   bindInput();
+  joinReady = true;
+  updateJoinGate();
   const doJoin = async () => {
-    const name = $('nameinput').value.trim().slice(0, 12);
-    $('joinbtn').disabled = true;
+    if (!canJoin() || joining) return;
+    // 設定済み環境ではDiscord表示名で固定（サーバー側でも強制される）
+    const name = account.configured
+      ? account.user.name
+      : $('nameinput').value.trim().slice(0, 12);
+    joining = true;
+    updateJoinGate();
     $('joinerror').textContent = '';
     try {
-      store.name = name;
+      if (!account.configured) store.name = name;
       await join(name);
       $('joinoverlay').classList.add('hidden');
       setHint('桟橋で長押しキャスト。魚は広場の商人まるに売って竿を買おう');
       updateActionBtn();
     } catch (err) {
       $('joinerror').textContent = err.message;
-      $('joinbtn').disabled = false;
+      if (err.status === 401 && account.configured) {
+        account.user = null; // セッション切れ。再ログインを促す
+        renderAuthBox();
+      }
+    } finally {
+      joining = false;
+      updateJoinGate();
     }
   };
   $('joinbtn').addEventListener('click', doJoin);

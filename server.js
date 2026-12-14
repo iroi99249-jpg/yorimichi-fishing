@@ -379,7 +379,9 @@ function readRawBody(req, limit) {
 }
 
 // ================= Discordログイン＋アカウント保存 =================
-// 環境変数が揃ったときだけ有効。未設定なら従来通りゲスト（localStorage保存）で動く。
+// 環境変数が揃った環境ではログイン必須（入室もサーバー側で強制し、名前は
+// Discord表示名で固定）。未設定環境（ローカル開発・テスト）では従来通り
+// ゲスト入室可（localStorage保存）。
 // 秘密情報はログ・エラー・レスポンスに出さない。
 const SAVE_BODY_LIMIT = 64 * 1024;
 const SESSION_COOKIE = 'fishing_session';
@@ -800,10 +802,19 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/join') {
       const body = await readBody(req);
+      // 認証設定済み環境ではログイン必須。名前はクライアント申告を使わず
+      // セッションのDiscord表示名で固定する（改変クライアントでの迂回防止）。
+      const cfg = authConfig();
+      const session = cfg.configured ? sessionUser(req) : null;
+      if (cfg.configured && !session) {
+        return sendJson(res, 401, { ok: false, error: 'Discordログインが必要です' });
+      }
       if (players.size >= MAX_PLAYERS) {
         return sendJson(res, 503, { ok: false, error: '桟橋がいっぱいです（30人まで）' });
       }
-      let name = sanitizeText(body.name, 12);
+      let name = session
+        ? (sanitizeText(session.name, 32) || 'ゲスト')
+        : sanitizeText(body.name, 12);
       if (!name) name = 'ゲスト' + Math.floor(100 + Math.random() * 900);
       const used = new Set([...players.values()].map((q) => q.color));
       const color = COLORS.find((c) => !used.has(c)) || COLORS[Math.floor(Math.random() * COLORS.length)];

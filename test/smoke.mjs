@@ -205,6 +205,28 @@ try {
     check('DB障害時の/api/saveは500（ゲームは止まらない）', saveDbDown.status === 500);
     const healthAfterDbDown = await (await fetch(AUTH_BASE + '/api/health')).json();
     check('DB障害後もhealth応答', healthAfterDbDown.ok === true);
+    // ログイン必須化：設定済み環境では未ログイン・改ざんセッションの入室は401
+    const joinNoAuth = await fetch(AUTH_BASE + '/api/join', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'ゲスト希望' }),
+    });
+    check('設定済み環境で未ログイン入室は401', joinNoAuth.status === 401);
+    const joinTampered = await fetch(AUTH_BASE + '/api/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: `fishing_session=${tampered}` },
+      body: JSON.stringify({ name: 'ゲスト希望' }),
+    });
+    check('設定済み環境で改ざんセッション入室は401', joinTampered.status === 401);
+    // 正しいセッションなら入室可。名前はクライアント申告ではなくセッション名で固定
+    const joinValidRes = await fetch(AUTH_BASE + '/api/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: validCookie },
+      body: JSON.stringify({ name: 'なりすまし名前' }),
+    });
+    const joinValid = await joinValidRes.json().catch(() => ({}));
+    check('設定済み環境でログイン入室可＋名前はDiscord表示名で固定',
+      joinValidRes.status === 200 && joinValid.ok === true && joinValid.name === 'テスト',
+      JSON.stringify(joinValid));
     const putBadSave = await fetch(AUTH_BASE + '/api/save', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Cookie: validCookie },
@@ -320,6 +342,8 @@ try {
     && a.rodId === 'carbon' && a.level === 4,
     JSON.stringify(a));
   check('B入室＋名前サニタイズ', b.ok && !b.name.includes('<') && b.z > 5, b.name);
+  check('未設定環境ではゲスト入室可（入力名を使用）',
+    a.ok && a.name === 'テストA' && b.ok, JSON.stringify({ a: a.name, b: b.name }));
   const subA = subscribe(a);
   const subB = subscribe(b);
   const snap = await subB.waitFor((e) => e.event === 'snapshot');
