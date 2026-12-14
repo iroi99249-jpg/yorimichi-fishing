@@ -53,8 +53,8 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   .iconbtn:active { transform: scale(0.95); }
   /* 釣果フィード */
   #feed {
-    position: fixed; top: calc(56px + env(safe-area-inset-top)); left: 8px; z-index: 15;
-    display: flex; flex-direction: column; gap: 4px; max-width: min(78vw, 360px);
+    position: fixed; top: calc(58px + env(safe-area-inset-top)); right: 10px; z-index: 15;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: min(70vw, 340px);
     pointer-events: none;
   }
   #feed .line {
@@ -62,19 +62,19 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     animation: feedin .25s ease-out;
   }
   #feed .line.fading { opacity: 0; transition: opacity 1s; }
-  @keyframes feedin { from { transform: translateX(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
-  /* チャット */
+  @keyframes feedin { from { transform: translateX(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* チャット（左上。移動スティックや釣りボタンと重ならない） */
   #chatbox {
-    position: fixed; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 20;
-    width: min(300px, 62vw); padding: 6px;
+    position: fixed; left: 10px; top: calc(58px + env(safe-area-inset-top)); z-index: 20;
+    width: min(300px, 72vw); padding: 7px;
   }
-  #chatlog { max-height: 96px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; margin-bottom: 5px; }
+  #chatlog { max-height: 72px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; margin-bottom: 5px; }
   #chatlog .msg { font-size: 12.5px; line-height: 1.35; word-break: break-all; }
   #chatlog .msg b { margin-right: 5px; }
   #chatrow { display: flex; gap: 5px; }
   #chatinput {
     flex: 1; min-width: 0; border: 1px solid rgba(255,255,255,0.3); border-radius: 9px;
-    background: rgba(255,255,255,0.92); color: #14202b; padding: 7px 9px; font-size: 16px;
+    background: rgba(255,255,255,0.92); color: #14202b; padding: 6px 10px; font-size: 16px;
     font-family: inherit; user-select: text; -webkit-user-select: text;
   }
   #chatsend {
@@ -84,7 +84,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   #stamps { display: flex; gap: 4px; margin-bottom: 5px; }
   #stamps button {
     flex: 1; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.1);
-    border-radius: 9px; font-size: 16px; padding: 3px 0; cursor: pointer;
+    border-radius: 8px; font-size: 15px; padding: 2px 0; cursor: pointer;
   }
   #stamps button:active { transform: scale(1.15); }
   /* アクションボタンとゲージ */
@@ -94,7 +94,13 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     display: flex; flex-direction: column; align-items: center; gap: 8px;
     width: min(420px, 92vw); pointer-events: none;
   }
-  #hint { font-size: 13px; font-weight: 700; text-shadow: 0 1px 6px rgba(0,0,0,.6); min-height: 18px; text-align: center; }
+  #hint {
+    font-size: 13px; font-weight: 700; text-align: center;
+    background: rgba(17,21,28,0.55); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 999px; padding: 5px 14px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  #hint:empty { display: none; }
   .gauge-label { font-size: 11px; font-weight: 800; display: flex; justify-content: space-between; margin: 2px 0; }
   .gauge { height: 12px; border-radius: 999px; background: rgba(255,255,255,0.18); overflow: hidden; }
   .gauge > div { height: 100%; width: 0%; border-radius: 999px; transition: width .08s linear; }
@@ -132,16 +138,14 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   }
   @media (pointer: coarse) {
     #joystick { display: block; }
-    #chatbox {
-      bottom: calc(158px + env(safe-area-inset-bottom));
-      width: min(270px, 60vw);
-    }
     #actionwrap {
-      left: auto; right: calc(10px + env(safe-area-inset-right));
-      transform: none; align-items: flex-end; width: min(300px, 62vw);
+      left: auto; right: calc(12px + env(safe-area-inset-right));
+      bottom: calc(18px + env(safe-area-inset-bottom));
+      transform: none; align-items: stretch; width: min(300px, 60vw);
     }
-    #hint { text-align: right; }
-    #actionbtn { min-width: 168px; }
+    #hint { text-align: center; }
+    #actionbtn { min-width: 0; width: 100%; padding: 15px 10px; }
+    #baitchip { width: 100%; }
   }
   /* 結果カード */
   #result {
