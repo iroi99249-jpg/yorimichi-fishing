@@ -698,8 +698,9 @@ const server = http.createServer(async (req, res) => {
           'Cache-Control': 'no-store',
         });
         return res.end();
-      } catch (_) {
-        return fail('db');
+      } catch (err) {
+        const m = /db http (\d+)/.exec(String(err && err.message || ''));
+        return fail(m ? 'db' + m[1] : 'db');
       }
     }
 
