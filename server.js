@@ -1,6 +1,6 @@
 'use strict';
 // よりみち釣り桟橋 — Webマルチプレイ3D釣りゲーム サーバー（依存ゼロ Node.js）
-// 全員が同じ1つの桟橋に入る。魚の抽選はサーバー権威。
+// 全員が同じ海に入り、3つの島を船で行き来して釣る。魚の抽選はサーバー権威。
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -8,12 +8,26 @@ const crypto = require('crypto');
 
 const PORT = Number(process.env.PORT || 3000);
 const MAX_PLAYERS = 30;
-// 歩行可能範囲（矩形の和集合）: 桟橋 + 後ろの島の広場。海はマイナスZ方向。
-const WALK_RECTS = [
-  { minX: -15.5, maxX: 15.5, minZ: -0.2, maxZ: 5 }, // 桟橋
-  { minX: -18, maxX: 18, minZ: 5, maxZ: 24 }, // 広場
+// 島の配置（クライアントと同一）。各島は同じローカル配置（桟橋が北=-z側、広場が南）
+// を平行移動したもの。船着き場は桟橋の東端、船はその沖（東の海上）に停まる。
+const ISLANDS = [
+  { id: 'home',      name: 'よりみち島', ox: 0,   oz: 0 },
+  { id: 'yunagi',    name: '夕凪島',     ox: 80,  oz: 0 },
+  { id: 'hoshikuzu', name: '星屑島',     ox: -55, oz: -75 },
 ];
-const PIER_RECT = WALK_RECTS[0];
+const DOCK_LOCAL = { x: 13.5, z: 1.5 }; // 船に乗れる場所（桟橋東端）
+const BOAT_LOCAL = { x: 18.5, z: -2 }; // 船の停泊位置（海上）
+const DISEMBARK_LOCAL = { x: 13.5, z: 2.5 }; // 到着時に降りる場所
+const islandById = (id) => ISLANDS.find((i) => i.id === id) || null;
+const dockPoint = (isl) => ({ x: isl.ox + DOCK_LOCAL.x, z: isl.oz + DOCK_LOCAL.z });
+const boatPoint = (isl) => ({ x: isl.ox + BOAT_LOCAL.x, z: isl.oz + BOAT_LOCAL.z });
+const disembarkPoint = (isl) => ({ x: isl.ox + DISEMBARK_LOCAL.x, z: isl.oz + DISEMBARK_LOCAL.z });
+// 歩行可能範囲（矩形の和集合）: 各島の桟橋 + 広場。海は歩けない（航海中を除く）。
+const WALK_RECTS = [];
+for (const isl of ISLANDS) {
+  WALK_RECTS.push({ island: isl.id, pier: true, minX: isl.ox - 15.5, maxX: isl.ox + 15.5, minZ: isl.oz - 0.2, maxZ: isl.oz + 5 });
+  WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox - 18, maxX: isl.ox + 18, minZ: isl.oz + 5, maxZ: isl.oz + 24 });
+}
 const MAX_MOVE_SPEED = 8.6; // units/sec（走行7.2＋猶予）
 
 function inRect(x, z, r) {
@@ -21,6 +35,15 @@ function inRect(x, z, r) {
 }
 function inWalkArea(x, z) {
   return WALK_RECTS.some((r) => inRect(x, z, r));
+}
+// 位置が属する島（歩行範囲内のみ）。桟橋の上なら pier=true
+function islandAt(x, z) {
+  const r = WALK_RECTS.find((rect) => inRect(x, z, rect));
+  return r ? { island: islandById(r.island), pier: r.pier } : null;
+}
+function islandAtPier(x, z) {
+  const hit = islandAt(x, z);
+  return hit && hit.pier ? hit.island : null;
 }
 // 和集合の中で最も近い点へクランプ（海や範囲外へ出さない）
 function clampToWalkArea(x, z) {
@@ -45,23 +68,46 @@ const BITE_MIN_MS = Number(process.env.FISHING_BITE_MIN_MS || 2500);
 const BITE_MAX_MS = Number(process.env.FISHING_BITE_MAX_MS || 7000);
 const BODY_LIMIT = 4096;
 
-// 既存Discord釣りと同一テーブル: [名前, 基本価格, 出現重み, 最小cm, 最大cm, レアリティ, 重さ係数]
+// 魚テーブル: [名前, 基本価格, 出現重み, 最小cm, 最大cm, レアリティ, 重さ係数]
 // 重さkg = 係数 × (size/100)^3（タイ45cm≈1.5kg、マグロ150cm≈54kg）
-const FISH = [
-  ['長靴', 5, 8, 20, 30, 'コモン', 8],
-  ['イワシ', 15, 22, 10, 20, 'コモン', 14],
-  ['アジ', 20, 20, 15, 30, 'コモン', 14],
-  ['サバ', 25, 16, 20, 40, 'アンコモン', 15],
-  ['イカ', 40, 10, 20, 45, 'アンコモン', 10],
-  ['カニ', 60, 8, 10, 25, 'アンコモン', 45],
-  ['フグ', 70, 6, 20, 40, 'レア', 13],
-  ['タイ', 90, 5, 30, 60, 'レア', 16],
-  ['ヒラメ', 100, 3, 40, 80, 'レア', 16],
-  ['タコ', 120, 1.5, 30, 70, 'エピック', 16],
-  ['マグロ', 350, 0.4, 100, 200, 'レジェンダリー', 16],
-  ['金の魚', 1000, 0.08, 20, 30, 'ミシック', 14],
-  ['伝説のクマ魚', 5000, 0.02, 50, 50, 'シークレット', 20],
-];
+// よりみち島は既存Discord釣りと同一。夕凪島は期待値約1.9倍、星屑島は約3倍に調整。
+const FISH_POOLS = {
+  home: [
+    ['長靴', 5, 8, 20, 30, 'コモン', 8],
+    ['イワシ', 15, 22, 10, 20, 'コモン', 14],
+    ['アジ', 20, 20, 15, 30, 'コモン', 14],
+    ['サバ', 25, 16, 20, 40, 'アンコモン', 15],
+    ['イカ', 40, 10, 20, 45, 'アンコモン', 10],
+    ['カニ', 60, 8, 10, 25, 'アンコモン', 45],
+    ['フグ', 70, 6, 20, 40, 'レア', 13],
+    ['タイ', 90, 5, 30, 60, 'レア', 16],
+    ['ヒラメ', 100, 3, 40, 80, 'レア', 16],
+    ['タコ', 120, 1.5, 30, 70, 'エピック', 16],
+    ['マグロ', 350, 0.4, 100, 200, 'レジェンダリー', 16],
+    ['金の魚', 1000, 0.08, 20, 30, 'ミシック', 14],
+    ['伝説のクマ魚', 5000, 0.02, 50, 50, 'シークレット', 20],
+  ],
+  yunagi: [
+    ['カサゴ', 30, 22, 15, 30, 'アンコモン', 15],
+    ['メバル', 38, 19, 15, 28, 'アンコモン', 14],
+    ['アカハタ', 55, 14, 25, 45, 'レア', 16],
+    ['シマアジ', 85, 10, 25, 50, 'レア', 15],
+    ['アオリイカ', 120, 7, 25, 50, 'エピック', 10],
+    ['カンパチ', 170, 4.5, 50, 90, 'エピック', 16],
+    ['キンメダイ', 260, 2, 30, 50, 'レジェンダリー', 15],
+    ['夕凪タイ', 600, 0.5, 40, 70, 'ミシック', 16],
+  ],
+  hoshikuzu: [
+    ['メンダコ', 40, 20, 15, 25, 'アンコモン', 10],
+    ['アンコウ', 60, 16, 40, 80, 'レア', 18],
+    ['デメニギス', 95, 12, 15, 25, 'エピック', 12],
+    ['リュウグウノツカイ', 170, 7, 150, 300, 'エピック', 5],
+    ['ダイオウイカ', 300, 4, 200, 350, 'レジェンダリー', 6],
+    ['シーラカンス', 480, 2, 120, 180, 'ミシック', 16],
+    ['星屑クマ魚', 3500, 0.15, 50, 50, 'シークレット', 20],
+  ],
+};
+const FISH = [...FISH_POOLS.home, ...FISH_POOLS.yunagi, ...FISH_POOLS.hoshikuzu];
 // 変異（旧・品種）: [名前, 価格倍率, 出現重み%]
 const VARIANTS = [
   ['なし', 1.0, 68],
@@ -86,8 +132,18 @@ const BAITS = {
   shrimp: { name: 'エビ',         price: 25, luck: 0,  lure: 15, resilience: 0 },
   squid:  { name: 'イカの切り身', price: 60, luck: 25, lure: 0,  resilience: 10 },
 };
+// 船カタログ: 安い船は遅く、高い船は速い（speed=units/sec）
+// よりみち島→夕凪島は80units: 木約19秒／モーター約10秒／ジェット約6.4秒
+const BOATS = {
+  woodboat: { name: '木のボート',     price: 500,  speed: 4.2 },
+  motor:    { name: 'モーターボート', price: 2000, speed: 8 },
+  jet:      { name: '水色ジェット',   price: 6000, speed: 12.5 },
+};
+// テスト用に航海を速くする倍率（通常1）
+const BOAT_SPEED_MULT = Math.max(0.1, Number(process.env.FISHING_BOAT_SPEED_MULT || 1) || 1);
 function validRodId(id) { return Object.prototype.hasOwnProperty.call(RODS, id) ? id : 'wood'; }
 function validBaitId(id) { return Object.prototype.hasOwnProperty.call(BAITS, id) ? id : null; }
+function validBoatId(id) { return Object.prototype.hasOwnProperty.call(BOATS, id) ? id : null; }
 function validLevel(v) {
   const n = Math.floor(Number(v));
   return Number.isFinite(n) ? Math.max(1, Math.min(99, n)) : 1;
@@ -98,14 +154,15 @@ const COLORS = [
 ];
 const STAMPS = ['👍', '🎣', '🎉', '😆', '👏', '🐟', '✨', '💦'];
 
-function drawFish(luck = 0) {
+function drawFish(luck = 0, islandId = 'home') {
+  const pool = FISH_POOLS[islandId] || FISH_POOLS.home;
   const luckMult = 1 + Math.max(0, luck) / 100;
   // Luckは基本価格90以上の魚（レア以上）の出現重みに乗算
-  const weights = FISH.map((f) => f[2] * (f[1] >= 90 ? luckMult : 1));
+  const weights = pool.map((f) => f[2] * (f[1] >= 90 ? luckMult : 1));
   const totalW = weights.reduce((sum, w) => sum + w, 0);
   let r = Math.random() * totalW;
-  let fish = FISH[0];
-  for (let i = 0; i < FISH.length; i++) { r -= weights[i]; if (r <= 0) { fish = FISH[i]; break; } }
+  let fish = pool[0];
+  for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { fish = pool[i]; break; } }
   const [name, value, , lo, hi, rarity, weightCoef] = fish;
   const size = lo + Math.floor(Math.random() * (hi - lo + 1));
   const totalV = VARIANTS.reduce((sum, v) => sum + v[2], 0);
@@ -145,11 +202,19 @@ function sanitizeText(s, maxLen) {
 }
 
 function publicPlayer(p) {
+  const hit = islandAt(p.x, p.z);
   return {
     id: p.id, name: p.name, color: p.color,
     x: p.x, z: p.z, rotY: p.rotY, moving: !!p.moving, running: !!p.running,
     state: p.state, bobber: p.bobber || null,
     rodId: p.rodId || 'wood', level: p.level || 1,
+    boatId: p.boatId || null,
+    island: hit ? hit.island.id : null,
+    sailing: p.sailing ? {
+      boatId: p.sailing.boatId, fromIsland: p.sailing.fromIsland,
+      toIsland: p.sailing.toIsland, from: p.sailing.from, to: p.sailing.to,
+      startAt: p.sailing.startAt, endsAt: p.sailing.endsAt,
+    } : null,
   };
 }
 
@@ -170,6 +235,25 @@ function clearTimers(p) {
   if (p.escapeTimer) clearTimeout(p.escapeTimer);
   if (p.reelTimer) clearTimeout(p.reelTimer);
   p.biteTimer = p.escapeTimer = p.reelTimer = null;
+}
+
+// 航海の終了（到着タイマー／到着申告のどちらでも一度だけ）
+function finishSail(p) {
+  if (!p.sailing) return false;
+  const dest = islandById(p.sailing.toIsland);
+  if (p.sailTimer) clearTimeout(p.sailTimer);
+  p.sailTimer = null;
+  p.sailing = null;
+  p.moving = false;
+  p.running = false;
+  if (dest) {
+    const spot = disembarkPoint(dest);
+    p.x = spot.x; p.z = spot.z;
+  }
+  p.lastMoveAt = Date.now();
+  broadcast('sail_arrive', { id: p.id, island: dest ? dest.id : null, x: p.x, z: p.z });
+  broadcast('state', publicPlayer(p));
+  return true;
 }
 
 function setIdle(p) {
@@ -207,6 +291,7 @@ function scheduleBite(p) {
 
 function removePlayer(p, silent) {
   clearTimers(p);
+  if (p.sailTimer) clearTimeout(p.sailTimer);
   if (p.sse) { try { p.sse.end(); } catch (_) {} p.sse = null; }
   players.delete(p.id);
   if (!silent) broadcast('leave', { id: p.id, name: p.name, count: players.size });
@@ -333,6 +418,7 @@ const server = http.createServer(async (req, res) => {
         name, color, x, z, rotY: 0, moving: false, running: false,
         state: 'idle', fish: null, bobber: null,
         rodId: validRodId(body.rodId), level: validLevel(body.level), shakeCount: 0,
+        boatId: validBoatId(body.boatId), sailing: null, sailTimer: null,
         biteAt: 0, hookAt: 0, sse: null, lastSeen: Date.now(),
         lastMoveAt: Date.now(), rate: {},
         biteTimer: null, escapeTimer: null, reelTimer: null,
@@ -342,6 +428,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true, playerId: p.id, token: p.token, name: p.name, color: p.color,
         x: p.x, z: p.z, rotY: p.rotY, rodId: p.rodId, level: p.level,
+        boatId: p.boatId, island: 'home',
       });
     }
 
@@ -372,6 +459,37 @@ const server = http.createServer(async (req, res) => {
         if (!rateOk(p, 'move', 40)) return sendJson(res, 200, { ok: true, dropped: true });
         const now = Date.now();
         const dt = Math.max(0.05, Math.min(0.35, (now - p.lastMoveAt) / 1000));
+        if (p.sailing) {
+          // 航海中は海上の移動を許可。航路（出発→到着の線分）の近くにクランプし、
+          // 船の速度＋猶予を上限にする（歩行速度上限では止まらない）
+          if (now >= p.sailing.endsAt + 3000) {
+            finishSail(p); // 到着時刻を過ぎたらサーバー側で上陸させる
+            return sendJson(res, 200, { ok: true, x: p.x, z: p.z, rotY: p.rotY, arrived: true });
+          }
+          const { from, to } = p.sailing;
+          const vx = to.x - from.x, vz = to.z - from.z;
+          const len2 = vx * vx + vz * vz || 1;
+          const t = Math.max(0, Math.min(1, ((x - from.x) * vx + (z - from.z) * vz) / len2));
+          const target = { x: from.x + vx * t, z: from.z + vz * t };
+          let dx = target.x - p.x;
+          let dz = target.z - p.z;
+          const dist = Math.hypot(dx, dz);
+          const boatSpeed = BOATS[p.sailing.boatId].speed * BOAT_SPEED_MULT;
+          const maxDist = boatSpeed * 1.4 * dt + 0.8;
+          if (dist > maxDist) { dx *= maxDist / dist; dz *= maxDist / dist; }
+          p.x = Math.round((p.x + dx) * 100) / 100;
+          p.z = Math.round((p.z + dz) * 100) / 100;
+          if (Number.isFinite(rotY)) p.rotY = Math.round(normalizeAngle(rotY) * 1000) / 1000;
+          p.moving = true;
+          p.running = false;
+          p.lastMoveAt = now;
+          broadcast('move', {
+            id: p.id, x: p.x, z: p.z, rotY: p.rotY,
+            moving: true, running: false, rodId: p.rodId, level: p.level,
+            boatId: p.boatId, sailing: true,
+          });
+          return sendJson(res, 200, { ok: true, x: p.x, z: p.z, rotY: p.rotY, sailing: true });
+        }
         // 歩行可能範囲へクランプし、最大速度でテレポートを防ぐ
         const target = clampToWalkArea(x, z);
         let dx = target.x - p.x;
@@ -390,27 +508,90 @@ const server = http.createServer(async (req, res) => {
         }
         if (body.rodId !== undefined) p.rodId = validRodId(body.rodId);
         if (body.level !== undefined) p.level = validLevel(body.level);
+        if (body.boatId !== undefined) p.boatId = validBoatId(body.boatId);
         p.moving = body.moving === true;
         p.running = body.running === true && p.moving;
         p.lastMoveAt = now;
         broadcast('move', {
           id: p.id, x: p.x, z: p.z, rotY: p.rotY,
           moving: p.moving, running: p.running, rodId: p.rodId, level: p.level,
+          boatId: p.boatId, sailing: false,
         });
         return sendJson(res, 200, { ok: true, x: p.x, z: p.z, rotY: p.rotY });
       }
 
+      if (type === 'sail') {
+        // 船で別の島へ。現在地の島は位置からサーバーが判定する。
+        // 船の所有チェックはクライアント保存のため行わない（竿と同じ扱い）。
+        if (p.state !== 'idle' || p.sailing) {
+          return sendJson(res, 409, { ok: false, error: 'いまは船に乗れない' });
+        }
+        const dest = islandById(body.toIsland);
+        const boatId = validBoatId(body.boatId);
+        if (!dest) return sendJson(res, 400, { ok: false, error: '行き先が分からない' });
+        if (!boatId) return sendJson(res, 400, { ok: false, error: '船を持っていない' });
+        const hit = islandAt(p.x, p.z);
+        if (!hit) return sendJson(res, 409, { ok: false, error: '船着き場へ行こう' });
+        const fromIsland = hit.island;
+        if (dest.id === fromIsland.id) {
+          return sendJson(res, 409, { ok: false, error: 'そこは今いる島だよ' });
+        }
+        const dock = dockPoint(fromIsland);
+        if (Math.hypot(p.x - dock.x, p.z - dock.z) > 4.5) {
+          return sendJson(res, 409, { ok: false, error: '桟橋の船着き場へ行こう' });
+        }
+        if (!rateOk(p, 'sail', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        const from = boatPoint(fromIsland);
+        const to = boatPoint(dest);
+        const dist = Math.hypot(to.x - from.x, to.z - from.z);
+        const durationMs = Math.round(dist / (BOATS[boatId].speed * BOAT_SPEED_MULT) * 1000);
+        const startAt = Date.now();
+        p.boatId = boatId;
+        p.sailing = {
+          boatId, fromIsland: fromIsland.id, toIsland: dest.id,
+          from, to, startAt, endsAt: startAt + durationMs, durationMs,
+        };
+        p.x = from.x; p.z = from.z;
+        p.rotY = Math.round(normalizeAngle(Math.atan2(-(to.x - from.x), -(to.z - from.z))) * 1000) / 1000;
+        p.moving = true;
+        p.running = false;
+        p.lastMoveAt = startAt;
+        p.sailTimer = setTimeout(() => {
+          if (players.has(p.id)) finishSail(p);
+        }, durationMs + 400);
+        const info = {
+          id: p.id, boatId, fromIsland: fromIsland.id, toIsland: dest.id,
+          from, to, startAt, endsAt: p.sailing.endsAt, durationMs,
+        };
+        broadcast('sail', info);
+        broadcast('state', publicPlayer(p));
+        return sendJson(res, 200, { ok: true, ...info });
+      }
+
+      if (type === 'sail_arrive') {
+        // クライアントの到着申告（到着時刻の少し前からは受け付ける）
+        if (!p.sailing) return sendJson(res, 200, { ok: true, arrived: false });
+        if (Date.now() < p.sailing.endsAt - 600) {
+          return sendJson(res, 409, { ok: false, error: 'まだ航海中' });
+        }
+        finishSail(p);
+        return sendJson(res, 200, { ok: true, arrived: true, x: p.x, z: p.z });
+      }
+
       if (type === 'profile') {
-        // 装備竿・レベルの同期（所有チェックはクライアント保存のため行わない）
+        // 装備竿・レベル・船の同期（所有チェックはクライアント保存のため行わない）
         if (body.rodId !== undefined) p.rodId = validRodId(body.rodId);
         if (body.level !== undefined) p.level = validLevel(body.level);
+        if (body.boatId !== undefined) p.boatId = validBoatId(body.boatId);
         broadcast('state', publicPlayer(p));
-        return sendJson(res, 200, { ok: true, rodId: p.rodId, level: p.level });
+        return sendJson(res, 200, { ok: true, rodId: p.rodId, level: p.level, boatId: p.boatId });
       }
 
       if (type === 'cast') {
-        if (p.state !== 'idle') return sendJson(res, 409, { ok: false, error: 'not idle' });
-        if (!inRect(p.x, p.z, PIER_RECT)) {
+        if (p.state !== 'idle' || p.sailing) return sendJson(res, 409, { ok: false, error: 'not idle' });
+        // どの島の桟橋かは位置からサーバーが判定し、その島の魚プールで抽選する
+        const castIsland = islandAtPier(p.x, p.z);
+        if (!castIsland) {
           return sendJson(res, 409, { ok: false, error: '桟橋へ行こう' });
         }
         if (!rateOk(p, 'cast', 800)) return sendJson(res, 429, { ok: false, error: 'too fast' });
@@ -428,16 +609,16 @@ const server = http.createServer(async (req, res) => {
         p.castResilience = rod.resilience + bait.resilience;
         const luck = rod.luck + bait.luck + (power >= 75 ? 10 : 0); // 遠投ボーナス
         const lure = rod.lure + bait.lure;
-        p.rotY = 0; // 海向きに直す
+        p.rotY = 0; // 海向きに直す（全島とも海は北=-z側）
         p.moving = false;
         p.running = false;
-        p.fish = drawFish(luck); // 秘匿抽選（クライアントには送らない）
+        p.fish = drawFish(luck, castIsland.id); // 秘匿抽選（クライアントには送らない）
         p.state = 'waiting';
         p.shakeCount = 0;
         // パワーでウキの距離が変わる（短距離〜遠投）
         p.bobber = {
           x: Math.round((p.x + (Math.random() * 2.4 - 1.2)) * 100) / 100,
-          z: Math.round((-(3.5 + (power / 100) * 7) - Math.random() * 1.2) * 100) / 100,
+          z: Math.round((castIsland.oz - (3.5 + (power / 100) * 7) - Math.random() * 1.2) * 100) / 100,
         };
         const baseDelay = BITE_MIN_MS + Math.random() * Math.max(0, BITE_MAX_MS - BITE_MIN_MS);
         const delay = Math.round(baseDelay * 100 / (100 + lure)); // Lureで短縮
@@ -447,7 +628,7 @@ const server = http.createServer(async (req, res) => {
         broadcast('state', publicPlayer(p));
         return sendJson(res, 200, {
           ok: true, bobber: p.bobber, rodId, baitId, power,
-          biteInMs: delay,
+          biteInMs: delay, island: castIsland.id,
         });
       }
 
@@ -561,4 +742,7 @@ if (require.main === module) {
     console.log(`yorimichi-fishing listening on :${PORT}`);
   });
 }
-module.exports = { server, drawFish, FISH, VARIANTS, RODS, BAITS, WALK_RECTS, inWalkArea, clampToWalkArea };
+module.exports = {
+  server, drawFish, FISH, FISH_POOLS, VARIANTS, RODS, BAITS, BOATS, ISLANDS,
+  WALK_RECTS, inWalkArea, clampToWalkArea, islandAt, islandAtPier,
+};

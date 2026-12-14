@@ -338,10 +338,46 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     box-shadow: 0 6px 20px rgba(255,209,102,0.5);
   }
   #talkbtn.show { display: block; }
+  /* 船に乗るボタン（商人ボタンと重ならない左側） */
+  #boatbtn {
+    position: fixed; left: calc(14px + env(safe-area-inset-left));
+    bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 24;
+    display: none; cursor: pointer; font-family: inherit;
+    background: #55D6F5; color: #0b2b38; font-size: 16px; font-weight: 900;
+    padding: 12px 22px; border-radius: 999px; border: none;
+    box-shadow: 0 6px 20px rgba(85,214,245,0.5);
+  }
+  #boatbtn.show { display: block; }
   @media (pointer: coarse) {
     #talkbtn { left: auto; right: calc(14px + env(safe-area-inset-right)); transform: none;
       bottom: calc(264px + env(safe-area-inset-bottom)); }
+    #boatbtn { bottom: calc(256px + env(safe-area-inset-bottom)); padding: 11px 18px; }
   }
+  /* 行き先選択パネル */
+  .saildest {
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+    cursor: pointer; font-family: inherit; color: #fff;
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 14px; padding: 13px 14px; margin-bottom: 10px;
+  }
+  .saildest:active { transform: scale(0.98); }
+  .saildest:disabled { opacity: .45; cursor: default; }
+  .saildest .icon { font-size: 26px; }
+  .saildest .grow { flex: 1; min-width: 0; }
+  .saildest .name { font-weight: 900; font-size: 16.5px; }
+  .saildest .sub { font-size: 12.5px; opacity: .9; margin-top: 2px; line-height: 1.5; }
+  .saildest .eta { font-weight: 900; color: #55D6F5; white-space: nowrap; }
+  .boatpick { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .boatpick button {
+    flex: 1; cursor: pointer; font-family: inherit; color: #fff; white-space: nowrap;
+    background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.25);
+    border-radius: 999px; padding: 9px 6px; font-size: 13.5px; font-weight: 900;
+  }
+  .boatpick button.sel { background: #55D6F5; color: #0b2b38; border-color: #bdefff; }
+  #booklist .bookhead {
+    font-weight: 900; font-size: 15px; margin: 14px 0 4px; color: #FFD166;
+  }
+  #booklist .bookhead:first-child { margin-top: 0; }
   /* レベルアップ演出 */
   #levelup {
     position: fixed; left: 50%; top: 38%; transform: translate(-50%,-50%) scale(.8);
@@ -446,7 +482,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     font-size: 14.5px; line-height: 1.7; font-weight: 700;
   }
   .rarity { font-weight: 900; font-size: 12.5px; }
-  #shopmsg, #bagmsg { min-height: 22px; font-weight: 800; font-size: 14px; color: #FFD166; text-align: center; margin-bottom: 6px; }
+  #shopmsg, #bagmsg, #sailmsg { min-height: 22px; font-weight: 800; font-size: 14px; color: #FFD166; text-align: center; margin-bottom: 6px; }
   .dangerbtn {
     border: 1px solid rgba(255,143,163,0.7); cursor: pointer; font-family: inherit;
     background: rgba(255,143,163,0.15); color: #FFB3C1; font-weight: 800;
@@ -539,6 +575,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 
 <button id="shakebtn">Shake!</button>
 <button id="talkbtn">💬 商人まると話す</button>
+<button id="boatbtn">⛵ 船に乗る</button>
 <div id="levelup" class="glass"></div>
 
 <div id="result" class="glass">
@@ -558,7 +595,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     <p class="sub" id="loaderror"></p>
     <p class="sub">PC：WASD・矢印キーで移動（Shiftで走る）、ドラッグで視点、ホイールでズーム<br>
     スマホ：左下スティックで移動、右側ドラッグで視点<br>
-    釣りは桟橋で。長押しでパワーを溜めて投げ、Shakeでアタリを早め、リールバーで魚を追う。<br>釣った魚は広場の商人まるに売って、竿や餌を買おう</p>
+    釣りは桟橋で。長押しでパワーを溜めて投げ、Shakeでアタリを早め、リールバーで魚を追う。<br>釣った魚は広場の商人まるに売って、竿や餌を買おう。船を買えば夕凪島・星屑島へも行けるよ</p>
   </div>
 </div>
 
@@ -572,16 +609,26 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 
 <div class="overlay hidden" id="shopoverlay">
   <div class="panel glass wide">
-    <h2>🛒 商人まるのお店</h2>
+    <h2 id="shoptitle">🛒 商人まるのお店</h2>
     <div class="statsbar" id="shopstats"></div>
     <div id="shoptabs">
       <button data-tab="sell" class="sel">🐟 売る</button>
       <button data-tab="rods">🎣 竿</button>
       <button data-tab="bait">🪱 餌</button>
+      <button data-tab="boats">⛵ 船</button>
     </div>
     <div id="shopmsg"></div>
     <div id="shopcontent"></div>
     <button class="bigbtn closebtn" data-close="shopoverlay">閉じる</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="sailoverlay">
+  <div class="panel glass wide">
+    <h2>⛵ 船着き場</h2>
+    <div id="sailmsg"></div>
+    <div id="sailcontent"></div>
+    <button class="bigbtn closebtn" data-close="sailoverlay">閉じる</button>
   </div>
 </div>
 
@@ -602,9 +649,10 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     2. 待っている間に現れる<b>Shake!</b>ボタンを押すとアタリが早まる（SpaceでもOK）<br>
     3. 「！」が出たらすぐ合わせる（早すぎ・遅すぎは逃げられる）<br>
     4. <b>リールバー</b>：長押しで白バーが右、離すと左。魚アイコンに重ね続けると進捗が溜まり、外れると減る</p>
-    <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の<b>商人まる</b>に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
+    <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
+    <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から別の島へ行ける。安い船は遅く、高い船は速い。<b>夕凪島</b>（東）ではカーボン竿・水色の竿と高めの魚、<b>星屑島</b>（北西）では伝説のクマ竿と深海の魚が待ってる。竿は島ごとに売っているものが違うよ。</p>
     <p>桟橋と後ろの広場を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shiftで走る）、マウスドラッグで視点回転、ホイールでズーム。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りができるのは桟橋の上だけ。</p>
-    <p class="sub">コイン・レベル・竿・餌・バッグ・図鑑はこのWeb版の中だけの記録で、この端末に保存されます。Discordのコインとはまだ連携していません。</p>
+    <p class="sub">コイン・レベル・竿・餌・船・バッグ・図鑑はこのWeb版の中だけの記録で、この端末に保存されます。Discordのコインとはまだ連携していません。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
     <button class="bigbtn closebtn" data-close="helpoverlay">閉じる</button>
   </div>
@@ -613,28 +661,49 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 <script>
 'use strict';
 const $ = (id) => document.getElementById(id);
-const FISH_BOOK = ['長靴','イワシ','アジ','サバ','イカ','カニ','フグ','タイ','ヒラメ','タコ','マグロ','金の魚','伝説のクマ魚'];
+// 島ごとの図鑑（サーバーの魚プールと対応）
+const FISH_BOOK_BY_ISLAND = [
+  { island: 'home', label: '🏝 よりみち島', fish: ['長靴','イワシ','アジ','サバ','イカ','カニ','フグ','タイ','ヒラメ','タコ','マグロ','金の魚','伝説のクマ魚'] },
+  { island: 'yunagi', label: '🌇 夕凪島', fish: ['カサゴ','メバル','アカハタ','シマアジ','アオリイカ','カンパチ','キンメダイ','夕凪タイ'] },
+  { island: 'hoshikuzu', label: '✨ 星屑島', fish: ['メンダコ','アンコウ','デメニギス','リュウグウノツカイ','ダイオウイカ','シーラカンス','星屑クマ魚'] },
+];
+const FISH_BOOK = FISH_BOOK_BY_ISLAND.flatMap((g) => g.fish);
 const FISH_RARITY = {
   '長靴': 'コモン', 'イワシ': 'コモン', 'アジ': 'コモン',
   'サバ': 'アンコモン', 'イカ': 'アンコモン', 'カニ': 'アンコモン',
   'フグ': 'レア', 'タイ': 'レア', 'ヒラメ': 'レア',
   'タコ': 'エピック', 'マグロ': 'レジェンダリー',
   '金の魚': 'ミシック', '伝説のクマ魚': 'シークレット',
+  'カサゴ': 'アンコモン', 'メバル': 'アンコモン',
+  'アカハタ': 'レア', 'シマアジ': 'レア',
+  'アオリイカ': 'エピック', 'カンパチ': 'エピック',
+  'キンメダイ': 'レジェンダリー', '夕凪タイ': 'ミシック',
+  'メンダコ': 'アンコモン', 'アンコウ': 'レア',
+  'デメニギス': 'エピック', 'リュウグウノツカイ': 'エピック',
+  'ダイオウイカ': 'レジェンダリー', 'シーラカンス': 'ミシック',
+  '星屑クマ魚': 'シークレット',
 };
 const RARITY_COLORS = {
   'コモン': '#c7d3dc', 'アンコモン': '#8CE99A', 'レア': '#55D6F5',
   'エピック': '#B197FC', 'レジェンダリー': '#FFD166',
   'ミシック': '#FF8FA3', 'シークレット': '#FF6BFF',
 };
-// 竿カタログ（サーバーと同一の性能。色はアバターの竿表示用）
+// 竿カタログ（サーバーと同一の性能。色はアバターの竿表示用、island=販売する島）
 const RODS = [
-  { id: 'wood',   name: '木の竿',       price: 0,    level: 1,  luck: 0,  lure: 0,  control: 0,  resilience: 0,  maxKg: 10,  color: 0x5b4632, emissive: 0x000000, desc: '最初の一本。素朴で丈夫' },
-  { id: 'bamboo', name: '竹の竿',       price: 300,  level: 2,  luck: 10, lure: 10, control: 5,  resilience: 6,  maxKg: 25,  color: 0x7fae4c, emissive: 0x000000, desc: 'しなやかで扱いやすい' },
-  { id: 'carbon', name: 'カーボン竿',   price: 800,  level: 4,  luck: 25, lure: 20, control: 10, resilience: 12, maxKg: 60,  color: 0x2b3440, emissive: 0x000000, desc: '軽くて強い本格派' },
-  { id: 'sky',    name: '水色の竿',     price: 2000, level: 7,  luck: 45, lure: 35, control: 18, resilience: 22, maxKg: 150, color: 0x55D6F5, emissive: 0x1a6b84, desc: '水色に光る、桟橋の憧れ' },
-  { id: 'kuma',   name: '伝説のクマ竿', price: 5000, level: 10, luck: 80, lure: 50, control: 28, resilience: 35, maxKg: 999, color: 0xffc93c, emissive: 0x8a5a00, desc: '金色に輝く伝説の一本' },
+  { id: 'wood',   name: '木の竿',       price: 0,    level: 1,  luck: 0,  lure: 0,  control: 0,  resilience: 0,  maxKg: 10,  island: 'home',      color: 0x5b4632, emissive: 0x000000, desc: '最初の一本。素朴で丈夫' },
+  { id: 'bamboo', name: '竹の竿',       price: 300,  level: 2,  luck: 10, lure: 10, control: 5,  resilience: 6,  maxKg: 25,  island: 'home',      color: 0x7fae4c, emissive: 0x000000, desc: 'しなやかで扱いやすい' },
+  { id: 'carbon', name: 'カーボン竿',   price: 800,  level: 4,  luck: 25, lure: 20, control: 10, resilience: 12, maxKg: 60,  island: 'yunagi',    color: 0x2b3440, emissive: 0x000000, desc: '軽くて強い本格派' },
+  { id: 'sky',    name: '水色の竿',     price: 2000, level: 7,  luck: 45, lure: 35, control: 18, resilience: 22, maxKg: 150, island: 'yunagi',    color: 0x55D6F5, emissive: 0x1a6b84, desc: '水色に光る、桟橋の憧れ' },
+  { id: 'kuma',   name: '伝説のクマ竿', price: 5000, level: 10, luck: 80, lure: 50, control: 28, resilience: 35, maxKg: 999, island: 'hoshikuzu', color: 0xffc93c, emissive: 0x8a5a00, desc: '金色に輝く伝説の一本' },
 ];
 const rodById = (id) => RODS.find((r) => r.id === id) || RODS[0];
+// 船カタログ（サーバーと同一。安い船は遅く、高い船は速い）
+const BOATS = [
+  { id: 'woodboat', icon: '🛶', name: '木のボート',     price: 500,  speed: 4.2,  color: 0x9a6b42, accent: 0xf5f0e0, desc: 'のんびり帆走。隣の島まで約19秒' },
+  { id: 'motor',    icon: '🚤', name: 'モーターボート', price: 2000, speed: 8,    color: 0xe0503c, accent: 0xf5f7f8, desc: 'エンジンでぐんぐん進む。隣の島まで約10秒' },
+  { id: 'jet',      icon: '🛥', name: '水色ジェット',   price: 6000, speed: 12.5, color: 0x55D6F5, accent: 0x0b2b38, desc: '水色に光る高速艇。隣の島まで約6秒' },
+];
+const boatById = (id) => BOATS.find((b) => b.id === id) || null;
 const BAITS = [
   { id: 'worm',   icon: '🪱', name: 'ミミズ',       price: 10, luck: 10, lure: 0,  resilience: 0,  desc: 'Luck+10（レア魚が出やすい）' },
   { id: 'shrimp', icon: '🦐', name: 'エビ',         price: 25, luck: 0,  lure: 15, resilience: 0,  desc: 'Lure+15（アタリが早い）' },
@@ -642,7 +711,50 @@ const BAITS = [
 ];
 const baitById = (id) => BAITS.find((b) => b.id === id) || null;
 const BAG_MAX = 40;
-const MERCHANT = { x: -11, z: 21.0, talkDist: 3.6 };
+// 島の配置（サーバーと同一）。各島は同じローカル配置の平行移動で、テーマ色だけ変える
+const ISLANDS = [
+  {
+    id: 'home', name: 'よりみち島', icon: '🏝', ox: 0, oz: 0,
+    merchant: '商人まる', merchantColor: 0x2f7d6b, merchantHat: 0xffd166,
+    theme: {
+      sand: 0xe8d9a0, grass: 0x69b96b, path: 0xd9c9a3, pierWood: 0x9a6b42, pierDark: 0x77522f,
+      leaves: [0x4e9e57, 0x5da85f, 0x74c476], leafEmissive: 0x000000,
+      lamp: 0xffe9a8, stallRoofs: [0x55D6F5, 0xff8fa3], stallLabels: ['魚買取・釣り具', 'たい焼き'],
+      flowers: [0xff8fa3, 0xffd166, 0xffffff, 0xb197fc], rock: 0x9aa5ad, glow: false,
+    },
+    desc: 'はじまりの島。木の竿・竹の竿が買える',
+  },
+  {
+    id: 'yunagi', name: '夕凪島', icon: '🌇', ox: 80, oz: 0,
+    merchant: '商人ゆう', merchantColor: 0xb3543f, merchantHat: 0xffd166,
+    theme: {
+      sand: 0xf2c894, grass: 0x7fb069, path: 0xe8b98a, pierWood: 0xa9744f, pierDark: 0x7d4f30,
+      leaves: [0xe8875a, 0xf2a65a, 0xd96c4f], leafEmissive: 0x000000,
+      lamp: 0xffc98a, stallRoofs: [0xf28c5a, 0xd96a8a], stallLabels: ['魚買取・釣り具', '夕焼け団子'],
+      flowers: [0xffb26b, 0xff8fa3, 0xfff3b0, 0xf28c5a], rock: 0xa89890, glow: false,
+    },
+    desc: '夕焼け色の島。カーボン竿・水色の竿と高めの魚',
+  },
+  {
+    id: 'hoshikuzu', name: '星屑島', icon: '✨', ox: -55, oz: -75,
+    merchant: '商人ほし', merchantColor: 0x3a3f7d, merchantHat: 0x9fe8ff,
+    theme: {
+      sand: 0x8d99c4, grass: 0x2e4a6b, path: 0x5a6b9a, pierWood: 0x5a4a6b, pierDark: 0x3d3350,
+      leaves: [0x2a6b8a, 0x3a5a9a, 0x6b4a9a], leafEmissive: 0x14405e,
+      lamp: 0x9fe8ff, stallRoofs: [0x6b4a9a, 0x2a8ab8], stallLabels: ['魚買取・釣り具', '星屑飴'],
+      flowers: [0x9fe8ff, 0xb197fc, 0xffffff, 0x74c0fc], rock: 0x6b7a9a, glow: true,
+    },
+    desc: '夜っぽい深海の島。伝説のクマ竿と深海の魚',
+  },
+];
+const islandById = (id) => ISLANDS.find((i) => i.id === id) || ISLANDS[0];
+const MERCHANT_LOCAL = { x: -11, z: 21.0, talkDist: 3.6 };
+const DOCK_LOCAL = { x: 13.5, z: 1.5 }; // 船着き場（桟橋東端）
+const BOAT_LOCAL = { x: 18.5, z: -2 }; // 船の停泊位置（海上）
+const DISEMBARK_LOCAL = { x: 13.5, z: 2.5 };
+const merchantPos = (isl) => ({ x: isl.ox + MERCHANT_LOCAL.x, z: isl.oz + MERCHANT_LOCAL.z });
+const dockPos = (isl) => ({ x: isl.ox + DOCK_LOCAL.x, z: isl.oz + DOCK_LOCAL.z });
+const boatPos = (isl) => ({ x: isl.ox + BOAT_LOCAL.x, z: isl.oz + BOAT_LOCAL.z });
 function xpNeed(level) { return Math.round(100 * Math.pow(level, 1.3)); }
 function fmtWeight(kg) {
   if (!Number.isFinite(kg)) return '';
@@ -653,15 +765,15 @@ function mutationLabel(f) {
   return m && m !== 'なし' && m !== '通常' ? `${m}の` : '';
 }
 const STAMP_LIST = ['👍','🎣','🎉','😆','👏','🐟','✨','💦'];
-// 歩行可能範囲（サーバーと同一）: 桟橋 + 島の広場。海はマイナスZ方向。
-const WALK_RECTS = [
-  { minX: -15.5, maxX: 15.5, minZ: -0.2, maxZ: 5 },
-  { minX: -18, maxX: 18, minZ: 5, maxZ: 24 },
-];
-const PIER_RECT = WALK_RECTS[0];
+// 歩行可能範囲（サーバーと同一）: 各島の桟橋 + 広場。海はマイナスZ方向で歩けない。
+const WALK_RECTS = [];
+for (const isl of ISLANDS) {
+  WALK_RECTS.push({ island: isl.id, pier: true, minX: isl.ox - 15.5, maxX: isl.ox + 15.5, minZ: isl.oz - 0.2, maxZ: isl.oz + 5 });
+  WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox - 18, maxX: isl.ox + 18, minZ: isl.oz + 5, maxZ: isl.oz + 24 });
+}
 const GROUND_Y = 1.09;
-// 障害物（円形コリジョン）: 木・ベンチ・樽・屋台など。見た目と位置を合わせる
-const OBSTACLES = [
+// 障害物（円形コリジョン）: 木・ベンチ・樽・屋台など。見た目と位置を合わせる（島ごとに複製）
+const OBSTACLES_LOCAL = [
   { x: -12, z: 4.55, r: 0.35 }, { x: 12, z: 4.55, r: 0.35 }, // 桟橋ランプ
   { x: -7.5, z: 3.9, r: 0.55 }, { x: 6.8, z: 4.0, r: 0.55 }, { x: 13.5, z: 3.8, r: 0.55 }, // 樽
   { x: -13, z: 8.5, r: 0.6 }, { x: -9, z: 20, r: 0.6 }, { x: 13, z: 19, r: 0.6 },
@@ -671,9 +783,30 @@ const OBSTACLES = [
   { x: -3, z: 8, r: 0.35 }, { x: 3, z: 18, r: 0.35 }, { x: 10, z: 13.2, r: 0.35 }, // ランタン
   { x: -11, z: 22.2, r: 2.3 }, { x: 11, z: 22.2, r: 2.3 }, // 屋台
   { x: 2.8, z: 5.9, r: 0.35 }, // 案内板
+  { x: 14.8, z: 0.2, r: 0.35 }, // 船着き場の柱
 ];
+const OBSTACLES = [];
+for (const isl of ISLANDS) {
+  for (const o of OBSTACLES_LOCAL) OBSTACLES.push({ x: isl.ox + o.x, z: isl.oz + o.z, r: o.r });
+}
 function inRect(x, z, r) { return x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ; }
 function inWalkArea(x, z) { return WALK_RECTS.some((r) => inRect(x, z, r)); }
+// 位置が属する島（歩行範囲内のみ）。海上では null
+function islandAt(x, z) {
+  const r = WALK_RECTS.find((rect) => inRect(x, z, rect));
+  return r ? { island: islandById(r.island), pier: r.pier } : null;
+}
+function currentIsland() {
+  const hit = islandAt(myPos.x, myPos.z);
+  if (hit) return hit.island;
+  // 海上（航海中）は一番近い島を返す
+  let best = ISLANDS[0], bestD = Infinity;
+  for (const isl of ISLANDS) {
+    const d = Math.hypot(myPos.x - isl.ox, myPos.z - (isl.oz + 11));
+    if (d < bestD) { bestD = d; best = isl; }
+  }
+  return best;
+}
 function clampToWalkArea(x, z) {
   if (inWalkArea(x, z)) return { x, z };
   let best = null;
@@ -721,13 +854,14 @@ const store = {
   get muted() { return localStorage.getItem('fishing-muted') === '1'; },
   set muted(v) { localStorage.setItem('fishing-muted', v ? '1' : '0'); },
 };
-// セーブv2: コイン/XP/レベル/竿/餌/バッグ/図鑑。旧セーブ（コイン合計・図鑑）から移行
+// セーブv2: コイン/XP/レベル/竿/餌/船/バッグ/図鑑。旧セーブ（コイン合計・図鑑）から移行
 const SAVE_KEY = 'fishing-save-v2';
 function defaultSave() {
   return {
     version: 2, coins: 0, xp: 0, level: 1, count: 0,
     ownedRods: ['wood'], rodId: 'wood',
     baitStock: { worm: 0, shrimp: 0, squid: 0 }, baitId: null,
+    ownedBoats: [], boatId: null,
     bag: [], book: {},
   };
 }
@@ -739,6 +873,10 @@ function loadSave() {
       d.baitStock = Object.assign({ worm: 0, shrimp: 0, squid: 0 }, d.baitStock);
       if (!Array.isArray(d.ownedRods) || !d.ownedRods.includes('wood')) d.ownedRods = ['wood'];
       if (!d.ownedRods.includes(d.rodId)) d.rodId = 'wood';
+      // 船（Phase 2で追加。旧セーブには無いので空で補完）
+      if (!Array.isArray(d.ownedBoats)) d.ownedBoats = [];
+      d.ownedBoats = d.ownedBoats.filter((id) => boatById(id));
+      if (!d.ownedBoats.includes(d.boatId)) d.boatId = d.ownedBoats[0] || null;
       if (!Array.isArray(d.bag)) d.bag = [];
       if (!d.book || typeof d.book !== 'object') d.book = {};
       return d;
@@ -800,9 +938,10 @@ const sfx = {
 
 
 // ================= 3Dシーン =================
-let THREE = null, renderer, scene, camera, clock;
+let THREE = null, renderer, scene, camera, clock, sunLight;
 const avatars = new Map(); // id -> avatar object
 let seaMesh, seaBase, clouds = [], ripples = [], splashes = [], jumpers = [];
+const merchantGroups = [];
 // 三人称カメラ: yaw=0で海向き（カメラはキャラの後ろ=+Z側）
 let camYaw = 0, camPitch = 0.42, camDist = 15;
 let camFocus = null; // THREE.Vector3（initThree後に初期化）
@@ -820,21 +959,24 @@ async function initThree() {
   $('scene').appendChild(renderer.domElement);
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fdcf2);
-  scene.fog = new THREE.Fog(0x9fdcf2, 45, 110);
-  camera = new THREE.PerspectiveCamera(55, 1, 0.1, 300);
+  scene.fog = new THREE.Fog(0x9fdcf2, 65, 210);
+  camera = new THREE.PerspectiveCamera(55, 1, 0.1, 600);
   clock = new THREE.Clock();
 
-  const sun = new THREE.DirectionalLight(0xfff4dd, 2.6);
-  sun.position.set(18, 30, 14);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -28; sun.shadow.camera.right = 28;
-  sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -16;
-  scene.add(sun);
+  sunLight = new THREE.DirectionalLight(0xfff4dd, 2.6);
+  sunLight.position.set(18, 30, 14);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(1024, 1024);
+  sunLight.shadow.camera.left = -28; sunLight.shadow.camera.right = 28;
+  sunLight.shadow.camera.top = 30; sunLight.shadow.camera.bottom = -16;
+  scene.add(sunLight);
+  scene.add(sunLight.target);
   scene.add(new THREE.HemisphereLight(0xcfefff, 0x3a6b7a, 1.15));
   camFocus = new THREE.Vector3(0, 2.2, 8);
 
-  buildSea(); buildPier(); buildPlaza(); buildMerchant(); buildIslandAndLighthouse(); buildClouds();
+  buildSea();
+  for (const isl of ISLANDS) { buildPier(isl); buildPlaza(isl); buildMerchant(isl); }
+  buildIslandAndLighthouse(); buildClouds();
   onResize();
   window.addEventListener('resize', onResize);
   renderer.setAnimationLoop(animate);
@@ -850,7 +992,8 @@ function onResize() {
 }
 
 function buildSea() {
-  const geo = new THREE.PlaneGeometry(240, 140, 72, 42);
+  // 3島と航路を覆う大きな海面
+  const geo = new THREE.PlaneGeometry(460, 360, 80, 60);
   seaBase = geo.attributes.position.array.slice();
   const mat = new THREE.MeshPhongMaterial({
     color: 0x1b8fb8, shininess: 140, specular: 0xbdf3ff,
@@ -858,20 +1001,15 @@ function buildSea() {
   });
   seaMesh = new THREE.Mesh(geo, mat);
   seaMesh.rotation.x = -Math.PI / 2;
-  seaMesh.position.set(0, 0, -45);
+  seaMesh.position.set(5, 0, -40);
   seaMesh.receiveShadow = true;
   scene.add(seaMesh);
-  // 桟橋の下〜手前の海
-  const geo2 = new THREE.PlaneGeometry(240, 40, 48, 10);
-  const sea2 = new THREE.Mesh(geo2, mat);
-  sea2.rotation.x = -Math.PI / 2;
-  sea2.position.set(0, -0.02, 22);
-  scene.add(sea2);
 }
 
-function buildPier() {
-  const wood = new THREE.MeshLambertMaterial({ color: 0x9a6b42 });
-  const woodDark = new THREE.MeshLambertMaterial({ color: 0x77522f });
+function buildPier(isl) {
+  const th = isl.theme;
+  const wood = new THREE.MeshLambertMaterial({ color: th.pierWood });
+  const woodDark = new THREE.MeshLambertMaterial({ color: th.pierDark });
   const deck = new THREE.Group();
   // デッキ（x -17..17 / z -1.2..5.2、上面y=1.09）
   for (let x = -16.5; x <= 16.5; x += 1.02) {
@@ -906,7 +1044,7 @@ function buildPier() {
     deck.add(pole);
     const lamp = new THREE.Mesh(
       new THREE.SphereGeometry(0.22, 12, 10),
-      new THREE.MeshBasicMaterial({ color: 0xffe9a8 })
+      new THREE.MeshBasicMaterial({ color: th.lamp })
     );
     lamp.position.set(x, 4.25, 4.55);
     deck.add(lamp);
@@ -922,12 +1060,28 @@ function buildPier() {
     hoop.position.set(x, 1.75, z);
     deck.add(hoop);
   }
+  // 船着き場（桟橋東端）: 柱・ロープ・看板・浮き
+  for (const [x, z] of [[14.8, 0.2], [15.6, -1.6], [15.6, 2.6]]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.8, 8), woodDark);
+    post.position.set(x, 0.9, z);
+    post.castShadow = true;
+    deck.add(post);
+  }
+  const dockSign = textSprite('⛵ 船着き場', { size: 52, color: '#ffffff', bg: 'rgba(10,14,20,0.6)', worldH: 0.55 });
+  dockSign.position.set(14.2, 2.9, 0.2);
+  deck.add(dockSign);
+  const buoy = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10),
+    new THREE.MeshLambertMaterial({ color: 0xe0503c }));
+  buoy.position.set(BOAT_LOCAL.x, 0.15, BOAT_LOCAL.z);
+  deck.add(buoy);
+  deck.position.set(isl.ox, 0, isl.oz);
   scene.add(deck);
 }
 
 // 島の広場（桟橋の後ろ、プラスZ）: 砂地・草地・道・木・ベンチ・屋台
-function buildPlaza() {
-  const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
+function buildPlaza(isl) {
+  const th = isl.theme;
+  const mat = (c, e) => new THREE.MeshLambertMaterial({ color: c, emissive: e || 0x000000 });
   const g = new THREE.Group();
   const add = (mesh, x, y, z) => {
     mesh.position.set(x, y, z);
@@ -936,17 +1090,17 @@ function buildPlaza() {
     return mesh;
   };
   // 島の土台（砂地）と草地
-  add(new THREE.Mesh(new THREE.BoxGeometry(41, 1.05, 23.5), mat(0xe8d9a0)), 0, 0.5, 16);
-  const grass = add(new THREE.Mesh(new THREE.BoxGeometry(37, 0.18, 19.4), mat(0x69b96b)), 0, 1.0, 14.9);
+  add(new THREE.Mesh(new THREE.BoxGeometry(41, 1.05, 23.5), mat(th.sand)), 0, 0.5, 16);
+  const grass = add(new THREE.Mesh(new THREE.BoxGeometry(37, 0.18, 19.4), mat(th.grass)), 0, 1.0, 14.9);
   grass.castShadow = false;
   // 道（桟橋へ続く縦道と横道）
-  const pathMat = mat(0xd9c9a3);
+  const pathMat = mat(th.path);
   const path1 = add(new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.06, 19.4), pathMat), 0, 1.1, 14.9);
   path1.castShadow = false;
   const path2 = add(new THREE.Mesh(new THREE.BoxGeometry(34, 0.06, 2.8), pathMat), 0, 1.1, 13.2);
   path2.castShadow = false;
   // 広場の周りの柵（桟橋側は開ける）
-  const woodDark = mat(0x77522f);
+  const woodDark = mat(th.pierDark);
   const fence = (x0, z0, x1, z1) => {
     const len = Math.hypot(x1 - x0, z1 - z0);
     const n = Math.max(2, Math.round(len / 2));
@@ -955,7 +1109,7 @@ function buildPlaza() {
       post.position.set(x0 + (x1 - x0) * (i / n), 1.6, z0 + (z1 - z0) * (i / n));
       g.add(post);
     }
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.1), mat(0x9a6b42));
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.1), mat(th.pierWood));
     rail.position.set((x0 + x1) / 2, 2.02, (z0 + z1) / 2);
     rail.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
     g.add(rail);
@@ -965,8 +1119,8 @@ function buildPlaza() {
   fence(-18.4, 24.4, 18.4, 24.4);
 
   // 木（障害物と位置を合わせる）
-  const trunkMat = mat(0x77522f);
-  const leafMats = [mat(0x4e9e57), mat(0x5da85f), mat(0x74c476)];
+  const trunkMat = mat(th.pierDark);
+  const leafMats = th.leaves.map((c) => mat(c, th.leafEmissive));
   for (const [x, z] of [[-13, 8.5], [-9, 20], [13, 19], [16, 8], [-16, 16], [8, 9]]) {
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 2.2, 8), trunkMat), x, 2.15, z);
     const lm = leafMats[Math.floor(Math.random() * leafMats.length)];
@@ -977,9 +1131,9 @@ function buildPlaza() {
   // ベンチ
   for (const [x, z, ry] of [[-5, 10.5, 0], [5.5, 15.8, Math.PI], [-12, 13.2, Math.PI / 2]]) {
     const bench = new THREE.Group();
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.12, 0.62), mat(0x9a6b42));
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.12, 0.62), mat(th.pierWood));
     seat.position.y = 0.55; seat.castShadow = true;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.55, 0.1), mat(0x9a6b42));
+    const back = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.55, 0.1), mat(th.pierWood));
     back.position.set(0, 0.95, 0.3); back.castShadow = true;
     bench.add(seat, back);
     for (const dx of [-0.85, 0.85]) {
@@ -995,15 +1149,15 @@ function buildPlaza() {
   for (const [x, z] of [[-4, 6.5], [12, 6.8], [-14.5, 21.5]]) {
     add(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), mat(0xb08355)), x, 1.57, z)
       .rotation.y = 0.4;
-    add(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), mat(0x9a6b42)), x + 0.25, 2.35, z - 0.1)
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), mat(th.pierWood)), x + 0.25, 2.35, z - 0.1)
       .rotation.y = -0.25;
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.36, 0.85, 12), mat(0x9a6b42)), x + 1.0, 1.52, z + 0.35);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.36, 0.85, 12), mat(th.pierWood)), x + 1.0, 1.52, z + 0.35);
   }
   // ランタン
   for (const [x, z] of [[-3, 8], [3, 18], [10, 13.2]]) {
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8), woodDark), x, 2.4, z);
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10),
-      new THREE.MeshBasicMaterial({ color: 0xffe9a8 }));
+      new THREE.MeshBasicMaterial({ color: th.lamp }));
     lamp.position.set(x, 3.8, z);
     g.add(lamp);
   }
@@ -1012,7 +1166,7 @@ function buildPlaza() {
     const s = new THREE.Group();
     const wall = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.3, 2.6), mat(0xf3e3c2));
     wall.position.y = 1.15; wall.castShadow = true; wall.receiveShadow = true;
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.85, 0.7), mat(0x9a6b42));
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.85, 0.7), mat(th.pierWood));
     counter.position.set(0, 0.43, -1.55); counter.castShadow = true;
     const roof = new THREE.Mesh(new THREE.ConeGeometry(3.3, 1.5, 4), mat(roofColor));
     roof.position.y = 3.05; roof.rotation.y = Math.PI / 4; roof.scale.z = 0.72;
@@ -1029,17 +1183,17 @@ function buildPlaza() {
     s.position.set(x, GROUND_Y, z);
     g.add(s);
   };
-  stall(-11, 22.2, 0x55D6F5, '魚買取・釣り具');
-  stall(11, 22.2, 0xff8fa3, 'たい焼き');
+  stall(-11, 22.2, th.stallRoofs[0], th.stallLabels[0]);
+  stall(11, 22.2, th.stallRoofs[1], th.stallLabels[1]);
   // 案内板
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.7, 8), woodDark), 2.8, 1.95, 5.9);
-  const board = add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 0.08), mat(0x9a6b42)), 2.8, 2.6, 5.9);
+  const board = add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 0.08), mat(th.pierWood)), 2.8, 2.6, 5.9);
   board.rotation.y = 0.25;
   const boardSign = textSprite('🎣 桟橋', { size: 52, color: '#ffffff', bg: null, worldH: 0.5 });
   boardSign.position.set(2.8, 2.62, 5.82);
   g.add(boardSign);
   // 花と岩（飾り、衝突なし）
-  const flowerColors = [0xff8fa3, 0xffd166, 0xffffff, 0xb197fc];
+  const flowerColors = th.flowers;
   for (let i = 0; i < 42; i++) {
     const x = -17 + Math.random() * 34;
     const z = 6 + Math.random() * 17.5;
@@ -1054,41 +1208,58 @@ function buildPlaza() {
   }
   for (const [x, z, s] of [[-17, 21, 0.8], [17.2, 15, 1.0], [-6, 22.8, 0.65], [15.5, 22.5, 0.75]]) {
     const rock = add(new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0),
-      new THREE.MeshLambertMaterial({ color: 0x9aa5ad, flatShading: true })), x, 1.25, z);
+      new THREE.MeshLambertMaterial({ color: th.rock, flatShading: true, emissive: th.glow ? 0x1a3a5e : 0x000000 })), x, 1.25, z);
     rock.scale.y = 0.65;
   }
+  // 島名の看板（広場の入口、道の脇）
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 8), woodDark), -3.2, 2.2, 6.2);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 8), woodDark), 3.2, 2.2, 6.2);
+  const islandSign = textSprite(`${isl.icon} ${isl.name}`, { size: 56, color: '#ffffff', bg: 'rgba(10,14,20,0.62)', worldH: 0.85 });
+  islandSign.position.set(0, 3.55, 6.2);
+  g.add(islandSign);
+  // 星屑島は木や岩がほんのり光る
+  if (th.glow) {
+    for (let i = 0; i < 26; i++) {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.09 + Math.random() * 0.07, 8, 6),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? 0x9fe8ff : 0xb197fc }));
+      orb.position.set(-17 + Math.random() * 34, 1.5 + Math.random() * 2.6, 6 + Math.random() * 17);
+      g.add(orb);
+    }
+  }
+  g.position.set(isl.ox, 0, isl.oz);
   scene.add(g);
 }
 
 
-// 商人まる（広場の屋台。魚の売却・竿/餌の購入）
-let merchantGroup = null;
-function buildMerchant() {
+// 商人（各島の広場の屋台。魚の売却・竿/餌/船の購入）
+function buildMerchant(isl) {
   const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.44, 0.85, 12), mat(0x2f7d6b));
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.44, 0.85, 12), mat(isl.merchantColor));
   body.position.y = 1.0; body.castShadow = true;
   const apron = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.62, 0.08), mat(0xf5f0e0));
   apron.position.set(0, 0.98, -0.36);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.33, 16, 12), mat(0xffd9b3));
   head.position.y = 1.82; head.castShadow = true;
-  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.24, 14), mat(0xffd166));
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.24, 14), mat(isl.merchantHat));
   hat.position.y = 2.1;
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.05, 16), mat(0xffd166));
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.05, 16), mat(isl.merchantHat));
   brim.position.y = 2.0;
   g.add(body, apron, head, hat, brim);
   for (const dx of [-0.46, 0.46]) {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.62, 8), mat(0x2f7d6b));
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.62, 8), mat(isl.merchantColor));
     arm.position.set(dx, 1.05, -0.12);
     arm.rotation.x = -0.5; arm.rotation.z = dx < 0 ? 0.25 : -0.25;
     g.add(arm);
   }
-  const nameSpr = textSprite('商人まる', { color: '#FFD166', worldH: 0.46 });
+  const nameSpr = textSprite(isl.merchant, { color: '#FFD166', worldH: 0.46 });
   nameSpr.position.y = 2.68;
   g.add(nameSpr);
-  g.position.set(MERCHANT.x, GROUND_Y, MERCHANT.z);
+  const mp = merchantPos(isl);
+  g.position.set(mp.x, GROUND_Y, mp.z);
+  g.userData.phase = Math.random() * 10;
   scene.add(g);
-  merchantGroup = g;
+  merchantGroups.push(g);
 }
 
 function buildIslandAndLighthouse() {
@@ -1144,7 +1315,7 @@ function buildClouds() {
       puff.scale.y = 0.55;
       cloud.add(puff);
     }
-    cloud.position.set(-55 + Math.random() * 110, 17 + Math.random() * 9, -55 - Math.random() * 25);
+    cloud.position.set(-130 + Math.random() * 270, 17 + Math.random() * 9, -140 + Math.random() * 150);
     scene.add(cloud);
     clouds.push(cloud);
   }
@@ -1305,7 +1476,78 @@ function createAvatar(player) {
     stampSpr: null, stampUntil: 0, phase: Math.random() * 10,
     reelStart: 0,
     rodId: player.rodId || 'wood', level: player.level || 1,
+    boatId: player.boatId || null, sailing: player.sailing || null,
+    boatGroup: null, boatShownId: null,
   };
+}
+
+// 船モデル（船種で色・形を変える。船首はローカル-Z）
+function buildBoatMesh(boatId) {
+  const boat = boatById(boatId) || BOATS[0];
+  const g = new THREE.Group();
+  const mat = (c, e) => new THREE.MeshLambertMaterial({ color: c, emissive: e || 0x000000 });
+  const hullMat = mat(boat.color, boat.id === 'jet' ? 0x1a6b84 : 0x000000);
+  const accentMat = mat(boat.accent);
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 3.1), hullMat);
+  hull.position.y = 0.05; hull.castShadow = true;
+  g.add(hull);
+  const bow = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.3, 4), hullMat);
+  bow.position.set(0, 0.05, -2.05);
+  bow.rotation.x = -Math.PI / 2;
+  bow.rotation.y = Math.PI / 4;
+  bow.scale.set(1, 1, 0.42);
+  bow.castShadow = true;
+  g.add(bow);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, 2.9), accentMat);
+  deck.position.y = 0.36;
+  g.add(deck);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.32, 0.4), accentMat);
+  seat.position.set(0, 0.5, 0.75);
+  g.add(seat);
+  if (boat.id === 'woodboat') {
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.6, 8), mat(0x77522f));
+    mast.position.set(0, 1.65, -0.5);
+    g.add(mast);
+    const sail = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.0, 4), mat(0xf5f0e0));
+    sail.position.set(0, 1.8, -0.42);
+    sail.scale.set(0.08, 1, 1);
+    sail.rotation.y = Math.PI / 4;
+    g.add(sail);
+  } else if (boat.id === 'motor') {
+    const motorBox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.35), mat(0x22303c));
+    motorBox.position.set(0, 0.45, 1.75);
+    g.add(motorBox);
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.55, 0.08),
+      new THREE.MeshPhongMaterial({ color: 0xbdf3ff, transparent: true, opacity: 0.55, shininess: 120 }));
+    shield.position.set(0, 0.85, -0.75);
+    shield.rotation.x = -0.35;
+    g.add(shield);
+  } else {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.14, 3.0),
+      new THREE.MeshBasicMaterial({ color: 0xbdf3ff }));
+    stripe.position.y = 0.22;
+    g.add(stripe);
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.9, 4), hullMat);
+    fin.position.set(0, 0.85, 1.35);
+    fin.scale.set(0.18, 1, 1);
+    g.add(fin);
+    const glow = new THREE.PointLight(0x55D6F5, 5, 7);
+    glow.position.y = 0.7;
+    g.add(glow);
+  }
+  return g;
+}
+// アバターに船を表示/非表示（航海中のみ）
+function syncAvatarBoat(av) {
+  const wantId = av.sailing ? (av.sailing.boatId || av.boatId) : null;
+  if (wantId && av.boatShownId !== wantId) {
+    if (av.boatGroup) av.group.remove(av.boatGroup);
+    av.boatGroup = buildBoatMesh(wantId);
+    av.boatGroup.position.y = -0.78; // デッキが足元に来る高さ
+    av.group.add(av.boatGroup);
+    av.boatShownId = wantId;
+  }
+  if (av.boatGroup) av.boatGroup.visible = !!wantId;
 }
 
 function removeAvatar(av) {
@@ -1319,6 +1561,11 @@ const FISH_COLORS = {
   'イワシ': 0xb8c9d4, 'アジ': 0x8fb6c9, 'サバ': 0x4d7fa8, 'イカ': 0xf2c4ce,
   'カニ': 0xe0503c, 'フグ': 0xf2d16b, 'タイ': 0xf28ba8, 'ヒラメ': 0xc9b18a,
   'タコ': 0xd96a8a, 'マグロ': 0x2c5f8a, '金の魚': 0xffc93c, '伝説のクマ魚': 0x9a6b42,
+  'カサゴ': 0xc95a4a, 'メバル': 0x8a6b4a, 'アカハタ': 0xe0704a, 'シマアジ': 0xa8c8d8,
+  'アオリイカ': 0xf2e3c2, 'カンパチ': 0x7fa8b8, 'キンメダイ': 0xe0503c, '夕凪タイ': 0xf28c5a,
+  'メンダコ': 0xf2a65a, 'アンコウ': 0x6b5a7d, 'デメニギス': 0x9fe8ff,
+  'リュウグウノツカイ': 0xd8dee8, 'ダイオウイカ': 0xb3546b, 'シーラカンス': 0x3a5a7d,
+  '星屑クマ魚': 0x6b5a9a,
 };
 function buildFishModel(fish) {
   const g = new THREE.Group();
@@ -1356,11 +1603,13 @@ function buildFishModel(fish) {
         new THREE.MeshBasicMaterial({ color: 0x14202b })));
       eye.position.set(s * 0.22, 0.38, -0.42);
     }
-  } else if (fish.name === 'イカ' || fish.name === 'タコ') {
+  } else if (fish.name.includes('イカ') || fish.name === 'タコ' || fish.name === 'メンダコ') {
+    const isSquid = fish.name.includes('イカ');
     const head = add(new THREE.Mesh(
-      fish.name === 'イカ' ? new THREE.ConeGeometry(0.42, 1.1, 12) : new THREE.SphereGeometry(0.52, 14, 12), mat));
+      isSquid ? new THREE.ConeGeometry(0.42, 1.1, 12) : new THREE.SphereGeometry(0.52, 14, 12), mat));
     head.position.y = 0.45;
-    const n = fish.name === 'イカ' ? 6 : 8;
+    if (fish.name === 'メンダコ') head.scale.set(1.15, 0.8, 1);
+    const n = isSquid ? 6 : 8;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
       const tent = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.02, 0.85, 6), mat));
@@ -1374,8 +1623,25 @@ function buildFishModel(fish) {
     }
   } else {
     const flat = fish.name === 'ヒラメ';
+    const long = fish.name === 'リュウグウノツカイ';
     const body = add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), mat));
-    body.scale.set(flat ? 1.15 : 0.55, flat ? 0.22 : 0.72, 1.5);
+    body.scale.set(flat ? 1.15 : long ? 0.3 : 0.55, flat ? 0.22 : long ? 0.55 : 0.72, long ? 2.6 : 1.5);
+    if (fish.name === 'アンコウ') {
+      body.scale.set(0.85, 0.8, 1.15);
+      const stalk = add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), mat));
+      stalk.position.set(0, 0.75, -0.55); stalk.rotation.x = 0.5;
+      const lure = add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0x9fe8ff })));
+      lure.position.set(0, 1.0, -0.85);
+      const glow = new THREE.PointLight(0x9fe8ff, 5, 5);
+      glow.position.copy(lure.position);
+      g.add(glow);
+    }
+    if (fish.name === 'デメニギス' || fish.name === '星屑クマ魚') {
+      const glow = new THREE.PointLight(0x9fe8ff, 4, 5);
+      glow.position.y = 0.4;
+      g.add(glow);
+    }
     const tail = add(new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.75, 4), mat));
     tail.position.z = 1.05; tail.rotation.x = Math.PI / 2; tail.scale.set(0.25, 1, 1);
     const dorsal = add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 4), mat));
@@ -1398,7 +1664,7 @@ function buildFishModel(fish) {
         spike.rotateX(Math.PI / 2);
       }
     }
-    if (fish.name === '伝説のクマ魚') {
+    if (fish.name === '伝説のクマ魚' || fish.name === '星屑クマ魚') {
       for (const s of [-1, 1]) {
         const ear = add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mat));
         ear.position.set(s * 0.3, 0.52, -0.55);
@@ -1460,6 +1726,7 @@ function spawnJump(fish, fromX, fromZ, toX, toZ) {
 // ================= ゲーム状態・通信 =================
 let me = null; // {playerId, token, name, color}
 let myState = 'idle'; // idle | waiting | bite | reeling
+let sailing = null; // 航海中: {boatId, fromIsland, toIsland, from, to, startAt, endsAt}
 let myPos = { x: 0, z: 8.5 };
 let myRotY = 0, myTargetRotY = 0;
 let myMoving = false, myRunning = false;
@@ -1470,7 +1737,19 @@ let es = null, joined = false, reconnectTimer = null;
 let lastMoveSent = 0, lastSentPos = { x: 0, z: 8.5 }, lastSentMoving = false;
 const keys = new Set();
 const joy = { active: false, id: null, x: 0, y: 0, mag: 0 };
-function canCastHere() { return inRect(myPos.x, myPos.z, PIER_RECT); }
+function canCastHere() {
+  if (sailing) return false;
+  const hit = islandAt(myPos.x, myPos.z);
+  return !!(hit && hit.pier);
+}
+function nearDockIsland() {
+  if (!joined || sailing || myState !== 'idle') return null;
+  for (const isl of ISLANDS) {
+    const d = dockPos(isl);
+    if (Math.hypot(myPos.x - d.x, myPos.z - d.z) <= 4.2) return isl;
+  }
+  return null;
+}
 
 async function post(path, body) {
   const res = await fetch(path, {
@@ -1486,9 +1765,12 @@ function action(type, extra) {
 }
 
 async function join(name) {
-  const { status, data } = await post('/api/join', { name, rodId: save.rodId, level: save.level });
+  const { status, data } = await post('/api/join', {
+    name, rodId: save.rodId, level: save.level, boatId: save.boatId,
+  });
   if (status !== 200 || !data.ok) throw new Error(data.error || '入室に失敗しました');
   me = data;
+  sailing = null;
   myPos = { x: data.x, z: data.z ?? 8.5 };
   myRotY = myTargetRotY = data.rotY || 0;
   myMoving = myRunning = false;
@@ -1534,8 +1816,32 @@ function connectEvents() {
       if (Number.isFinite(d.rotY)) av.targetRotY = d.rotY;
       av.moving = !!d.moving;
       av.running = !!d.running;
+      if (d.boatId !== undefined) av.boatId = d.boatId;
+      if (!d.sailing && av.sailing && Date.now() > (av.sailing.endsAt || 0)) av.sailing = null;
       updateAvatarProfile(av, d.rodId, d.level);
     }
+  });
+  on('sail', (d) => {
+    const av = avatars.get(d.id);
+    if (av) {
+      av.boatId = d.boatId;
+      av.sailing = d;
+      av.moving = true;
+      if (d.id !== me.playerId) {
+        av.x = d.from.x; av.z = d.from.z;
+        av.targetX = d.from.x; av.targetZ = d.from.z;
+        addFeed(`⛵ ${av.name} が${islandById(d.toIsland).name}へ出航した`, av.color);
+      }
+    }
+  });
+  on('sail_arrive', (d) => {
+    const av = avatars.get(d.id);
+    if (av) {
+      av.sailing = null;
+      av.moving = false;
+      if (d.id !== me.playerId) { av.targetX = d.x; av.targetZ = d.z; }
+    }
+    if (d.id === me.playerId && sailing) finishSailing(d);
   });
   on('shake', (d) => {
     const av = avatars.get(d.id);
@@ -1550,6 +1856,8 @@ function connectEvents() {
     const prev = av.state;
     av.state = p.state;
     av.bobberTarget = p.bobber;
+    if (p.boatId !== undefined) av.boatId = p.boatId;
+    if (p.sailing !== undefined) av.sailing = p.sailing;
     if (p.id !== me.playerId) {
       av.targetX = p.x; av.targetZ = p.z;
       if (Number.isFinite(p.rotY)) av.targetRotY = p.rotY;
@@ -1627,6 +1935,8 @@ function upsertPlayer(p) {
     }
   }
   av.state = p.state;
+  if (p.boatId !== undefined) av.boatId = p.boatId;
+  if (p.sailing !== undefined) av.sailing = p.sailing;
   updateAvatarProfile(av, p.rodId, p.level);
   if (p.id !== me.playerId) {
     av.targetX = p.x; av.targetZ = p.z ?? av.targetZ;
@@ -1816,7 +2126,7 @@ function onMyCatch(fish) {
       size: fish.size, sizeFactor: fish.sizeFactor, value: fish.value,
       weightKg: fish.weightKg, price: fish.price, at: Date.now(),
     });
-    bagNote = `🎒 バッグへ（${save.bag.length}/${BAG_MAX}）商人まるに売ろう`;
+    bagNote = `🎒 バッグへ（${save.bag.length}/${BAG_MAX}）${currentIsland().merchant}に売ろう`;
   } else {
     bagNote = '🎒 バッグが満杯で逃がした…（図鑑には記録）';
   }
@@ -1872,9 +2182,18 @@ function updateChips() {
   // ホットバーと目標トラッカー
   $('hotrodname').textContent = ROD_SHORT[save.rodId] || rodById(save.rodId).name;
   $('hotbagname').textContent = save.bag.length ? `バッグ ${save.bag.length}` : 'バッグ';
-  $('objbody').textContent = save.bag.length
-    ? `魚を商人まるに売ろう（${save.bag.length}/${BAG_MAX}）`
-    : '桟橋で魚を釣ろう';
+  const isl = currentIsland();
+  if (sailing) {
+    $('objbody').textContent = `⛵ ${islandById(sailing.toIsland).name}へ航海中…`;
+  } else if (save.bag.length) {
+    $('objbody').textContent = `魚を${isl.merchant}に売ろう（${save.bag.length}/${BAG_MAX}）`;
+  } else if (!save.ownedBoats.length && save.coins >= BOATS[0].price) {
+    $('objbody').textContent = `船を買って別の島へ行こう（${isl.merchant}）`;
+  } else if (isl.id !== 'home') {
+    $('objbody').textContent = `${isl.name}の桟橋で釣ろう`;
+  } else {
+    $('objbody').textContent = '桟橋で魚を釣ろう';
+  }
   renderBaitIndicator();
 }
 // 装備中の餌を表示するだけ（装備変更はバッグから）。タップでバッグが開く
@@ -1896,16 +2215,17 @@ function updateActionBtn() {
   const btn = $('actionbtn');
   btn.classList.remove('bite', 'reeling');
   lastCanCast = canCastHere();
-  btn.disabled = joined && myState === 'idle' && !lastCanCast && !charging;
-  if (charging) btn.textContent = '離して投げる！';
+  btn.disabled = !!sailing || (joined && myState === 'idle' && !lastCanCast && !charging);
+  if (sailing) btn.textContent = `⛵ ${islandById(sailing.toIsland).name}へ航海中…`;
+  else if (charging) btn.textContent = '離して投げる！';
   else if (myState === 'idle') btn.textContent = lastCanCast ? '🎣 長押しで投げる' : '桟橋へ行こう';
   else if (myState === 'waiting') btn.textContent = '…待つ（Shake!）';
   else if (myState === 'bite') { btn.textContent = '！合わせる！'; btn.classList.add('bite'); }
   else if (myState === 'reeling') { btn.textContent = '長押し⇔離すでバー操作'; btn.classList.add('reeling'); }
   // 釣り中は餌表示を隠してリールバーを見やすくする
-  $('baitchip').style.display = myState === 'idle' && !charging ? '' : 'none';
-  // 釣り中はホットバーを隠してパワー／リールバーと重ならないようにする
-  $('hotbar').classList.toggle('fishing', !(myState === 'idle' && !charging));
+  $('baitchip').style.display = myState === 'idle' && !charging && !sailing ? '' : 'none';
+  // 釣り・航海中はホットバーを隠してパワー／リールバーと重ならないようにする
+  $('hotbar').classList.toggle('fishing', !(myState === 'idle' && !charging && !sailing));
 }
 
 function addFeed(text, color) {
@@ -2179,13 +2499,17 @@ function bindInput() {
   reelWrap.addEventListener('contextmenu', (e) => e.preventDefault());
   $('baitchip').addEventListener('click', openBag);
   $('shakebtn').addEventListener('contextmenu', (e) => e.preventDefault());
-  $('talkbtn').addEventListener('click', () => openShop('sell'));
+  $('talkbtn').addEventListener('click', () => {
+    const isl = nearMerchantIsland();
+    if (isl) openShop('sell', '', isl);
+  });
+  $('boatbtn').addEventListener('click', () => openSailPanel());
   $('bagbtn').addEventListener('click', openBag);
   document.querySelectorAll('#shoptabs button').forEach((b) => {
     b.addEventListener('click', () => openShop(b.dataset.tab));
   });
   $('resetbtn').addEventListener('click', () => {
-    if (!confirm('コイン・レベル・竿・餌・バッグ・図鑑をすべてリセットする？')) return;
+    if (!confirm('コイン・レベル・竿・餌・船・バッグ・図鑑をすべてリセットする？')) return;
     localStorage.removeItem(SAVE_KEY);
     localStorage.removeItem('fishing-coins');
     localStorage.removeItem('fishing-count');
@@ -2219,7 +2543,13 @@ function renderBook() {
   const book = save.book;
   const list = $('booklist');
   list.innerHTML = '';
-  for (const name of FISH_BOOK) {
+  for (const group of FISH_BOOK_BY_ISLAND) {
+    const head = document.createElement('div');
+    head.className = 'bookhead';
+    const found = group.fish.filter((n) => book[n]).length;
+    head.textContent = `${group.label}（${found}/${group.fish.length}）`;
+    list.appendChild(head);
+    for (const name of group.fish) {
     const e = book[name];
     const row = document.createElement('div');
     row.className = 'row' + (e ? '' : ' undiscovered');
@@ -2239,15 +2569,120 @@ function renderBook() {
     right.textContent = e ? `×${e.n}（最大${e.max}cm）` : '未発見';
     row.append(left, right);
     list.appendChild(row);
+    }
   }
 }
 
 // ---- 商人・ショップ・バッグ ----
-function nearMerchant() {
-  return joined && Math.hypot(myPos.x - MERCHANT.x, myPos.z - MERCHANT.z) <= MERCHANT.talkDist;
+function nearMerchantIsland() {
+  if (!joined || sailing) return null;
+  for (const isl of ISLANDS) {
+    const mp = merchantPos(isl);
+    if (Math.hypot(myPos.x - mp.x, myPos.z - mp.z) <= MERCHANT_LOCAL.talkDist) return isl;
+  }
+  return null;
 }
+function nearMerchant() { return !!nearMerchantIsland(); }
 function tryTalk() {
-  if (nearMerchant() && myState === 'idle') openShop('sell');
+  const isl = nearMerchantIsland();
+  if (isl && myState === 'idle') { openShop('sell', '', isl); return; }
+  if (nearDockIsland() && myState === 'idle') openSailPanel();
+}
+
+// ---- 船・航海 ----
+function openSailPanel() {
+  if (sailing || myState !== 'idle') return;
+  renderSailPanel();
+  $('sailoverlay').classList.remove('hidden');
+}
+function renderSailPanel(msg) {
+  const box = $('sailcontent');
+  box.innerHTML = '';
+  $('sailmsg').textContent = msg || '';
+  const here = currentIsland();
+  if (!save.ownedBoats.length) {
+    box.appendChild(emptyCard('⛵ 船を持っていないよ。\n商人のお店の「船」タブで買ってね（木のボート 🪙500から）。'));
+    return;
+  }
+  if (!save.ownedBoats.includes(save.boatId)) save.boatId = save.ownedBoats[0];
+  box.appendChild(sectionTitle('乗る船を選ぶ', '安い船は遅く、高い船は速い'));
+  const pick = mkEl('div', 'boatpick');
+  for (const boat of BOATS) {
+    if (!save.ownedBoats.includes(boat.id)) continue;
+    const b = mkEl('button', save.boatId === boat.id ? 'sel' : '', `${boat.icon} ${boat.name}`);
+    b.addEventListener('click', () => {
+      save.boatId = boat.id;
+      persist();
+      action('profile', { boatId: boat.id });
+      renderSailPanel();
+    });
+    pick.appendChild(b);
+  }
+  box.appendChild(pick);
+  box.appendChild(sectionTitle('行き先', `今は${here.name}にいるよ`));
+  const myBoat = boatById(save.boatId);
+  for (const isl of ISLANDS) {
+    const isHere = isl.id === here.id;
+    const from = boatPos(here), to = boatPos(isl);
+    const dist = Math.hypot(to.x - from.x, to.z - from.z);
+    const eta = Math.max(1, Math.round(dist / myBoat.speed));
+    const btn = mkEl('button', 'saildest');
+    btn.disabled = isHere;
+    const grow = mkEl('span', 'grow');
+    grow.append(
+      mkEl('span', 'name', `${isl.icon} ${isl.name}${isHere ? '（現在地）' : ''}`),
+      mkEl('div', 'sub', isl.desc),
+    );
+    btn.append(mkEl('span', 'icon', isl.icon), grow,
+      mkEl('span', 'eta', isHere ? '—' : `約${eta}秒`));
+    if (!isHere) btn.addEventListener('click', () => startSail(isl.id));
+    box.appendChild(btn);
+  }
+}
+async function startSail(toIsland) {
+  if (sailing || myState !== 'idle') return;
+  const { status, data } = await action('sail', { toIsland, boatId: save.boatId });
+  if (status !== 200 || !data.ok) {
+    renderSailPanel(data.error || '出航できなかった。船着き場の近くで試してね');
+    return;
+  }
+  $('sailoverlay').classList.add('hidden');
+  sailing = {
+    boatId: data.boatId, fromIsland: data.fromIsland, toIsland: data.toIsland,
+    from: data.from, to: data.to, startAt: data.startAt, endsAt: data.endsAt,
+  };
+  myPos = { ...data.from };
+  myMoving = true;
+  myRunning = false;
+  const av = avatars.get(me.playerId);
+  if (av) { av.sailing = sailing; av.boatId = data.boatId; }
+  sfx.splash();
+  setHint(`⛵ ${islandById(data.toIsland).name}へ航海中…`);
+  updateActionBtn();
+  updateChips();
+}
+function finishSailing(arrive) {
+  if (!sailing) return;
+  const dest = islandById(sailing.toIsland);
+  sailing = null;
+  myMoving = false;
+  myRunning = false;
+  if (arrive && Number.isFinite(arrive.x)) myPos = { x: arrive.x, z: arrive.z };
+  else myPos = { x: dest.ox + DISEMBARK_LOCAL.x, z: dest.oz + DISEMBARK_LOCAL.z };
+  lastSentPos = { ...myPos };
+  lastSentMoving = false;
+  myTargetRotY = Math.PI; // 島（広場）の方を向く
+  camYaw = Math.PI;
+  const av = avatars.get(me.playerId);
+  if (av) { av.sailing = null; av.x = myPos.x; av.z = myPos.z; av.targetX = myPos.x; av.targetZ = myPos.z; }
+  sfx.catch();
+  setHint(`${dest.icon} ${dest.name}に着いた！桟橋で釣ろう`);
+  updateActionBtn();
+  updateChips();
+  action('move', {
+    x: myPos.x, z: myPos.z, rotY: myTargetRotY, moving: false, running: false,
+    rodId: save.rodId, level: save.level, boatId: save.boatId,
+  });
 }
 function mkEl(tag, cls, text) {
   const el = document.createElement(tag);
@@ -2329,8 +2764,16 @@ function fishCard(f, action) {
 function emptyCard(text) { return mkEl('div', 'emptycard', text); }
 
 let shopTab = 'sell';
-function openShop(tab, msg) {
+let shopIsland = ISLANDS[0]; // 今開いているお店の島
+function openShop(tab, msg, island) {
+  if (sailing) return;
   shopTab = tab || 'sell';
+  if (island) shopIsland = island;
+  else {
+    const near = nearMerchantIsland();
+    if (near) shopIsland = near;
+  }
+  $('shoptitle').textContent = `🛒 ${shopIsland.merchant}のお店（${shopIsland.name}）`;
   document.querySelectorAll('#shoptabs button').forEach((b) => {
     b.classList.toggle('sel', b.dataset.tab === shopTab);
   });
@@ -2372,19 +2815,26 @@ function renderShop() {
       }));
     });
   } else if (shopTab === 'rods') {
-    box.appendChild(sectionTitle('🎣 竿', '性能が高いほどレア魚と大物に強い'));
+    box.appendChild(sectionTitle('🎣 竿',
+      `${shopIsland.name}で買える竿だけ購入できるよ（所有済みはどこでも装備可）`));
     for (const rod of RODS) {
       const owned = save.ownedRods.includes(rod.id);
       const equipped = save.rodId === rod.id;
+      const soldHere = rod.island === shopIsland.id;
       const locked = !owned && save.level < rod.level;
       const short = !owned && !locked && save.coins < rod.price;
       const nameNodes = [document.createTextNode(rod.name)];
       if (equipped) nameNodes.push(badge('装備中'));
       else if (owned) nameNodes.push(badge('所有済み', 'owned'));
+      else if (!soldHere) nameNodes.push(badge(`${islandById(rod.island).name}で販売`, 'locked'));
       else if (locked) nameNodes.push(badge(`Lv${rod.level}で解放`, 'locked'));
       let action;
       if (equipped) action = { label: '装備中', disabled: true, cls: 'ghost' };
       else if (owned) action = { label: '装備する', onClick: () => equipRod(rod) };
+      else if (!soldHere) action = {
+        label: `🪙 ${rod.price.toLocaleString()}`,
+        disabled: true, cls: 'ghost', reason: `${islandById(rod.island).name}で買えるよ`,
+      };
       else if (locked) action = {
         label: `🪙 ${rod.price.toLocaleString()}`,
         disabled: true, cls: 'ghost', reason: `Lv${rod.level}で解放`,
@@ -2394,7 +2844,7 @@ function renderShop() {
         disabled: short, cls: 'gold',
         reason: short ? `あと ${(rod.price - save.coins).toLocaleString()} コイン足りない` : null,
         onClick: () => {
-          if (save.coins < rod.price || save.level < rod.level) return;
+          if (save.coins < rod.price || save.level < rod.level || rod.island !== shopIsland.id) return;
           save.coins -= rod.price;
           save.ownedRods.push(rod.id);
           sfx.buy();
@@ -2415,6 +2865,41 @@ function renderShop() {
           ['粘り', rod.resilience],
           ['耐荷重', `${rod.maxKg}kg`],
         ],
+        action,
+      }));
+    }
+  } else if (shopTab === 'boats') {
+    box.appendChild(sectionTitle('⛵ 船', '安い船は遅く、高い船は速い。桟橋の船着き場から出航できる'));
+    for (const boat of BOATS) {
+      const owned = save.ownedBoats.includes(boat.id);
+      const selected = save.boatId === boat.id;
+      const short = !owned && save.coins < boat.price;
+      const nameNodes = [document.createTextNode(boat.name)];
+      if (selected) nameNodes.push(badge('選択中'));
+      else if (owned) nameNodes.push(badge('所有済み', 'owned'));
+      let action;
+      if (selected) action = { label: '選択中', disabled: true, cls: 'ghost' };
+      else if (owned) action = { label: 'この船にする', onClick: () => selectBoat(boat) };
+      else action = {
+        label: `🪙 ${boat.price.toLocaleString()} で買う`,
+        disabled: short, cls: 'gold',
+        reason: short ? `あと ${(boat.price - save.coins).toLocaleString()} コイン足りない` : null,
+        onClick: () => {
+          if (save.coins < boat.price) return;
+          save.coins -= boat.price;
+          save.ownedBoats.push(boat.id);
+          sfx.buy();
+          selectBoat(boat, `${boat.name}を買った！桟橋の船着き場から出航できるよ`);
+        },
+      };
+      const hex = '#' + boat.color.toString(16).padStart(6, '0');
+      box.appendChild(makeCard({
+        icon: boat.icon,
+        iconStyle: `box-shadow: inset 0 0 0 3px ${hex}; background: rgba(255,255,255,0.08)`,
+        equipped: selected,
+        nameNodes,
+        sub: boat.desc,
+        chips: [['速さ', boat.speed], ['よりみち→夕凪', `約${Math.round(80 / boat.speed)}秒`]],
         action,
       }));
     }
@@ -2453,8 +2938,14 @@ function equipRod(rod, msg) {
   persist(); updateChips();
   const av = avatars.get(me.playerId);
   if (av) updateAvatarProfile(av, rod.id, save.level);
-  action('profile', { rodId: rod.id, level: save.level });
+  action('profile', { rodId: rod.id, level: save.level, boatId: save.boatId });
   openShop('rods', msg || `${rod.name}を装備した！`);
+}
+function selectBoat(boat, msg) {
+  save.boatId = boat.id;
+  persist(); updateChips();
+  action('profile', { boatId: boat.id });
+  openShop('boats', msg || `${boat.name}を選んだ！`);
 }
 
 function openBag() {
@@ -2465,9 +2956,10 @@ function renderBag() {
   const box = $('bagcontent');
   box.innerHTML = '';
   renderStats($('bagstats'));
-  $('bagmsg').textContent = nearMerchant()
-    ? '商人まるの近くにいるよ。下の魚はお店で売れる'
-    : '魚の売却は広場の商人まるの近くでできるよ';
+  const nearIsl = nearMerchantIsland();
+  $('bagmsg').textContent = nearIsl
+    ? `${nearIsl.merchant}の近くにいるよ。下の魚はお店で売れる`
+    : `魚の売却は広場の${currentIsland().merchant}の近くでできるよ`;
 
   // 餌セクション（装備はここから）
   box.appendChild(sectionTitle('🪱 餌', '装備する餌を選んでね（キャストごとに1個消費）'));
@@ -2496,7 +2988,7 @@ function renderBag() {
         },
       };
     } else {
-      action = { label: '在庫なし', disabled: true, cls: 'ghost', reason: '商人まるで買えるよ' };
+      action = { label: '在庫なし', disabled: true, cls: 'ghost', reason: '商人のお店で買えるよ' };
     }
     box.appendChild(makeCard({
       icon: bait.icon,
@@ -2518,7 +3010,7 @@ function renderBag() {
     for (const f of save.bag) {
       box.appendChild(fishCard(f, nearMerchant() ? {
         label: 'お店で売る', cls: 'gold',
-        onClick: () => { $('bagoverlay').classList.add('hidden'); openShop('sell'); },
+        onClick: () => { $('bagoverlay').classList.add('hidden'); openShop('sell', '', nearMerchantIsland() || currentIsland()); },
       } : null));
     }
   }
@@ -2595,14 +3087,38 @@ function animate() {
   }
   for (const cloud of clouds) {
     cloud.position.x += dt * 0.55;
-    if (cloud.position.x > 70) cloud.position.x = -70;
+    if (cloud.position.x > 150) cloud.position.x = -140;
   }
 
-  // 自分の自由移動（カメラ基準。釣り中・チャット入力中は不可）
+  // 航海中は船が目的地まで自動で進む（操作不可）
+  if (sailing) {
+    const total = Math.max(1, sailing.endsAt - sailing.startAt);
+    const k = Math.min(1, Math.max(0, (Date.now() - sailing.startAt) / total));
+    const eased = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    myPos = {
+      x: sailing.from.x + (sailing.to.x - sailing.from.x) * eased,
+      z: sailing.from.z + (sailing.to.z - sailing.from.z) * eased,
+    };
+    myTargetRotY = rotYForDir(sailing.to.x - sailing.from.x, sailing.to.z - sailing.from.z);
+    myMoving = true;
+    myRunning = false;
+    if (Math.random() < dt * 6) spawnRipple(myPos.x, myPos.z, false);
+    if (k >= 1) {
+      // 到着をサーバーへ申告（サーバー側タイマーでも上陸する）
+      const dest = islandById(sailing.toIsland);
+      action('sail_arrive').then(({ data }) => {
+        if (sailing) finishSailing(data && data.arrived ? data : null);
+      }).catch(() => { if (sailing) finishSailing(null); });
+      sailing = { ...sailing, endsAt: Date.now() + 60000 }; // 二重申告防止（到着処理でnullになる）
+      setHint(`${dest.icon} ${dest.name}に到着…`);
+    }
+  }
+
+  // 自分の自由移動（カメラ基準。釣り・航海中・チャット入力中は不可）
   const chatFocused = document.activeElement === $('chatinput')
     || document.activeElement === $('nameinput');
   let inputX = 0, inputY = 0, wantRun = false, inputMag = 0;
-  if (joined && myState === 'idle' && !chatFocused) {
+  if (joined && myState === 'idle' && !sailing && !chatFocused) {
     if (keys.has('KeyW') || keys.has('ArrowUp')) inputY += 1;
     if (keys.has('KeyS') || keys.has('ArrowDown')) inputY -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight')) inputX += 1;
@@ -2634,7 +3150,7 @@ function animate() {
     myTargetRotY = rotYForDir(dx, dz);
     myMoving = true;
     myRunning = wantRun;
-  } else {
+  } else if (!sailing) {
     myMoving = false;
     myRunning = false;
     if (myState !== 'idle') myTargetRotY = 0; // 釣り中は海向き
@@ -2661,7 +3177,7 @@ function animate() {
         z: Math.round(myPos.z * 100) / 100,
         rotY: Math.round(myRotY * 1000) / 1000,
         moving: myMoving, running: myRunning,
-        rodId: save.rodId, level: save.level,
+        rodId: save.rodId, level: save.level, boatId: save.boatId,
       });
     }
     if (canCastHere() !== lastCanCast) updateActionBtn();
@@ -2680,7 +3196,9 @@ function animate() {
       av.rotY = angleLerp(av.rotY, av.targetRotY, Math.min(1, dt * 10));
     }
     const distToTarget = Math.hypot(av.targetX - av.x, av.targetZ - av.z);
-    const walking = isMe ? myMoving : (av.moving || distToTarget > 0.12);
+    syncAvatarBoat(av);
+    const onBoat = !!av.sailing;
+    const walking = onBoat ? false : isMe ? myMoving : (av.moving || distToTarget > 0.12);
     const running = isMe ? myRunning : av.running;
     const targetSpeed = walking ? (running ? 1.7 : 1) : 0;
     av.speedSm += (targetSpeed - av.speedSm) * Math.min(1, dt * 8);
@@ -2695,9 +3213,17 @@ function animate() {
     av.armR.rotation.x += (armRTargetX - av.armR.rotation.x) * Math.min(1, dt * 8);
     av.group.position.x = av.x;
     av.group.position.z = av.z;
-    av.group.position.y = GROUND_Y
-      + Math.abs(Math.sin(av.walkPhase)) * 0.09 * av.speedSm
-      + (walking ? 0 : Math.sin(t * 1.8 + av.phase) * 0.02);
+    if (onBoat) {
+      // 船のデッキに立ち、波で上下・傾く
+      av.group.position.y = 0.82 + Math.sin(t * 2.1 + av.phase) * 0.07;
+      av.group.rotation.z = Math.sin(t * 1.6 + av.phase) * 0.035;
+      if (Math.random() < dt * 4) spawnRipple(av.x, av.z, false);
+    } else {
+      av.group.position.y = GROUND_Y
+        + Math.abs(Math.sin(av.walkPhase)) * 0.09 * av.speedSm
+        + (walking ? 0 : Math.sin(t * 1.8 + av.phase) * 0.02);
+      av.group.rotation.z = 0;
+    }
     av.group.rotation.y = av.rotY;
     av.group.rotation.x = -av.speedSm * 0.07; // 走ると少し前傾（前方は-z）
 
@@ -2806,11 +3332,16 @@ function animate() {
     return true;
   });
 
-  if (merchantGroup) {
-    merchantGroup.position.y = GROUND_Y + Math.sin(t * 1.7) * 0.035;
-    merchantGroup.rotation.y = Math.sin(t * 0.45) * 0.22;
+  for (const mg of merchantGroups) {
+    mg.position.y = GROUND_Y + Math.sin(t * 1.7 + mg.userData.phase) * 0.035;
+    mg.rotation.y = Math.sin(t * 0.45 + mg.userData.phase) * 0.22;
   }
-  $('talkbtn').classList.toggle('show', nearMerchant() && myState === 'idle' && !charging);
+  const nearIsl = nearMerchantIsland();
+  if (nearIsl) $('talkbtn').textContent = `💬 ${nearIsl.merchant}と話す`;
+  $('talkbtn').classList.toggle('show', !!nearIsl && myState === 'idle' && !charging);
+  const dockIsl = nearDockIsland();
+  if (dockIsl) $('boatbtn').textContent = save.ownedBoats.length ? '⛵ 船に乗る' : '⛵ 船着き場';
+  $('boatbtn').classList.toggle('show', !!dockIsl && !charging);
 
   // 三人称カメラ（自キャラの後方上空、ドラッグ回転・ズーム、滑らか追従）
   const focusTarget = joined
@@ -2824,6 +3355,11 @@ function animate() {
     camFocus.z + Math.cos(camYaw) * cosP * camDist
   );
   camera.lookAt(camFocus.x, camFocus.y - 0.25, camFocus.z);
+  // 太陽（影）を今いる場所へ追従させ、どの島でも影が出るようにする
+  if (sunLight) {
+    sunLight.position.set(camFocus.x + 18, 30, camFocus.z + 14);
+    sunLight.target.position.set(camFocus.x, 0, camFocus.z);
+  }
   updateCompass(now);
 
   renderer.render(scene, camera);

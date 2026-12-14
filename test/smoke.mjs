@@ -1,6 +1,7 @@
 // スモークテスト: サーバーをテストポートで起動し、2人入室→自由移動(x/z/向き)→
 // 範囲外・テレポートのクランプ→広場キャスト拒否→竿/餌/パワー付きキャスト→Shake短縮→
-// フッキング→釣果（レアリティ/変異/重さ/XP）→チャット/スタンプ→health を検証
+// フッキング→釣果（レアリティ/変異/重さ/XP）→チャット/スタンプ→
+// 船で夕凪島・星屑島へ航海→島別魚プール→health を検証
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +18,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const server = spawn('node', ['server.js'], {
   cwd: root,
-  env: { ...process.env, PORT: String(PORT), FISHING_BITE_MIN_MS: '2200', FISHING_BITE_MAX_MS: '2600' },
+  env: {
+    ...process.env, PORT: String(PORT),
+    FISHING_BITE_MIN_MS: '2200', FISHING_BITE_MAX_MS: '2600',
+    FISHING_BOAT_SPEED_MULT: '20', // 航海を約1/20に短縮
+  },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let serverLog = '';
@@ -263,6 +268,80 @@ try {
   check('スタンプ配信', stampEv.data.stamp === '🎉');
   const badStamp = await act(b, 'stamp', { stamp: '💣' });
   check('不正スタンプ拒否', badStamp.status === 400 || badStamp.status === 429);
+
+  // ---- Phase 2: 船と島 ----
+  const YUNAGI_FISH = ['カサゴ', 'メバル', 'アカハタ', 'シマアジ', 'アオリイカ', 'カンパチ', 'キンメダイ', '夕凪タイ'];
+  const HOSHI_FISH = ['メンダコ', 'アンコウ', 'デメニギス', 'リュウグウノツカイ', 'ダイオウイカ', 'シーラカンス', '星屑クマ魚'];
+  async function catchOne(p) {
+    const c = await act(p, 'cast', { rodId: 'carbon', power: 50, level: 4 });
+    if (!c.data.ok) return c;
+    await sleep(c.data.biteInMs + 450);
+    const h = await act(p, 'hook');
+    if (!h.data.hooked) return { status: 0, data: { ok: false, hook: h.data } };
+    await sleep(h.data.minReelMs + 250);
+    const r = await act(p, 'reel_result', { success: true });
+    return { status: r.status, data: { ...r.data, island: c.data.island } };
+  }
+
+  // 船着き場から離れていると出航できない／不正船・同島も拒否
+  await walkTo(a, -10, 1.5);
+  const farSail = await act(a, 'sail', { toIsland: 'yunagi', boatId: 'woodboat' });
+  check('船着き場から離れると出航拒否', farSail.status === 409, JSON.stringify(farSail));
+  const badBoat = await act(a, 'sail', { toIsland: 'yunagi', boatId: 'bogus-boat' });
+  check('不正な船IDで出航拒否', badBoat.status === 400, JSON.stringify(badBoat));
+  const sameIsland = await act(a, 'sail', { toIsland: 'home', boatId: 'woodboat' });
+  check('現在地と同じ島へは出航拒否', sameIsland.status === 409, JSON.stringify(sameIsland));
+
+  // 船着き場へ歩いて夕凪島へ出航（他者にsail配信）
+  await walkTo(a, 13.5, 1.5);
+  const sail1 = await act(a, 'sail', { toIsland: 'yunagi', boatId: 'woodboat' });
+  check('夕凪島へ出航受付', sail1.data.ok === true && sail1.data.toIsland === 'yunagi'
+    && sail1.data.durationMs > 0, JSON.stringify(sail1.data));
+  const sailEv = await subB.waitFor((e) => e.event === 'sail' && e.data.id === a.playerId
+    && e.data.toIsland === 'yunagi');
+  check('出航が他者に配信（船種含む）', sailEv.data.boatId === 'woodboat');
+  const seaCast = await act(a, 'cast', { rodId: 'carbon' });
+  check('航海中（海上）のキャスト拒否', seaCast.status === 409, JSON.stringify(seaCast));
+  await sleep(350);
+  const seaMove = await act(a, 'move', {
+    x: 58.5, z: -2, rotY: -Math.PI / 2, moving: true, running: false, boatId: 'woodboat',
+  });
+  check('航海中の海上move受付＋前進', seaMove.data.ok === true && seaMove.data.x > 18.5,
+    JSON.stringify(seaMove.data));
+  const arrive1 = await subB.waitFor((e) => e.event === 'sail_arrive' && e.data.id === a.playerId
+    && e.data.island === 'yunagi', 8000);
+  check('夕凪島に到着・下船位置が夕凪島桟橋',
+    arrive1.data.x > 80 && arrive1.data.z >= -0.2 && arrive1.data.z <= 5,
+    JSON.stringify(arrive1.data));
+  pos.set(a.playerId, { x: arrive1.data.x, z: arrive1.data.z });
+
+  // 夕凪島の桟橋で釣ると夕凪島の魚だけが出る
+  const yunagiCatch = await catchOne(a);
+  check('夕凪島キャストは島判定yunagi', yunagiCatch.data.island === 'yunagi',
+    JSON.stringify(yunagiCatch.data));
+  check('夕凪島の魚だけが釣れる',
+    yunagiCatch.data.caught === true && YUNAGI_FISH.includes(yunagiCatch.data.fish.name),
+    JSON.stringify(yunagiCatch.data));
+
+  // 夕凪島から星屑島へ航海
+  await walkTo(a, 93.5, 1.5);
+  const sail2 = await act(a, 'sail', { toIsland: 'hoshikuzu', boatId: 'jet' });
+  check('星屑島へ出航受付', sail2.data.ok === true && sail2.data.toIsland === 'hoshikuzu',
+    JSON.stringify(sail2.data));
+  const arrive2 = await subB.waitFor((e) => e.event === 'sail_arrive' && e.data.id === a.playerId
+    && e.data.island === 'hoshikuzu', 8000);
+  check('星屑島に到着・下船位置が星屑島桟橋',
+    arrive2.data.x < -40 && arrive2.data.z < -70 && arrive2.data.z >= -75.2,
+    JSON.stringify(arrive2.data));
+  pos.set(a.playerId, { x: arrive2.data.x, z: arrive2.data.z });
+
+  // 星屑島の桟橋で釣ると星屑島の魚だけが出る
+  const hoshiCatch = await catchOne(a);
+  check('星屑島キャストは島判定hoshikuzu', hoshiCatch.data.island === 'hoshikuzu',
+    JSON.stringify(hoshiCatch.data));
+  check('星屑島の魚だけが釣れる',
+    hoshiCatch.data.caught === true && HOSHI_FISH.includes(hoshiCatch.data.fish.name),
+    JSON.stringify(hoshiCatch.data));
 
   // 退室
   await act(b, 'leave');
