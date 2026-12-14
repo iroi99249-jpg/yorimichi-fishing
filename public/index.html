@@ -208,15 +208,16 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   }
   /* 結果カード */
   #result {
-    position: fixed; left: 50%; top: 24%; transform: translate(-50%, -50%) scale(.9);
-    z-index: 30; padding: 18px 26px; text-align: center; opacity: 0; pointer-events: none;
-    transition: opacity .25s, transform .25s; min-width: min(320px, 86vw);
+    position: fixed; left: 50%; top: 21%; transform: translate(-50%, -50%) scale(.9);
+    z-index: 30; padding: 12px 18px; text-align: center; opacity: 0; pointer-events: none;
+    transition: opacity .25s, transform .25s; width: min(330px, 84vw);
+    background: rgba(10,14,20,0.78); border-radius: 10px;
   }
   #result.show { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
-  #result .fishname { font-size: 27px; font-weight: 900; }
-  #result .rare { color: #FFD166; font-weight: 900; font-size: 15px; min-height: 20px; }
-  #result .detail { font-size: 14px; opacity: .92; margin-top: 4px; line-height: 1.6; }
-  #result .price { font-size: 24px; font-weight: 900; color: #8CE99A; margin-top: 6px; }
+  #result .fishname { font-size: 21px; font-weight: 900; white-space: nowrap; }
+  #result .rare { color: #FFD166; font-weight: 900; font-size: 13px; min-height: 17px; }
+  #result .detail { font-size: 12px; opacity: .92; margin-top: 3px; line-height: 1.5; }
+  #result .price { font-size: 19px; font-weight: 900; color: #8CE99A; margin-top: 4px; }
   /* 入室・モーダル */
   .overlay {
     position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
@@ -1595,7 +1596,7 @@ function connectEvents() {
     const av = avatars.get(d.id);
     if (av && av.bobberTarget) spawnJump(d.fish, av.bobberTarget.x, av.bobberTarget.z, av.x, av.z);
     if (av) { av.state = 'idle'; av.bang.visible = false; av.bobberTarget = null; }
-    addFeed(catchFeedText(d), d.color);
+    if (d.id !== me.playerId) addFeed(catchFeedText(d), d.color); // 自分の釣果は結果カードで表示
     if (d.id === me.playerId) onMyCatch(d.fish);
     else sfx.splash();
   });
@@ -1996,6 +1997,7 @@ function bindHud() {
   $('hotbag').addEventListener('click', openBag);
   $('hotbook').addEventListener('click', openBook);
   $('hotbait').addEventListener('click', openBag);
+  $('result').addEventListener('click', () => $('result').classList.remove('show'));
 }
 
 function showStamp(id, stamp) {
