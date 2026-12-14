@@ -208,11 +208,12 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   }
   /* 結果カード */
   #result {
-    position: fixed; left: 50%; top: 21%; transform: translate(-50%, -50%) scale(.9);
-    z-index: 30; padding: 12px 18px; text-align: center; opacity: 0; pointer-events: none;
-    transition: opacity .25s, transform .25s; width: min(330px, 84vw);
+    position: fixed; left: 50%; top: 19%; transform: translate(-50%, -50%) scale(.92);
+    z-index: 30; padding: 8px 12px; text-align: center; opacity: 0; pointer-events: none;
+    transition: opacity .25s, transform .25s; width: min(280px, 72vw);
     background: rgba(10,14,20,0.78); border-radius: 10px;
   }
+  #result.highrare { box-shadow: 0 0 0 1.5px rgba(255,209,102,.85), 0 0 18px rgba(255,209,102,.35); }
   #result.show { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
   /* シフトロック中の照準ドット（画面中央） */
   #crosshair {
@@ -237,10 +238,10 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     margin-top: 5px; font-size: 10.5px; font-weight: 900; color: #fff;
     text-shadow: 0 1px 4px rgba(0,0,0,.9); letter-spacing: .08em;
   }
-  #result .fishname { font-size: 21px; font-weight: 900; white-space: nowrap; }
-  #result .rare { color: #FFD166; font-weight: 900; font-size: 13px; min-height: 17px; }
-  #result .detail { font-size: 12px; opacity: .92; margin-top: 3px; line-height: 1.5; }
-  #result .price { font-size: 19px; font-weight: 900; color: #8CE99A; margin-top: 4px; }
+  #result .fishname { font-size: 17px; font-weight: 900; white-space: nowrap; }
+  #result .rare { color: #FFD166; font-weight: 900; font-size: 11px; min-height: 14px; }
+  #result .detail { font-size: 11px; opacity: .92; margin-top: 2px; line-height: 1.4; }
+  #result .price { font-size: 15px; font-weight: 900; color: #8CE99A; margin-top: 3px; }
   /* 入室・モーダル */
   .overlay {
     position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
@@ -2869,6 +2870,7 @@ function onMyCatch(fish) {
   $('resultdetail').textContent =
     `基本${fish.value} × サイズ${fish.sizeFactor}倍 × 変異${fish.mutationMult || fish.variantMult}倍 ／ XP+${fish.xp || 5}`;
   $('resultprice').textContent = `売却額 🪙 ${fish.price.toLocaleString()} コイン`;
+  $('result').classList.toggle('highrare', ['レジェンダリー', 'ミシック', 'シークレット'].includes(rarity));
   $('result').classList.add('show');
   setHint(bagNote);
   clearTimeout(onMyCatch._t);
