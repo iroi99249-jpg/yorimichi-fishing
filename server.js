@@ -631,7 +631,7 @@ function landingPoint(island, bx, bz) {
   return best || disembarkPoint(island);
 }
 const BOAT_MAX_PASSENGERS = 3; // 運転手＋同乗3人まで
-const BOAT_BOARD_DIST = 9; // 同乗できる距離（船着き場から船へ）
+const BOAT_BOARD_DIST = 9; // 同乗できる距離（プレイヤーから船まで。場所は問わない）
 const BOAT_DOCK_DIST = 10; // 下船できる島の海岸（陸地矩形）までの距離。船着き場の一点だけだと
 // 海岸に着いても降りられないため、島の周りどこでも降りられるようにする
 // 同乗者の座席オフセット（船ローカル。船首=-z、運転手は原点）
@@ -3178,7 +3178,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      // 他の人の船に同乗する（船着き場の近くで、船が近くにあるとき）
+      // 他の人の船に同乗する（船着き場・海岸を問わず、船までの距離だけで判定）
       if (type === 'boat_board') {
         if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は船に乗れない' });
         if (p.state !== 'idle' || p.boat || p.riding) {

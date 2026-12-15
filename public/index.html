@@ -861,7 +861,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     3. 「！」が出たらすぐ合わせる（早すぎ・遅すぎは逃げられる）<br>
     4. <b>リールバー</b>：長押しで白バーが右、離すと左。魚アイコンに重ね続けると進捗が溜まり、外れると減る</p>
     <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
-    <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から船を出して<b>自分で操縦</b>できる。PCはW/S（前進・後退）とA/D（旋回）、矢印キーでもOK。スマホは左下スティック（上が前進、左右で旋回）。安い船は遅く、高い船は速い。島の陸地には乗り上げられないので、島の近くまで寄せれば、船着き場じゃなくても海岸のどこからでも「降りる」ボタンで下船できるよ。島に柵は無く、海岸の砂地を歩いて一周できる（崖は滑り降りられるけど登れない場所もあるよ）。操縦中はコンパスに島のアイコンが出るよ。<b>他の人の船に同乗</b>もできる（船着き場の近くで「○○の船に乗る」。運転手＋3人まで）。船の上では釣りと買い物はできない。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜）。レベルが足りない島では全く釣れないけど、移動と商人の利用はできるよ。新しい島や魚がプレイ中に追加されることもある。</p>
+    <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から船を出して<b>自分で操縦</b>できる。PCはW/S（前進・後退）とA/D（旋回）、矢印キーでもOK。スマホは左下スティック（上が前進、左右で旋回）。安い船は遅く、高い船は速い。島の陸地には乗り上げられないので、島の近くまで寄せれば、船着き場じゃなくても海岸のどこからでも「降りる」ボタンで下船できるよ。島に柵は無く、海岸の砂地を歩いて一周できる（崖は滑り降りられるけど登れない場所もあるよ）。操縦中はコンパスに島のアイコンが出るよ。<b>他の人の船に同乗</b>もできる（船が近くに来たら海岸などどこでも「○○の船に乗る」。運転手＋3人まで）。船の上では釣りと買い物はできない。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜）。レベルが足りない島では全く釣れないけど、移動と商人の利用はできるよ。新しい島や魚がプレイ中に追加されることもある。</p>
     <p>桟橋と後ろの大きな島（丘やため池があるよ）を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りは水がある場所ならどこでもできるよ（海でも南西のため池でも。池では淡水魚が釣れる）。急な斜面は登れないけど、滑り降りたり斜面沿いに歩いたりはできるよ。池の中には入れない。ハマって動けなくなったら、右上の⚙設定から「広場に戻る」で今いる島の広場へ戻れるよ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。</p>
     <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。BGMと効果音の音量は右上の⚙から調整でき、島ごとにBGMの雰囲気が変わるよ。右上の🔊は全体ミュート。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
@@ -4583,7 +4583,8 @@ function tryTalk() {
   if (onBoat()) { leaveBoat(); return; }
   const isl = nearMerchantIsland();
   if (isl && myState === 'idle') { openShop('sell', '', isl); return; }
-  if (nearDockIsland() && myState === 'idle') openSailPanel();
+  // 同乗は船着き場に限らず、船の近く（海岸など）ならどこでもできる
+  if (myState === 'idle' && (nearDockIsland() || nearbyBoats().length)) openSailPanel();
 }
 
 // ---- 船（自分で操縦＋同乗） ----
@@ -4627,6 +4628,13 @@ function renderSailPanel(msg) {
       if (!full) btn.addEventListener('click', () => boardBoat(av.id));
       box.appendChild(btn);
     }
+  }
+  if (!nearDockIsland()) {
+    // 船着き場以外（海岸など）では同乗だけ。自分の船は船着き場から出す
+    if (!near.length) {
+      box.appendChild(emptyCard('⛵ 近くに船がないよ。\n他の人の船が近くに来たら、ここから同乗できるよ。'));
+    }
+    return;
   }
   if (!save.ownedBoats.length) {
     box.appendChild(emptyCard('⛵ 船を持っていないよ。\n商人のお店の「船」タブで買ってね（木のボート 🪙500から）。'));
@@ -5601,12 +5609,19 @@ function animateFrame() {
       : '⛵ 降りる（島の近くで）';
     $('boatbtn').classList.toggle('show', !charging);
   } else {
-    if (dockIsl) {
-      $('boatbtn').textContent = nearbyBoats().length
+    // 同乗ボタンは船着き場に限らず、他の人の船が近くにあればどこでも出す
+    // （サーバー判定も船までの距離 BOAT_BOARD_DIST のみ）
+    const nearBoats = (!spectator && myState === 'idle') ? nearbyBoats() : [];
+    if (nearBoats.length) {
+      const first = nearBoats[0].av;
+      const full = (first.boat.passengers || []).length >= BOAT_MAX_PASSENGERS;
+      $('boatbtn').textContent = dockIsl
         ? '⛵ 船に乗る／同乗'
-        : save.ownedBoats.length ? '⛵ 船を出す' : '⛵ 船着き場';
+        : `⛵ ${first.name} の船に乗る${full ? '（満員）' : ''}`;
+    } else if (dockIsl) {
+      $('boatbtn').textContent = save.ownedBoats.length ? '⛵ 船を出す' : '⛵ 船着き場';
     }
-    $('boatbtn').classList.toggle('show', !!dockIsl && !charging);
+    $('boatbtn').classList.toggle('show', (!!dockIsl || nearBoats.length > 0) && !charging);
   }
 
   if (spectator && joined) {

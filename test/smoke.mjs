@@ -1507,6 +1507,39 @@ try {
   await act(e, 'leave');
   subD.close(); subE.close();
 
+  // 船着き場から遠い場所（桟橋の西端）でも、船が近ければ同乗できる
+  const g = (await post('/api/join', { name: '運転手G', level: 12 })).data;
+  const h = (await post('/api/join', { name: '同乗者H', level: 12 })).data;
+  pos.set(g.playerId, { x: g.x, z: g.z });
+  pos.set(h.playerId, { x: h.x, z: h.z });
+  await walkTo(g, 13.5, 1.5);
+  const launchG = await act(g, 'boat_launch', { boatId: 'woodboat' });
+  let gBoat = { x: launchG.data.x, z: launchG.data.z };
+  for (const pt of [{ x: 19.5, z: -8 }, { x: -19, z: -8 }, { x: -19, z: -2.5 }]) {
+    for (let i = 0; i < 60 && Math.hypot(pt.x - gBoat.x, pt.z - gBoat.z) > 0.3; i++) {
+      const dx = pt.x - gBoat.x, dz = pt.z - gBoat.z;
+      const dist = Math.hypot(dx, dz);
+      const step = Math.min(6, dist);
+      const mv = await act(g, 'boat_move', {
+        x: gBoat.x + dx / dist * step, z: gBoat.z + dz / dist * step,
+        rotY: Math.atan2(-dx, -dz), moving: true,
+      });
+      if (mv.data.dropped) { await sleep(60); i--; continue; }
+      gBoat = { x: mv.data.x, z: mv.data.z };
+      await sleep(60);
+    }
+  }
+  await walkTo(h, -14, 1.5); // 船着き場（13.5,1.5）から27以上離れた桟橋西端
+  await sleep(1100);
+  const boardH = await act(h, 'boat_board', { driverId: g.playerId });
+  check('船着き場から遠くても船の近くなら同乗できる',
+    launchG.data.ok === true && gBoat.x < -18
+    && Math.hypot(gBoat.x - (-14), gBoat.z - 1.5) <= 9
+    && boardH.data.ok === true && boardH.data.driverId === g.playerId,
+    JSON.stringify({ gBoat, boardH: boardH.data }));
+  await act(g, 'leave');
+  await act(h, 'leave');
+
   // ---- Phase 2: 船と島 ----
   const YUNAGI_FISH = ['カサゴ', 'メバル', 'ホウボウ', 'アカハタ', 'シマアジ', 'イサキ', 'アオリイカ', 'カンパチ', 'キンメダイ', 'クエ', '夕凪タイ'];
   const HOSHI_FISH = ['メンダコ', 'ハダカイワシ', 'アンコウ', 'デメニギス', 'チョウチンアンコウ', 'リュウグウノツカイ', 'ダイオウイカ', 'ミツクリザメ', 'シーラカンス', '星屑クマ魚'];
