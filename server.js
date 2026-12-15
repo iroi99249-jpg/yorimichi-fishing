@@ -1046,6 +1046,7 @@ const BOATS = {
   iceboat:  { name: '氷船',             icon: '🧊', price: 16000, level: 15, speed: 23,   color: '#9fd8f2', accent: '#ffffff', emissive: '#2a6b9a', desc: '氷を割って進む雪原島の船' },
   raiboat:  { name: '雷艇',             icon: '⚡', price: 24000, level: 22, speed: 26,   color: '#ffd166', accent: '#3a3f7d', emissive: '#8a6b00', desc: '雷のように速い艇（きのこ島・雷島限定）' },
   ryuboat:  { name: '竜船',             icon: '🐉', price: 40000, level: 30, speed: 30,   color: '#2f8a6b', accent: '#ffd166', emissive: '#0a5e42', desc: '竜の加護を受けた最速の船（竜島限定）' },
+  adminboat:{ name: '🪽 運営の船',      icon: '🪽', price: 0,     level: 1,  speed: 36,   color: '#f7f3e8', accent: '#ffd166', emissive: '#6b5f3a', desc: '運営だけが乗れる天使の白い船。左右の大きな羽が羽ばたき、海をいちばん速く渡る' },
 };
 const CATALOGS = { rods: RODS, baits: BAITS, boats: BOATS };
 // クライアントへ配るカタログ（id付き配列）
@@ -1079,6 +1080,9 @@ function validateShop(raw, requiredLevel) {
       if (typeof id !== 'string' || !CATALOGS[key][id]) {
         return { error: `shop.${key} に不明な商品IDがあるよ: ${String(id).slice(0, 32)}` };
       }
+      if (id === 'admin' || id === 'adminboat') {
+        return { error: `shop.${key} に管理者限定アイテムは入れられないよ` };
+      }
       if (!ids.includes(id)) ids.push(id);
     }
     shop[key] = ids;
@@ -1095,6 +1099,12 @@ const BOAT_SPEED_MULT = Math.max(0.1, Number(process.env.FISHING_BOAT_SPEED_MULT
 function validRodId(id) { return Object.prototype.hasOwnProperty.call(RODS, id) ? id : 'wood'; }
 function validBaitId(id) { return Object.prototype.hasOwnProperty.call(BAITS, id) ? id : null; }
 function validBoatId(id) { return Object.prototype.hasOwnProperty.call(BOATS, id) ? id : null; }
+// 運営限定船は管理者だけ使える（クライアント申告のboatIdを鵜呑みにしない）
+function usableBoatId(discordId, id) {
+  const boatId = validBoatId(id);
+  if (boatId === 'adminboat' && discordId !== ADMIN_DISCORD_ID) return null;
+  return boatId;
+}
 function validLevel(v) {
   const n = Math.floor(Number(v));
   return Number.isFinite(n) ? Math.max(1, Math.min(99, n)) : 1;
@@ -3570,7 +3580,7 @@ const server = http.createServer(async (req, res) => {
         state: 'idle', fish: null, bobber: null,
         rodId: validRodId(body.rodId), level: joinLevel, shakeCount: 0,
         enchantLevel: validEnchantLevel(body.enchantLevel),
-        boatId: validBoatId(body.boatId), boat: null, riding: null, spectator: false,
+        boatId: usableBoatId(session ? session.id : null, body.boatId), boat: null, riding: null, spectator: false,
         autoGranted, castAuto: false,
         flying: false, flyY: 0,
         biteAt: 0, hookAt: 0, sse: null, lastSeen: Date.now(),
@@ -3811,7 +3821,7 @@ const server = http.createServer(async (req, res) => {
           }
           if (body.rodId !== undefined) p.rodId = validRodId(body.rodId);
           if (body.level !== undefined) p.level = validLevel(body.level);
-          if (body.boatId !== undefined) p.boatId = validBoatId(body.boatId);
+          if (body.boatId !== undefined) p.boatId = usableBoatId(p.discordId, body.boatId);
           if (body.enchantLevel !== undefined) p.enchantLevel = validEnchantLevel(body.enchantLevel);
           p.moving = body.moving === true;
           p.running = body.running === true && p.moving;
@@ -3848,7 +3858,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (body.rodId !== undefined) p.rodId = validRodId(body.rodId);
         if (body.level !== undefined) p.level = validLevel(body.level);
-        if (body.boatId !== undefined) p.boatId = validBoatId(body.boatId);
+        if (body.boatId !== undefined) p.boatId = usableBoatId(p.discordId, body.boatId);
         if (body.enchantLevel !== undefined) p.enchantLevel = validEnchantLevel(body.enchantLevel);
         if (body.bagCount !== undefined) {
           const n = Math.floor(Number(body.bagCount));
@@ -3903,7 +3913,7 @@ const server = http.createServer(async (req, res) => {
         if (p.state !== 'idle' || p.boat || p.riding) {
           return sendJson(res, 409, { ok: false, error: 'いまは船を出せない' });
         }
-        const boatId = validBoatId(body.boatId);
+        const boatId = usableBoatId(p.discordId, body.boatId);
         if (!boatId) return sendJson(res, 400, { ok: false, error: '船を持っていない' });
         const hit = islandAt(p.x, p.z);
         if (!hit) return sendJson(res, 409, { ok: false, error: '船着き場へ行こう' });
@@ -4078,7 +4088,7 @@ const server = http.createServer(async (req, res) => {
         // 装備竿・レベル・船の同期（所有チェックはクライアント保存のため行わない）
         if (body.rodId !== undefined) p.rodId = validRodId(body.rodId);
         if (body.level !== undefined) p.level = validLevel(body.level);
-        if (body.boatId !== undefined) p.boatId = validBoatId(body.boatId);
+        if (body.boatId !== undefined) p.boatId = usableBoatId(p.discordId, body.boatId);
         if (body.enchantLevel !== undefined) p.enchantLevel = validEnchantLevel(body.enchantLevel);
         if (body.bagCount !== undefined) {
           const n = Math.floor(Number(body.bagCount));
@@ -4351,7 +4361,7 @@ if (ench.xpMult) fish.xp = Math.round(fish.xp * ench.xpMult);
           return sendJson(res, 409, { ok: false, error: 'いまは浮上できない' });
         }
         if (!rateOk(p, 'surface', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
-        const boatId = validBoatId(body.boatId);
+        const boatId = usableBoatId(p.discordId, body.boatId);
         if (boatId) {
           let spot = { x: WHIRLPOOL.x, z: WHIRLPOOL.z };
           for (let i = 0; i < 12; i++) {

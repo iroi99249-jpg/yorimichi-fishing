@@ -1294,6 +1294,7 @@ let BOATS = [
   { id: 'iceboat',   icon: '🧊', name: '氷船',           price: 16000, level: 15, speed: 23,   color: 0x9fd8f2, accent: 0xffffff, emissive: 0x2a6b9a, desc: '氷を割って進む雪原島の船' },
   { id: 'raiboat',   icon: '⚡', name: '雷艇',           price: 24000, level: 22, speed: 26,   color: 0xffd166, accent: 0x3a3f7d, emissive: 0x8a6b00, desc: '雷のように速い艇（きのこ島・雷島限定）' },
   { id: 'ryuboat',   icon: '🐉', name: '竜船',           price: 40000, level: 30, speed: 30,   color: 0x2f8a6b, accent: 0xffd166, emissive: 0x0a5e42, desc: '竜の加護を受けた最速の船（竜島限定）' },
+  { id: 'adminboat', icon: '🪽', name: '🪽 運営の船',    price: 0,     level: 1,  speed: 36,   color: 0xf7f3e8, accent: 0xffd166, emissive: 0x6b5f3a, desc: '運営だけが乗れる天使の白い船。左右の大きな羽が羽ばたき、海をいちばん速く渡る' },
 ];
 const boatById = (id) => BOATS.find((b) => b.id === id) || null;
 let BAITS = [
@@ -3674,7 +3675,7 @@ function createAvatar(player) {
     holding: player.holding || null, heldGroup: null, heldKey: null,
     boatId: player.boatId || null, boat: player.boat || null, riding: player.riding || null,
     flying: !!player.flying, flyY: player.flyY || 0, targetFlyY: player.flyY || 0,
-    boatGroup: null, boatShownId: null,
+    boatGroup: null, boatShownId: null, boatWings: null,
   };
   setAvatarHolding(avatarObj, player.holding || null);
   return avatarObj;
@@ -3781,6 +3782,71 @@ function buildBoatMesh(boatId) {
     shield.position.set(0, 1.05, -1.2);
     shield.rotation.x = -0.35;
     g.add(shield);
+  } else if (boat.id === 'adminboat') {
+    // 運営の船：白い船体（hullMat=真珠色）＋金の縁（accentMat）＋
+    // 船尾の左右に大きな天使の羽（羽ばたく。座席 z=0.95〜1.75 と
+    // 干渉しないよう船尾両脇 x=±1.2・z=1.9 に付ける）＋天使の輪
+    const white = mat(0xffffff, 0x555044);
+    const feather2 = mat(0xe8f2f8, 0x3a4a55);
+    const gold = new THREE.MeshPhongMaterial({ color: 0xffd166, emissive: 0x8a5a00, shininess: 90 });
+    const mkWing = (side) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 1.2, 1.0, 1.9);
+      const feather = (len, wid, x, y, z, rz, m) => {
+        const f = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), m);
+        f.scale.set(len, wid, 0.09);
+        f.position.set(x, y, z);
+        f.rotation.z = rz;
+        f.castShadow = true;
+        pivot.add(f);
+        return f;
+      };
+      // 一番長い風切羽（外側・上側へ扇状に）
+      for (let i = 0; i < 5; i++) {
+        const a = 0.95 - i * 0.2;
+        const len = 2.3 - Math.abs(i - 1.5) * 0.28;
+        feather(len, 0.42, side * (0.3 + Math.cos(a) * len * 0.52),
+          Math.sin(a) * len * 0.52, -0.03 - i * 0.02,
+          side > 0 ? a : Math.PI - a, i % 2 ? feather2 : white);
+      }
+      // 中列の羽
+      for (let i = 0; i < 5; i++) {
+        const a = 1.1 - i * 0.19;
+        const len = 1.65 - Math.abs(i - 1.5) * 0.2;
+        feather(len, 0.38, side * (0.24 + Math.cos(a) * len * 0.5),
+          0.18 + Math.sin(a) * len * 0.5, 0.03 - i * 0.015,
+          side > 0 ? a : Math.PI - a, i % 2 ? white : feather2);
+      }
+      // 付け根の小さい羽（ふわふわ感）
+      for (let i = 0; i < 4; i++) {
+        const a = 1.25 - i * 0.24;
+        feather(0.95, 0.34, side * (0.18 + Math.cos(a) * 0.45),
+          0.3 + Math.sin(a) * 0.45, 0.08 - i * 0.015,
+          side > 0 ? a : Math.PI - a, white);
+      }
+      pivot.rotation.z = side * 0.12;
+      g.add(pivot);
+      return pivot;
+    };
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.055, 8, 36), gold);
+    halo.position.set(0, 2.55, 1.9);
+    halo.rotation.x = Math.PI / 2;
+    halo.castShadow = true;
+    g.add(halo);
+    // 船首の真珠と金の飾り、暖かい光
+    const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), white);
+    pearl.position.set(0, 0.85, -2.6);
+    pearl.castShadow = true;
+    g.add(pearl);
+    const bowGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0),
+      mat(0xbfe8ff, 0x2a6b8a));
+    bowGem.scale.y = 1.7;
+    bowGem.position.set(0, 1.25, -2.6);
+    g.add(bowGem);
+    const glow = new THREE.PointLight(0xffe9b8, 6, 9);
+    glow.position.y = 1.2;
+    g.add(glow);
+    g.userData.wings = { l: mkWing(-1), r: mkWing(1), halo };
   } else {
     const fin = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.9, 4), hullMat);
     fin.position.set(0, 1.05, 1.8);
@@ -3798,6 +3864,7 @@ function syncAvatarBoat(av) {
   if (wantId && av.boatShownId !== wantId) {
     if (av.boatGroup) { av.group.remove(av.boatGroup); disposeObject(av.boatGroup); }
     av.boatGroup = buildBoatMesh(wantId);
+    av.boatWings = av.boatGroup.userData.wings || null;
     av.boatGroup.scale.set(1.12, 1.1, 1.12); // 実機で小さいと言われたのでさらに大きく
     av.boatGroup.position.y = -0.53; // デッキ上面（ローカルy=0.48×1.1）が足元に来る高さ
     av.group.add(av.boatGroup);
@@ -4386,10 +4453,12 @@ async function join(name) {
     throw err;
   }
   me = data;
-  // 管理者限定竿：管理者で入室したら自動で所有済みにする
-  if (data.isAdmin && !save.ownedRods.includes('admin')) {
-    save.ownedRods.push('admin');
-    persist();
+  // 管理者限定竿・船：管理者で入室したら自動で所有済みにする
+  if (data.isAdmin) {
+    let granted = false;
+    if (!save.ownedRods.includes('admin')) { save.ownedRods.push('admin'); granted = true; }
+    if (!save.ownedBoats.includes('adminboat')) { save.ownedBoats.push('adminboat'); granted = true; }
+    if (granted) persist();
   }
   myBoat = null;
   myRiding = null;
@@ -6784,6 +6853,7 @@ if (enchantOf(rod.id)) nameNodes.push(badge(enchantBadgeText(rod.id)));
       `${shopIsland.name}で買える船だけ購入できるよ（安い船は遅く、高い船は速い）`));
     for (const boat of BOATS) {
       const owned = save.ownedBoats.includes(boat.id);
+      if (boat.id === 'adminboat' && !owned) continue; // 管理者限定船は所有者以外に見せない
       const selected = save.boatId === boat.id;
       const soldHere = shopIsland.shop.boats.includes(boat.id);
       const locked = !owned && save.level < (boat.level || 1);
@@ -7600,6 +7670,19 @@ function animateFrame() {
       if (av.rodWings.halo) {
         av.rodWings.halo.position.y = 3.24 + Math.sin(t * 2.2 + av.phase + 0.7) * 0.035;
         av.rodWings.halo.rotation.x = Math.PI / 2 + Math.sin(t * 1.7 + av.phase) * 0.13;
+      }
+    }
+
+    // 運営の船の羽：ゆっくり大きく羽ばたく（他プレイヤーの船も同じ）
+    if (av.boatWings && av.boatGroup && av.boatGroup.visible) {
+      const flap = Math.sin(t * 1.9 + av.phase);
+      av.boatWings.l.rotation.z = -(0.12 + flap * 0.22);
+      av.boatWings.r.rotation.z = 0.12 + flap * 0.22;
+      av.boatWings.l.rotation.y = -flap * 0.1;
+      av.boatWings.r.rotation.y = flap * 0.1;
+      if (av.boatWings.halo) {
+        av.boatWings.halo.position.y = 2.55 + Math.sin(t * 1.9 + av.phase + 0.7) * 0.06;
+        av.boatWings.halo.rotation.x = Math.PI / 2 + Math.sin(t * 1.5 + av.phase) * 0.12;
       }
     }
 

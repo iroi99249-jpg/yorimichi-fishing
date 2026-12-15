@@ -929,9 +929,9 @@ try {
       allFishNames.length === 139
       && new Set(allFishNames).size === allFishNames.length,
       JSON.stringify({ total: allFishNames.length }));
-    check('カタログ配信（竿13・餌10・船9）と島ごとの品揃え',
+    check('カタログ配信（竿13・餌10・船10）と島ごとの品揃え',
       world0.catalog && world0.catalog.rods.length === 13
-      && world0.catalog.baits.length === 10 && world0.catalog.boats.length === 9
+      && world0.catalog.baits.length === 10 && world0.catalog.boats.length === 10
       && world0.catalog.rods.some((r) => r.id === 'volcano' && r.price === 15000)
       && world0.catalog.rods.some((r) => r.id === 'ryu' && r.level === 28)
       && world0.catalog.boats.some((b) => b.id === 'ryuboat' && b.speed === 30)
@@ -950,6 +950,10 @@ try {
       world0.catalog.rods.some((r) => r.id === 'admin' && r.price === 0 && r.level === 1 && r.luck === 220)
       && world0.islands.every((i) => !i.shop.rods.includes('admin')),
       JSON.stringify(world0.catalog.rods.map((r) => r.id)));
+    check('管理者限定船はカタログにあるがどの島の品揃えにも入っていない',
+      world0.catalog.boats.some((b) => b.id === 'adminboat' && b.price === 0 && b.level === 1 && b.speed === 36)
+      && world0.islands.every((i) => !i.shop.boats.includes('adminboat')),
+      JSON.stringify(world0.catalog.boats.map((b) => b.id)));
     const subW = subscribe(wp, WALLET_BASE);
     await subW.waitFor((e) => e.event === 'snapshot');
     // 権限なし（一般セッションのみ・秘密なし）は追加拒否
@@ -1940,6 +1944,8 @@ try {
   check('船着き場から離れると出船拒否', farSail.status === 409, JSON.stringify(farSail));
   const badBoat = await act(a, 'boat_launch', { boatId: 'bogus-boat' });
   check('不正な船IDで出船拒否', badBoat.status === 400, JSON.stringify(badBoat));
+  const adminBoatDenied = await act(a, 'boat_launch', { boatId: 'adminboat' });
+  check('管理者以外は運営の船を出せない', adminBoatDenied.status === 400, JSON.stringify(adminBoatDenied));
 
   // 船着き場へ歩いて船を出し、自分で操縦して夕凪島へ
   await walkTo(a, 13.5, 1.5);
