@@ -1613,14 +1613,75 @@ try {
     pondReel.data.caught === true
     && ['温泉フナ', '溶岩コイ', '火山ナマズ', '火山錦鯉'].includes(pondReel.data.fish.name),
     JSON.stringify(pondReel.data));
-  // 池の中へは歩いて入れない（岸で止まる）
+  // 池の中へは歩いて入れない（岸で止まるか、岸沿いに滑って回り込む）
   let pondWalk = { x: -174, z: 128.5 };
+  let enteredPond = false;
   for (let i = 0; i < 30; i++) {
     const mv = await act(a, 'move', { x: pondWalk.x, z: pondWalk.z - 0.8, rotY: 0, moving: true });
     if (mv.data.ok && Number.isFinite(mv.data.z)) pondWalk = { x: mv.data.x, z: mv.data.z };
+    // 火山島のため池中心(-174, 123)、楕円半径(7.5, 5)。歩行不可はe<0.82
+    const e = ((pondWalk.x + 174) / 7.5) ** 2 + ((pondWalk.z - 123) / 5) ** 2;
+    if (e < 0.82) enteredPond = true;
     await sleep(60);
   }
-  check('池の中へは入れない', pondWalk.z > 90 + 36.5, JSON.stringify(pondWalk));
+  pos.set(a.playerId, pondWalk);
+  check('池の中へは入れない', !enteredPond, JSON.stringify(pondWalk));
+
+  // ハマり防止：岩山の急斜面（南の柵際）へ押し続けても滑って抜けられる。
+  // 下り斜面まで塞ぐと全方向が止まってしまう回帰の確認
+  await walkTo(a, -179, 132); // 火山島ローカル(-24, 42) 岩山の南斜面
+  let slopePos = { ...pos.get(a.playerId) };
+  const slopeStart = { ...slopePos };
+  let slopeY = null;
+  for (let i = 0; i < 24; i++) {
+    const mv = await act(a, 'move', {
+      x: slopePos.x - 0.18, z: slopePos.z - 0.47, rotY: 0, moving: true,
+    });
+    if (mv.data.ok && Number.isFinite(mv.data.x)) {
+      slopePos = { x: mv.data.x, z: mv.data.z };
+      slopeY = mv.data.y;
+    }
+    await sleep(60);
+  }
+  pos.set(a.playerId, slopePos);
+  check('急斜面と柵際から滑って抜けられる',
+    Math.hypot(slopePos.x - slopeStart.x, slopePos.z - slopeStart.z) > 3
+    && slopeY !== null && slopeY < 2.5,
+    JSON.stringify({ slopeStart, slopePos, slopeY }));
+
+  // 広場に戻る（脱出ワープ）：現在の島の広場中央へ。連打は429
+  const warp = await act(a, 'return_to_plaza');
+  check('広場に戻れる（現在の島の広場中央）',
+    warp.data.ok === true && warp.data.island === 'kazan'
+    && warp.data.x === -155 && warp.data.z === 102,
+    JSON.stringify(warp.data));
+  if (warp.data.ok) pos.set(a.playerId, { x: warp.data.x, z: warp.data.z });
+  const warpAgain = await act(a, 'return_to_plaza');
+  check('広場ワープの連打は429', warpAgain.status === 429,
+    JSON.stringify(warpAgain.data));
+
+  // 釣りの最中は広場ワープ不可
+  await walkTo(a, -155, 91.5);
+  const warpCast = await act(a, 'cast', { rodId: 'carbon', power: 50, rotY: 0 });
+  const warpFishing = await act(a, 'return_to_plaza');
+  check('釣りの最中は広場ワープ不可',
+    warpCast.data.ok === true && warpFishing.status === 409,
+    JSON.stringify({ warpCast: warpCast.data, warpFishing: warpFishing.data }));
+  await sleep((warpCast.data.biteInMs || 400) + 60);
+  const warpHook = await act(a, 'hook');
+  await sleep((warpHook.data.minReelMs || 1500) + 100);
+  await act(a, 'reel_result', { success: true });
+
+  // 船の上では広場ワープ不可
+  await walkTo(a, -141.5, 91.5);
+  const warpLaunch = await act(a, 'boat_launch', { boatId: 'jet' });
+  const warpBoat = await act(a, 'return_to_plaza');
+  check('船の上では広場ワープ不可',
+    warpLaunch.data.ok === true && warpBoat.status === 409,
+    JSON.stringify({ warpLaunch: warpLaunch.data, warpBoat: warpBoat.data }));
+  await sleep(1100);
+  const warpLeave = await act(a, 'boat_leave');
+  if (warpLeave.data.ok) pos.set(a.playerId, { x: warpLeave.data.x, z: warpLeave.data.z });
 
   // 退室
   await act(b, 'leave');

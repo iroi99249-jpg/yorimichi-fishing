@@ -215,6 +215,8 @@ const islandById = (id) => ISLANDS.find((i) => i.id === id) || null;
 const dockPoint = (isl) => ({ x: isl.ox + DOCK_LOCAL.x, z: isl.oz + DOCK_LOCAL.z });
 const boatPoint = (isl) => ({ x: isl.ox + BOAT_LOCAL.x, z: isl.oz + BOAT_LOCAL.z });
 const disembarkPoint = (isl) => ({ x: isl.ox + DISEMBARK_LOCAL.x, z: isl.oz + DISEMBARK_LOCAL.z });
+const PLAZA_POINT_LOCAL = { x: 0, z: 12 }; // 「広場に戻る」の着地点（中央の平地）
+const plazaPoint = (isl) => ({ x: isl.ox + PLAZA_POINT_LOCAL.x, z: isl.oz + PLAZA_POINT_LOCAL.z });
 // 歩行可能範囲（矩形の和集合）: 各島の桟橋 + 広場。海は歩けない。
 // 広場は x±30 / z5..42（旧±18 / 5..24 の約3倍の面積）。中央の平地
 // （|x|<=19.5, z<=25.5。商人・屋台・既存の配置）は平らで、外側に丘と
@@ -377,33 +379,125 @@ function pushOutObstacles(x, z) {
   }
   return { x, z };
 }
-// 歩行移動の解決（クライアントと同一ロジック）: 目標→xのみ→zのみ→元の位置
-// の順に試し、歩行範囲内かつ障害物の外にある最初の候補を採用する。
-// 屋台の裏側など「押し戻し先が範囲外でクランプされると障害物の中に戻る」
-// 場所でも貫通しない（その場合は滑るか止まる）。
+// 地形の勾配（高さが増える向き）。急斜面の滑り降り・等高線沿い移動に使う
+function terrainGradientAt(x, z) {
+  const hit = islandAt(x, z);
+  if (!hit) return { x: 0, z: 0 };
+  const isl = hit.island;
+  const lx = x - isl.ox, lz = z - isl.oz;
+  const e = 0.35;
+  return {
+    x: (terrainHeightLocal(lx + e, lz) - terrainHeightLocal(lx - e, lz)) / (2 * e),
+    z: (terrainHeightLocal(lx, lz + e) - terrainHeightLocal(lx, lz - e)) / (2 * e),
+  };
+}
 function walkableSpot(from, pos) {
+  if (!inWalkArea(pos.x, pos.z)) return false;
   if (insideObstacle(pos.x, pos.z)) return false;
   if (inPond(pos.x, pos.z)) return false; // 池には入れない（岸で止まる）
+  const hit = islandAt(from.x, from.z) || islandAt(pos.x, pos.z);
+  const isl = hit && hit.island;
+  const heightAt = (pt) => (isl
+    ? terrainHeightLocal(pt.x - isl.ox, pt.z - isl.oz)
+    : terrainHeightAt(pt.x, pt.z));
   const dist = Math.hypot(pos.x - from.x, pos.z - from.z);
-  const dh = Math.abs(terrainHeightAt(pos.x, pos.z) - terrainHeightAt(from.x, from.z));
-  if (dh > MAX_SLOPE * dist + 0.01) return false; // 急斜面は登れない
+  const rise = heightAt(pos) - heightAt(from);
+  // 登りだけを制限する。下りは急でも滑り降りられるようにしないと、
+  // 岩山の斜面や柵際に入り込んだときに全方向が塞がれてハマる。
+  if (rise > MAX_SLOPE * dist + 0.01) return false;
   return true;
 }
+// 歩行移動の解決（サーバー・クライアント同一ロジック）。
+// 入力方向そのまま→少しずらした方向→等高線沿い→滑り降りる方向、の
+// 候補を評価し、入力方向への前進を優先しつつ、進めないときは横へ滑る
+// 候補を選ぶ。柵（歩行範囲の端）や障害物・急斜面に押し付けられても
+// その場に固まらず、斜面沿い／下り方向へ抜けられる。
 function resolveWalkMove(from, to) {
-  const candidates = [to, { x: to.x, z: from.z }, { x: from.x, z: to.z }, from];
-  for (const c of candidates) {
-    let pos = clampToWalkArea(c.x, c.z);
+  const dx = to.x - from.x, dz = to.z - from.z;
+  const dist = Math.hypot(dx, dz);
+  const settle = (raw) => {
+    let pos = clampToWalkArea(raw.x, raw.z);
     pos = pushOutObstacles(pos.x, pos.z);
     pos = clampToWalkArea(pos.x, pos.z);
     if (!walkableSpot(from, pos)) {
       // クランプで障害物へ戻された場合はもう一度押し戻して範囲確認
       const again = pushOutObstacles(pos.x, pos.z);
-      if (inWalkArea(again.x, again.z) && walkableSpot(from, again)) return again;
-      continue;
+      if (walkableSpot(from, again)) return again;
+      return null;
     }
     return pos;
+  };
+  if (dist < 1e-6) {
+    // 障害物・池の中など不正な位置にいたら外へ押し戻す（脱出用）
+    if (insideObstacle(from.x, from.z) || inPond(from.x, from.z)) {
+      return settle(from) || { x: from.x, z: from.z };
+    }
+    return { x: from.x, z: from.z };
   }
-  return { x: from.x, z: from.z };
+  const ux = dx / dist, uz = dz / dist;
+  const raws = [to, { x: to.x, z: from.z }, { x: from.x, z: to.z }];
+  const base = Math.atan2(dz, dx);
+  for (const offDeg of [20, -20, 40, -40, 65, -65, 90, -90]) {
+    const a = base + offDeg * Math.PI / 180;
+    for (const scale of [1, 0.65, 0.35]) {
+      raws.push({
+        x: from.x + Math.cos(a) * dist * scale,
+        z: from.z + Math.sin(a) * dist * scale,
+      });
+    }
+  }
+  // 急斜面では等高線沿いと滑り降りる方向も候補にする
+  const grad = terrainGradientAt(from.x, from.z);
+  const gradMag = Math.hypot(grad.x, grad.z);
+  let downhill = null;
+  if (gradMag > 0.05) {
+    const gx = grad.x / gradMag, gz = grad.z / gradMag;
+    downhill = { x: -gx, z: -gz };
+    // 入力方向を等高線へ射影した向き（斜面沿いに滑る）
+    const along = ux * gx + uz * gz;
+    let cx = ux - along * gx, cz = uz - along * gz;
+    const cl = Math.hypot(cx, cz);
+    if (cl > 0.05) {
+      cx /= cl; cz /= cl;
+      raws.push({ x: from.x + cx * dist, z: from.z + cz * dist });
+      raws.push({ x: from.x - cx * dist, z: from.z - cz * dist });
+    }
+    if (gradMag > MAX_SLOPE) {
+      raws.push({ x: from.x + downhill.x * dist, z: from.z + downhill.z * dist });
+      const mixX = ux * 0.5 + downhill.x * 0.85;
+      const mixZ = uz * 0.5 + downhill.z * 0.85;
+      const mixLen = Math.hypot(mixX, mixZ) || 1;
+      raws.push({
+        x: from.x + (mixX / mixLen) * dist,
+        z: from.z + (mixZ / mixLen) * dist,
+      });
+    }
+  }
+  const fromInvalid = insideObstacle(from.x, from.z) || inPond(from.x, from.z);
+  const maxMoved = fromInvalid ? Math.max(dist * 1.5, 1.4) : dist * 1.35 + 0.05;
+  let best = null, bestScore = Infinity;
+  const seen = new Set();
+  for (const raw of raws) {
+    const pos = settle(raw);
+    if (!pos) continue;
+    const key = `${Math.round(pos.x * 200)},${Math.round(pos.z * 200)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const mx = pos.x - from.x, mz = pos.z - from.z;
+    const moved = Math.hypot(mx, mz);
+    if (moved > maxMoved) continue;
+    const progress = mx * ux + mz * uz;
+    const lateral = Math.abs(mx * uz - mz * ux);
+    let score = -progress * 1.4 + lateral * 0.55 - Math.min(moved, dist) * 0.25;
+    if (moved < 0.01) score += dist * 0.8; // 止まる候補は最後の手段
+    // 急斜面で下り方向へ抜ける候補は、止まるより優先する
+    if (downhill && gradMag > MAX_SLOPE
+        && mx * downhill.x + mz * downhill.z > moved * 0.6) {
+      score -= dist * 0.7;
+    }
+    if (score < bestScore) { bestScore = score; best = pos; }
+  }
+  return best || { x: from.x, z: from.z };
 }
 // 船が浮いていられる海上か（陸地・岩場・無人島・世界の端を除く）
 function isSea(x, z) {
@@ -2870,6 +2964,30 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
+      // 広場に戻る（ハマったときの脱出用。現在の島の広場中央へワープ）。
+      // 釣り中・船上・スペクテーター中は不可。島をまたぐ移動には使えず、
+      // 連打で移動手段として悪用できないよう10秒に1回まで。
+      if (type === 'return_to_plaza') {
+        if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は使えない' });
+        if (p.state !== 'idle') return sendJson(res, 409, { ok: false, error: '釣りの最中は使えない' });
+        if (p.boat || p.riding) return sendJson(res, 409, { ok: false, error: '船の上では使えない' });
+        const hit = islandAt(p.x, p.z);
+        if (!hit) return sendJson(res, 409, { ok: false, error: '島の上にいるときだけ使える' });
+        if (!rateOk(p, 'return_to_plaza', 10000)) {
+          return sendJson(res, 429, { ok: false, error: '少し待ってからもう一度どうぞ' });
+        }
+        const spot = plazaPoint(hit.island);
+        p.x = spot.x; p.z = spot.z;
+        p.moving = false; p.running = false;
+        p.lastMoveAt = Date.now();
+        maybeSavePlayerPosition(p, true);
+        broadcast('state', publicPlayer(p));
+        return sendJson(res, 200, {
+          ok: true, island: hit.island.id, x: p.x, z: p.z,
+          y: Math.round(terrainHeightAt(p.x, p.z) * 100) / 100, rotY: p.rotY,
+        });
+      }
+
       // 船を出す（船着き場で自分の船に乗り込む。操縦はboat_move）
       if (type === 'boat_launch') {
         if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は船に乗れない' });
@@ -3256,7 +3374,8 @@ module.exports = {
   worldDef, validateIslandDef, validateFishDef, ensureWorldLoaded,
   inWalkArea, clampToWalkArea, islandAt, islandAtPier, islandById,
   resolveWalkMove, insideObstacle, isSea, resolveBoatMove, nearestDockIsland, nearestCoastIsland, landingPoint,
-  terrainHeightLocal, terrainHeightAt, waterAt, findCastTarget, inPond, POND_LOCAL, PLAZA_LOCAL,
+  terrainHeightLocal, terrainHeightAt, terrainGradientAt, plazaPoint,
+  waterAt, findCastTarget, inPond, POND_LOCAL, PLAZA_LOCAL,
   validateSavedPosition, POND_WATER_Y,
   get OBSTACLES() { return OBSTACLES; },
   authConfig, signSession, verifySession, validateSaveData,

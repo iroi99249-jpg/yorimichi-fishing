@@ -598,7 +598,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   <div id="topright">
     <span class="chip" id="peoplechip">👥 0人</span>
     <button class="iconbtn" id="mutebtn" title="全体ミュート">🔊</button>
-    <button class="iconbtn" id="settingsbtn" title="音の設定">⚙</button>
+    <button class="iconbtn" id="settingsbtn" title="設定">⚙</button>
     <button class="iconbtn" id="helpbtn" title="遊び方">？</button>
     <!-- 旧ボタンはホットバーへ統合。IDはJS互換のため残す -->
     <button class="iconbtn hudhidden" id="bagbtn">🎒 0/40</button>
@@ -737,7 +737,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     4. <b>リールバー</b>：長押しで白バーが右、離すと左。魚アイコンに重ね続けると進捗が溜まり、外れると減る</p>
     <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
     <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から船を出して<b>自分で操縦</b>できる。PCはW/S（前進・後退）とA/D（旋回）、矢印キーでもOK。スマホは左下スティック（上が前進、左右で旋回）。安い船は遅く、高い船は速い。島の陸地には乗り上げられないので、島の近くまで寄せれば、船着き場じゃなくても「降りる」ボタンで下船できるよ。操縦中はコンパスに島のアイコンが出るよ。<b>他の人の船に同乗</b>もできる（船着き場の近くで「○○の船に乗る」。運転手＋3人まで）。船の上では釣りと買い物はできない。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜）。レベルが足りない島では全く釣れないけど、移動と商人の利用はできるよ。新しい島や魚がプレイ中に追加されることもある。</p>
-    <p>桟橋と後ろの大きな島（丘やため池があるよ）を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りは水がある場所ならどこでもできるよ（海でも南西のため池でも。池では淡水魚が釣れる）。急な斜面と池の中には入れないよ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。</p>
+    <p>桟橋と後ろの大きな島（丘やため池があるよ）を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りは水がある場所ならどこでもできるよ（海でも南西のため池でも。池では淡水魚が釣れる）。急な斜面は登れないけど、滑り降りたり斜面沿いに歩いたりはできるよ。池の中には入れない。ハマって動けなくなったら、右上の⚙設定から「広場に戻る」で今いる島の広場へ戻れるよ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。</p>
     <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。BGMと効果音の音量は右上の⚙から調整でき、島ごとにBGMの雰囲気が変わるよ。右上の🔊は全体ミュート。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
     <button class="bigbtn closebtn" data-close="helpoverlay">閉じる</button>
@@ -746,7 +746,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 
 <div class="overlay hidden" id="settingsoverlay">
   <div class="panel glass">
-    <h2>⚙ 音の設定</h2>
+    <h2>⚙ 設定</h2>
     <div class="setrow">
       <div class="sethead">
         <span class="setlabel">🎵 BGM</span>
@@ -769,6 +769,13 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
         <button class="settoggle" id="mutetoggle">OFF</button>
       </div>
       <p class="sub" style="text-align:left">右上の🔊ボタンと同じ。ONの間はBGMも効果音も鳴らないよ。設定はこの端末に保存される。</p>
+    </div>
+    <div class="setrow">
+      <div class="sethead">
+        <span class="setlabel">🏝 ハマったとき</span>
+      </div>
+      <button class="bigbtn" id="returnplazabtn">広場に戻る</button>
+      <p class="sub" id="returnplazanote" style="text-align:left">いまいる島の広場へ戻るよ。釣りの最中と船の上では使えない。</p>
     </div>
     <button class="bigbtn closebtn" data-close="settingsoverlay">閉じる</button>
   </div>
@@ -1175,31 +1182,125 @@ function pushOutObstacles(x, z) {
   }
   return { x, z };
 }
-// 歩行移動の解決（サーバーと同一）: 目標→xのみ→zのみ→元の位置の順に試し、
-// 歩行範囲内かつ障害物の外にある最初の候補を採用する。屋台の裏側など
-// 押し戻し先が範囲外になる場所でも貫通しない（滑るか止まる）。
+// 地形の勾配（高さが増える向き）。急斜面の滑り降り・等高線沿い移動に使う
+function terrainGradientAt(x, z) {
+  const hit = islandAt(x, z);
+  if (!hit) return { x: 0, z: 0 };
+  const isl = hit.island;
+  const lx = x - isl.ox, lz = z - isl.oz;
+  const e = 0.35;
+  return {
+    x: (terrainHeightLocal(lx + e, lz) - terrainHeightLocal(lx - e, lz)) / (2 * e),
+    z: (terrainHeightLocal(lx, lz + e) - terrainHeightLocal(lx, lz - e)) / (2 * e),
+  };
+}
 function walkableSpot(from, pos) {
+  if (!inWalkArea(pos.x, pos.z)) return false;
   if (insideObstacle(pos.x, pos.z)) return false;
-  if (inPond(pos.x, pos.z)) return false;
+  if (inPond(pos.x, pos.z)) return false; // 池には入れない（岸で止まる）
+  const hit = islandAt(from.x, from.z) || islandAt(pos.x, pos.z);
+  const isl = hit && hit.island;
+  const heightAt = (pt) => (isl
+    ? terrainHeightLocal(pt.x - isl.ox, pt.z - isl.oz)
+    : terrainHeightAt(pt.x, pt.z));
   const dist = Math.hypot(pos.x - from.x, pos.z - from.z);
-  const dh = Math.abs(terrainHeightAt(pos.x, pos.z) - terrainHeightAt(from.x, from.z));
-  if (dh > MAX_SLOPE * dist + 0.01) return false;
+  const rise = heightAt(pos) - heightAt(from);
+  // 登りだけを制限する。下りは急でも滑り降りられるようにしないと、
+  // 岩山の斜面や柵際に入り込んだときに全方向が塞がれてハマる。
+  if (rise > MAX_SLOPE * dist + 0.01) return false;
   return true;
 }
+// 歩行移動の解決（サーバー・クライアント同一ロジック）。
+// 入力方向そのまま→少しずらした方向→等高線沿い→滑り降りる方向、の
+// 候補を評価し、入力方向への前進を優先しつつ、進めないときは横へ滑る
+// 候補を選ぶ。柵（歩行範囲の端）や障害物・急斜面に押し付けられても
+// その場に固まらず、斜面沿い／下り方向へ抜けられる。
 function resolveWalkMove(from, to) {
-  const candidates = [to, { x: to.x, z: from.z }, { x: from.x, z: to.z }, from];
-  for (const c of candidates) {
-    let pos = clampToWalkArea(c.x, c.z);
+  const dx = to.x - from.x, dz = to.z - from.z;
+  const dist = Math.hypot(dx, dz);
+  const settle = (raw) => {
+    let pos = clampToWalkArea(raw.x, raw.z);
     pos = pushOutObstacles(pos.x, pos.z);
     pos = clampToWalkArea(pos.x, pos.z);
     if (!walkableSpot(from, pos)) {
+      // クランプで障害物へ戻された場合はもう一度押し戻して範囲確認
       const again = pushOutObstacles(pos.x, pos.z);
-      if (inWalkArea(again.x, again.z) && walkableSpot(from, again)) return again;
-      continue;
+      if (walkableSpot(from, again)) return again;
+      return null;
     }
     return pos;
+  };
+  if (dist < 1e-6) {
+    // 障害物・池の中など不正な位置にいたら外へ押し戻す（脱出用）
+    if (insideObstacle(from.x, from.z) || inPond(from.x, from.z)) {
+      return settle(from) || { x: from.x, z: from.z };
+    }
+    return { x: from.x, z: from.z };
   }
-  return { x: from.x, z: from.z };
+  const ux = dx / dist, uz = dz / dist;
+  const raws = [to, { x: to.x, z: from.z }, { x: from.x, z: to.z }];
+  const base = Math.atan2(dz, dx);
+  for (const offDeg of [20, -20, 40, -40, 65, -65, 90, -90]) {
+    const a = base + offDeg * Math.PI / 180;
+    for (const scale of [1, 0.65, 0.35]) {
+      raws.push({
+        x: from.x + Math.cos(a) * dist * scale,
+        z: from.z + Math.sin(a) * dist * scale,
+      });
+    }
+  }
+  // 急斜面では等高線沿いと滑り降りる方向も候補にする
+  const grad = terrainGradientAt(from.x, from.z);
+  const gradMag = Math.hypot(grad.x, grad.z);
+  let downhill = null;
+  if (gradMag > 0.05) {
+    const gx = grad.x / gradMag, gz = grad.z / gradMag;
+    downhill = { x: -gx, z: -gz };
+    // 入力方向を等高線へ射影した向き（斜面沿いに滑る）
+    const along = ux * gx + uz * gz;
+    let cx = ux - along * gx, cz = uz - along * gz;
+    const cl = Math.hypot(cx, cz);
+    if (cl > 0.05) {
+      cx /= cl; cz /= cl;
+      raws.push({ x: from.x + cx * dist, z: from.z + cz * dist });
+      raws.push({ x: from.x - cx * dist, z: from.z - cz * dist });
+    }
+    if (gradMag > MAX_SLOPE) {
+      raws.push({ x: from.x + downhill.x * dist, z: from.z + downhill.z * dist });
+      const mixX = ux * 0.5 + downhill.x * 0.85;
+      const mixZ = uz * 0.5 + downhill.z * 0.85;
+      const mixLen = Math.hypot(mixX, mixZ) || 1;
+      raws.push({
+        x: from.x + (mixX / mixLen) * dist,
+        z: from.z + (mixZ / mixLen) * dist,
+      });
+    }
+  }
+  const fromInvalid = insideObstacle(from.x, from.z) || inPond(from.x, from.z);
+  const maxMoved = fromInvalid ? Math.max(dist * 1.5, 1.4) : dist * 1.35 + 0.05;
+  let best = null, bestScore = Infinity;
+  const seen = new Set();
+  for (const raw of raws) {
+    const pos = settle(raw);
+    if (!pos) continue;
+    const key = `${Math.round(pos.x * 200)},${Math.round(pos.z * 200)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const mx = pos.x - from.x, mz = pos.z - from.z;
+    const moved = Math.hypot(mx, mz);
+    if (moved > maxMoved) continue;
+    const progress = mx * ux + mz * uz;
+    const lateral = Math.abs(mx * uz - mz * ux);
+    let score = -progress * 1.4 + lateral * 0.55 - Math.min(moved, dist) * 0.25;
+    if (moved < 0.01) score += dist * 0.8; // 止まる候補は最後の手段
+    // 急斜面で下り方向へ抜ける候補は、止まるより優先する
+    if (downhill && gradMag > MAX_SLOPE
+        && mx * downhill.x + mz * downhill.z > moved * 0.6) {
+      score -= dist * 0.7;
+    }
+    if (score < bestScore) { bestScore = score; best = pos; }
+  }
+  return best || { x: from.x, z: from.z };
 }
 // 船が浮いていられる海上か（サーバーと同一）
 function isSea(x, z) {
@@ -1855,6 +1956,7 @@ function setMuted(v) {
 $('settingsbtn').addEventListener('click', () => {
   unlockAudio();
   syncSettingsUi();
+  syncReturnPlazaBtn(); // ゲーム状態側で定義（関数宣言なので後方定義でも呼べる）
   $('settingsoverlay').classList.remove('hidden');
 });
 $('bgmtoggle').addEventListener('click', () => {
@@ -1965,7 +2067,7 @@ function buildSea() {
   seaBase = geo.attributes.position.array.slice();
   const mat = new THREE.MeshPhongMaterial({
     color: 0x1b8fb8, shininess: 140, specular: 0xbdf3ff,
-    transparent: true, opacity: 0.94, flatShading: true,
+    transparent: true, opacity: 0.94, flatShading: true, side: THREE.DoubleSide,
   });
   seaMesh = new THREE.Mesh(geo, mat);
   seaMesh.rotation.x = -Math.PI / 2;
@@ -2060,10 +2162,11 @@ function buildPlaza(isl, parent) {
   // 島の土台（砂地）と、高低差のある地形メッシュ（丘・ため池の窪み）。
   // 土台だけだと海面から約1しかなく薄い板が浮いて見えるため、
   // 下へ広がる岩の層を重ねて崖の厚みを出す（海面下まで伸ばす）。
-  add(new THREE.Mesh(new THREE.BoxGeometry(67, 1.05, 42), mat(th.sand)), 0, 0.5, 24.5);
-  add(new THREE.Mesh(new THREE.BoxGeometry(68.6, 1.3, 43.6), mat(th.rock)), 0, -0.4, 24.5);
+  const matDouble = (c) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide });
+  add(new THREE.Mesh(new THREE.BoxGeometry(67, 1.05, 42), matDouble(th.sand)), 0, 0.5, 24.5);
+  add(new THREE.Mesh(new THREE.BoxGeometry(68.6, 1.3, 43.6), matDouble(th.rock)), 0, -0.4, 24.5);
   add(new THREE.Mesh(new THREE.BoxGeometry(70.4, 1.8, 45.4),
-    new THREE.MeshLambertMaterial({ color: new THREE.Color(th.rock).multiplyScalar(0.62) })),
+    matDouble(new THREE.Color(th.rock).multiplyScalar(0.62))),
     0, -1.7, 24.5);
   {
     const geo = new THREE.PlaneGeometry(60, 37, 72, 44);
@@ -2096,7 +2199,7 @@ function buildPlaza(isl, parent) {
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     const terrain = new THREE.Mesh(geo,
-      new THREE.MeshLambertMaterial({ vertexColors: true }));
+      new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     terrain.receiveShadow = true;
     g.add(terrain);
   }
@@ -2128,7 +2231,7 @@ function buildPlaza(isl, parent) {
       const z = POND_LOCAL.z + Math.sin(a) * POND_LOCAL.rz * 1.12;
       if (i % 2 === 0) {
         const stone = add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0),
-          new THREE.MeshLambertMaterial({ color: th.rock, flatShading: true })),
+          new THREE.MeshLambertMaterial({ color: th.rock, flatShading: true, side: THREE.DoubleSide })),
           x, GROUND_Y + terrainHeightLocal(x, z) + 0.08, z);
         stone.scale.y = 0.6;
       } else {
@@ -2190,12 +2293,12 @@ function buildPlaza(isl, parent) {
   }
   {
     const rock = add(new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 0),
-      new THREE.MeshLambertMaterial({ color: th.rock, flatShading: true })),
+      new THREE.MeshLambertMaterial({ color: th.rock, flatShading: true, side: THREE.DoubleSide })),
       27, GROUND_Y + terrainHeightLocal(27, 38) + 0.3, 38);
     rock.scale.y = 0.7;
     // 南西の岩山（急斜面で登れない）
     const crag = add(new THREE.Mesh(new THREE.ConeGeometry(3.6, 5.2, 9),
-      new THREE.MeshLambertMaterial({ color: th.rock, flatShading: true })),
+      new THREE.MeshLambertMaterial({ color: th.rock, flatShading: true, side: THREE.DoubleSide })),
       -28, GROUND_Y + terrainHeightLocal(-28, 41) + 0.4, 41);
     crag.rotation.y = 0.4;
   }
@@ -2282,7 +2385,7 @@ function buildPlaza(isl, parent) {
   }
   for (const [x, z, s] of [[-17, 21, 0.8], [17.2, 15, 1.0], [-6, 22.8, 0.65], [15.5, 22.5, 0.75]]) {
     const rock = add(new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0),
-      new THREE.MeshLambertMaterial({ color: th.rock, flatShading: true, emissive: th.glow ? 0x1a3a5e : 0x000000 })), x, 1.25, z);
+      new THREE.MeshLambertMaterial({ color: th.rock, flatShading: true, side: THREE.DoubleSide, emissive: th.glow ? 0x1a3a5e : 0x000000 })), x, 1.25, z);
     rock.scale.y = 0.65;
   }
   // 島名の看板（広場の入口、道の脇）
@@ -2349,8 +2452,8 @@ function buildIslandGroup(isl) {
 }
 
 function buildIslandAndLighthouse() {
-  const sand = new THREE.MeshLambertMaterial({ color: 0xe8d9a0 });
-  const green = new THREE.MeshLambertMaterial({ color: 0x5da85f });
+  const sand = new THREE.MeshLambertMaterial({ color: 0xe8d9a0, side: THREE.DoubleSide });
+  const green = new THREE.MeshLambertMaterial({ color: 0x5da85f, side: THREE.DoubleSide });
   const island = new THREE.Mesh(new THREE.ConeGeometry(11, 4.5, 24), sand);
   island.position.set(-55, 0.4, -85);
   scene.add(island);
@@ -2572,42 +2675,59 @@ function buildBoatMesh(boatId) {
   const boat = boatById(boatId) || BOATS[0];
   const g = new THREE.Group();
   const mat = (c, e) => new THREE.MeshLambertMaterial({ color: c, emissive: e || 0x000000 });
-  const hullMat = mat(boat.color, boat.emissive || 0x000000);
+  // 船体色を少し発光させて、海の色に埋もれず遠目でも分かるようにする
+  const hullGlow = boat.emissive || new THREE.Color(boat.color).multiplyScalar(0.28).getHex();
+  const hullMat = mat(boat.color, hullGlow);
   const accentMat = mat(boat.accent);
   // 船体は水面から十分に顔を出す大きさにする（旧モデルは小さく低くて
   // 海に沈んで見え、キャラだけが海の上に立っているように見えた）。
   // デッキ上面はローカルy=0.48。syncAvatarBoatで足元に合わせる。
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.78, 3.9), hullMat);
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.92, 4.45), hullMat);
   hull.position.y = 0; hull.castShadow = true;
   g.add(hull);
-  const bow = new THREE.Mesh(new THREE.ConeGeometry(1.0, 1.7, 4), hullMat);
-  bow.position.set(0, 0, -2.65);
+  const bow = new THREE.Mesh(new THREE.ConeGeometry(1.22, 1.95, 4), hullMat);
+  bow.position.set(0, 0, -3.0);
   bow.rotation.x = -Math.PI / 2;
   bow.rotation.y = Math.PI / 4;
   bow.scale.set(1, 1, 0.55);
   bow.castShadow = true;
   g.add(bow);
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 3.7), accentMat);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 4.25), accentMat);
   deck.position.y = 0.42;
   g.add(deck);
   // 舷側の縁（ガンネル）: 船の輪郭をはっきりさせる
-  for (const dx of [-0.96, 0.96]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.3, 3.9), hullMat);
+  for (const dx of [-1.18, 1.18]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.34, 4.45), accentMat);
     rail.position.set(dx, 0.56, 0);
     rail.castShadow = true;
     g.add(rail);
   }
-  const sternRail = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.3, 0.16), hullMat);
-  sternRail.position.set(0, 0.56, 1.94);
+  const sternRail = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.34, 0.2), accentMat);
+  sternRail.position.set(0, 0.56, 2.2);
   sternRail.castShadow = true;
   g.add(sternRail);
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.32, 0.42), accentMat);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.32, 0.46), accentMat);
   seat.position.set(0, 0.62, 0.95);
   g.add(seat);
+  // 全船種共通：船腹の明るい帯と船尾の旗（遠目でも船だと分かる目印）
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.52, 0.24, 4.4),
+    new THREE.MeshBasicMaterial({ color: boat.accent }));
+  stripe.position.y = 0.08;
+  g.add(stripe);
+  const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.7, 8),
+    mat(0x5a4232));
+  flagPole.position.set(0.95, 1.25, 2.05);
+  g.add(flagPole);
+  const flag = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.95, 4),
+    new THREE.MeshBasicMaterial({ color: boat.accent }));
+  flag.position.set(0.95, 1.95, 2.35);
+  flag.rotation.x = Math.PI / 2;
+  flag.scale.set(0.12, 1, 1);
+  g.add(flag);
   if (boat.id === 'coralcat') {
     // 双胴：左右に細い船体を足す
-    for (const dx of [-1.2, 1.2]) {
-      const side = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.65, 4.3), hullMat);
+    for (const dx of [-1.5, 1.5]) {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, 4.9), hullMat);
       side.position.set(dx, -0.05, 0);
       side.castShadow = true;
       g.add(side);
@@ -2644,20 +2764,16 @@ function buildBoatMesh(boatId) {
     g.add(sail);
   } else if (boat.id === 'motor') {
     const motorBox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.35), mat(0x22303c));
-    motorBox.position.set(0, 0.5, 2.2);
+    motorBox.position.set(0, 0.5, 2.48);
     g.add(motorBox);
-    const shield = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.65, 0.08),
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.72, 0.08),
       new THREE.MeshPhongMaterial({ color: 0xbdf3ff, transparent: true, opacity: 0.55, shininess: 120 }));
-    shield.position.set(0, 1.0, -1.05);
+    shield.position.set(0, 1.05, -1.2);
     shield.rotation.x = -0.35;
     g.add(shield);
   } else {
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.16, 3.85),
-      new THREE.MeshBasicMaterial({ color: boat.accent }));
-    stripe.position.y = 0.18;
-    g.add(stripe);
     const fin = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.9, 4), hullMat);
-    fin.position.set(0, 1.0, 1.55);
+    fin.position.set(0, 1.05, 1.8);
     fin.scale.set(0.18, 1, 1);
     g.add(fin);
     const glow = new THREE.PointLight(boat.color, 5, 7);
@@ -2672,7 +2788,8 @@ function syncAvatarBoat(av) {
   if (wantId && av.boatShownId !== wantId) {
     if (av.boatGroup) { av.group.remove(av.boatGroup); disposeObject(av.boatGroup); }
     av.boatGroup = buildBoatMesh(wantId);
-    av.boatGroup.position.y = -0.48; // デッキ上面（ローカルy=0.48）が足元に来る高さ
+    av.boatGroup.scale.set(1.12, 1.1, 1.12); // 実機で小さいと言われたのでさらに大きく
+    av.boatGroup.position.y = -0.53; // デッキ上面（ローカルy=0.48×1.1）が足元に来る高さ
     av.group.add(av.boatGroup);
     av.boatShownId = wantId;
   }
@@ -3052,6 +3169,55 @@ async function action(type, extra) {
   }
   return r;
 }
+
+// 「広場に戻る」（ハマったときの脱出。判定の正本はサーバー側）
+let returnPlazaBusy = false;
+function returnPlazaBlockReason() {
+  if (!joined) return '入室してから使えるよ';
+  if (spectator) return 'スペクテーター中は使えない';
+  if (myState !== 'idle' || charging) return '釣りの最中は使えない';
+  if (onBoat()) return '船の上では使えない';
+  if (!islandAt(myPos.x, myPos.z)) return '島の上にいるときだけ使える';
+  return '';
+}
+function syncReturnPlazaBtn() {
+  const btn = $('returnplazabtn');
+  if (!btn) return;
+  const reason = returnPlazaBlockReason();
+  btn.disabled = !!reason || returnPlazaBusy;
+  $('returnplazanote').textContent = reason
+    || 'いまいる島の広場へ戻るよ。釣りの最中と船の上では使えない。';
+}
+async function returnToPlaza() {
+  if (returnPlazaBusy || returnPlazaBlockReason()) { syncReturnPlazaBtn(); return; }
+  returnPlazaBusy = true;
+  syncReturnPlazaBtn();
+  try {
+    const { status, data } = await action('return_to_plaza');
+    if (status !== 200 || !data.ok) {
+      $('returnplazanote').textContent = data.error || '広場に戻れなかった。少し待ってね';
+      return;
+    }
+    myPos = { x: data.x, z: data.z };
+    lastSentPos = { ...myPos };
+    myMoving = myRunning = false;
+    keys.clear();
+    const myAv = me && avatars.get(me.playerId);
+    if (myAv) {
+      myAv.x = myAv.targetX = data.x;
+      myAv.z = myAv.targetZ = data.z;
+      myAv.moving = myAv.running = false;
+    }
+    if (camFocus) camFocus.set(myPos.x, GROUND_Y + 1.6, myPos.z);
+    $('settingsoverlay').classList.add('hidden');
+    setHint('🏝 広場に戻ったよ');
+    updateActionBtn();
+  } finally {
+    returnPlazaBusy = false;
+    syncReturnPlazaBtn();
+  }
+}
+$('returnplazabtn').addEventListener('click', returnToPlaza);
 
 async function join(name) {
   const { status, data } = await post('/api/join', {
@@ -4862,6 +5028,24 @@ function animateFrame() {
     myTargetRotY = rotYForDir(dx, dz);
     myMoving = true;
     myRunning = wantRun;
+  } else if (joined && !spectator && myState === 'idle' && !onBoat() && !charging
+      && (() => {
+        // 急斜面では入力がなくても滑り降りる（柵際・岩山でハマらないため）
+        const grad = terrainGradientAt(myPos.x, myPos.z);
+        const mag = Math.hypot(grad.x, grad.z);
+        if (mag <= 0.65) return false;
+        const speed = Math.min(3.2, 0.8 + (mag - 0.65) * 1.6);
+        const dx = -grad.x / mag, dz = -grad.z / mag;
+        myPos = resolveWalkMove(myPos, {
+          x: myPos.x + dx * speed * dt,
+          z: myPos.z + dz * speed * dt,
+        });
+        myTargetRotY = rotYForDir(dx, dz);
+        myMoving = true;
+        myRunning = false;
+        return true;
+      })()) {
+    // 滑り降り中（myMovingは上で設定済み）
   } else if (!onBoat()) {
     myMoving = false;
     myRunning = false;
