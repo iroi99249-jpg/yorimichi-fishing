@@ -136,6 +136,13 @@ try {
   const page = await (await fetch(BASE + '/')).text();
   check('トップページ配信', page.includes('よりみち釣り桟橋'));
 
+  const adminGuestPage = await fetch(BASE + '/admin');
+  check('未設定環境でも管理画面ページは配信される',
+    adminGuestPage.status === 200
+    && (await adminGuestPage.text()).includes('よりみち釣り 管理画面'));
+  const adminGuestState = await fetch(BASE + '/api/admin/world/state');
+  check('権限なしの管理画面state取得は403', adminGuestState.status === 403);
+
   // ---- Discordログイン（未設定環境ではゲストで完全動作） ----
   const meGuest = await (await fetch(BASE + '/api/me')).json();
   check('未設定環境の/api/meはconfigured:false',
@@ -926,6 +933,98 @@ try {
       && !worldFinal.islands.find((i) => i.id === 'home')
         .fish.some((f) => f.name === 'テスト魚2'),
       JSON.stringify({ delFish: delFish.status, delIsland: delIsland.status }));
+
+    // ---- 管理画面（/admin） ----
+    const adminPage = await fetch(WALLET_BASE + '/admin');
+    const adminPageText = await adminPage.text();
+    check('管理画面ページが配信される',
+      adminPage.status === 200
+      && (adminPage.headers.get('content-type') || '').includes('text/html')
+      && adminPageText.includes('よりみち釣り 管理画面')
+      && adminPageText.includes('/api/admin/world/state'));
+    const adminStateNoAuth = await fetch(WALLET_BASE + '/api/admin/world/state');
+    check('未ログインの管理画面state取得は403', adminStateNoAuth.status === 403);
+    const adminStateNonAdmin = await wFetch('/api/admin/world/state');
+    check('管理者以外の管理画面state取得は403', adminStateNonAdmin.status === 403);
+    const adminStateRes = await fetch(WALLET_BASE + '/api/admin/world/state',
+      { headers: adminHeaders });
+    const adminState = await adminStateRes.json().catch(() => ({}));
+    check('管理者は管理画面stateを取得できる',
+      adminStateRes.status === 200 && adminState.ok === true
+      && adminState.me && adminState.me.id === '1113729501692698644'
+      && adminState.builtinIds.includes('home')
+      && adminState.islands.length === 5
+      && Array.isArray(adminState.customIslands)
+      && adminState.catalog.rods.some((r) => r.id === 'volcano')
+      && adminState.rarities.includes('シークレット')
+      && adminState.fishModels.includes('bear')
+      && adminState.defaultPondFish.length >= 1
+      && adminState.limits.maxIslands === 20,
+      JSON.stringify({ status: adminStateRes.status }));
+    // 管理画面と同じ形のペイロードで島を作成→編集→削除できる
+    const adminIsleDef = {
+      id: 'adminisle', name: '管理画面島', icon: '🛠', ox: 0, oz: -145,
+      requiredLevel: 4, merchant: '商人かんり', desc: '管理画面テスト',
+      shop: { rods: ['carbon'], baits: ['ami'], boats: ['motor'] },
+      theme: { grass: '#55aa66', sand: '#e8d9a0', rock: '#9aa5ad' },
+      fish: [{ name: '管理画面魚', value: 80, weight: 10, minCm: 15, maxCm: 35, rarity: 'レア', color: '#55d6f5', model: 'fish' }],
+      pondFish: [{ name: '管理画面池魚', value: 60, weight: 8, minCm: 10, maxCm: 25, rarity: 'レア', color: '#8ce99a', model: 'fish' }],
+    };
+    const adminCreate = await fetch(WALLET_BASE + '/api/admin/world/islands', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({ island: adminIsleDef }),
+    });
+    const adminState2 = await (await fetch(WALLET_BASE + '/api/admin/world/state',
+      { headers: adminHeaders })).json();
+    check('管理画面ペイロードで島を作成できstateに生定義が載る',
+      adminCreate.status === 200
+      && adminState2.customIslands.some((i) => i.id === 'adminisle'
+        && i.pondFish && i.pondFish[0].name === '管理画面池魚')
+      && adminState2.islands.some((i) => i.id === 'adminisle'),
+      JSON.stringify({ status: adminCreate.status }));
+    // ため池の魚名が既存と重複する定義は409
+    const adminDupPond = await fetch(WALLET_BASE + '/api/admin/world/islands', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({
+        island: {
+          ...adminIsleDef, id: 'adminisle2', ox: 150, oz: 60,
+          fish: [{ name: '管理画面魚2', value: 10, weight: 10, minCm: 10, maxCm: 20, rarity: 'コモン' }],
+          pondFish: [{ name: '錦鯉', value: 10, weight: 10, minCm: 10, maxCm: 20, rarity: 'コモン' }],
+        },
+      }),
+    });
+    check('ため池の魚名が既存と重複する島定義は409', adminDupPond.status === 409);
+    // APIで後付けした魚を取り込んで編集保存しても二重にならない
+    const adminAddFish = await fetch(WALLET_BASE + '/api/admin/world/fish', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({
+        islandId: 'adminisle',
+        fish: { name: '管理画面追加魚', value: 90, weight: 5, minCm: 20, maxCm: 40, rarity: 'エピック' },
+      }),
+    });
+    const adminUpdate = await fetch(WALLET_BASE + '/api/admin/world/islands', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({
+        island: {
+          ...adminIsleDef, name: '管理画面島・改',
+          fish: adminIsleDef.fish.concat([{
+            name: '管理画面追加魚', value: 90, weight: 5, minCm: 20, maxCm: 40, rarity: 'エピック',
+          }]),
+        },
+      }),
+    });
+    const worldAdmin = await (await fetch(WALLET_BASE + '/api/world')).json();
+    const adminIsleWorld = worldAdmin.islands.find((i) => i.id === 'adminisle');
+    check('追加島の編集保存が反映され後付け魚が二重にならない',
+      adminAddFish.status === 200 && adminUpdate.status === 200
+      && adminIsleWorld && adminIsleWorld.name === '管理画面島・改'
+      && adminIsleWorld.fish.filter((f) => f.name === '管理画面追加魚').length === 1,
+      JSON.stringify({ add: adminAddFish.status, update: adminUpdate.status }));
+    const adminDelete = await fetch(WALLET_BASE + '/api/admin/world/islands/adminisle',
+      { method: 'DELETE', headers: adminHeaders });
+    const worldAdminFinal = await (await fetch(WALLET_BASE + '/api/world')).json();
+    check('管理画面で作った島を削除できる',
+      adminDelete.status === 200 && worldAdminFinal.islands.length === 5);
     subW.close();
 
     // ---- 最後に辞めた場所から開始 ----

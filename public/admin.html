@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>よりみち釣り 管理画面</title>
+<style>
+  :root{
+    --bg:#11151C; --panel:#191F29; --panel2:#1F2733; --line:#2B3644;
+    --text:#EAF6F8; --muted:#9AAAB8; --accent:#55D6F5; --on-accent:#0B2530;
+    --danger:#FF8FA3; --ok:#8CE99A; --warn:#FFD166;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;}
+  body{padding:16px;max-width:1280px;margin:0 auto;}
+  h1{font-size:22px;margin:4px 0 2px}
+  h2{font-size:17px;margin:0 0 10px}
+  h3{font-size:15px;margin:18px 0 8px;color:var(--accent)}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+  a{color:var(--accent)}
+  button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);padding:10px 16px;min-height:44px}
+  button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:700}
+  button.danger{background:transparent;color:var(--danger);border-color:var(--danger)}
+  button:disabled{opacity:.45;cursor:default}
+  input,select,textarea{font:inherit;font-size:16px;background:#0D1117;color:var(--text);
+    border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-height:44px}
+  input[type=color]{padding:2px;height:44px}
+  input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--accent)}
+  label{display:block;font-size:13px;color:var(--muted);margin:0 0 4px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  #gate{max-width:520px;margin:48px auto;text-align:center}
+  #gate .big{font-size:40px}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+  .toolbar .spacer{flex:1}
+  .layout{display:grid;grid-template-columns:300px 1fr;gap:14px;align-items:start}
+  .island-card{display:block;width:100%;text-align:left;margin:0 0 10px;padding:12px 14px;height:auto}
+  .island-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+  .island-card .nm{font-size:16px;font-weight:700}
+  .island-card .meta{color:var(--muted);font-size:12px;margin-top:3px;line-height:1.5}
+  .badge{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:999px;
+    padding:1px 8px;color:var(--muted);vertical-align:2px;margin-left:6px}
+  .badge.custom{color:var(--on-accent);background:var(--accent);border-color:var(--accent);font-weight:700}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .field{margin:0 0 12px}
+  .emoji-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .emoji-row button{padding:6px 10px;min-height:40px;font-size:18px}
+  #map{width:100%;height:230px;background:#0D2B3A;border:1px solid var(--line);border-radius:10px}
+  .warn{color:var(--warn);font-size:13px;margin-top:6px;min-height:18px}
+  .ok-note{color:var(--ok);font-size:13px;margin-top:6px}
+  .shop-group{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+  .shop-item{display:flex;gap:8px;align-items:center;background:var(--panel2);
+    border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;color:var(--text);margin:0}
+  .shop-item .price{color:var(--muted);font-size:12px}
+  .fish-row{display:grid;grid-template-columns:1.6fr .8fr .8fr .7fr .7fr 1fr .55fr 1fr auto;
+    gap:8px;align-items:end;background:var(--panel2);border:1px solid var(--line);
+    border-radius:12px;padding:10px;margin:0 0 10px}
+  .fish-row .rate{font-size:11px;color:var(--muted);margin-top:3px}
+  .ev{font-size:15px;background:#0D1117;border:1px solid var(--line);border-radius:10px;
+    padding:10px 12px;margin:0 0 12px}
+  .ev b{color:var(--accent);font-size:19px}
+  .errors{display:none;background:#3A1F28;border:1px solid var(--danger);color:#FFD7DE;
+    border-radius:10px;padding:12px 16px;margin:0 0 14px;font-size:14px}
+  .errors ul{margin:6px 0 0;padding-left:20px}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;align-items:center}
+  .actions .spacer{flex:1}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(80px);
+    background:var(--accent);color:var(--on-accent);font-weight:700;border-radius:999px;
+    padding:12px 22px;transition:transform .25s;z-index:50;max-width:92vw;text-align:center}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  .checkline{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--text);margin:0 0 10px}
+  .hint{color:var(--muted);font-size:12px;margin-top:4px;line-height:1.6}
+  fieldset{border:0;margin:0;padding:0;min-width:0}
+  fieldset:disabled{opacity:.75}
+  @media (max-width:900px){
+    .layout{grid-template-columns:1fr}
+    .grid4{grid-template-columns:1fr 1fr}
+    .fish-row{grid-template-columns:1fr 1fr}
+    body{padding:12px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎣 よりみち釣り 管理画面</h1>
+  <p class="sub">島の作成・修正・削除ができます。保存するとプレイ中の全員の画面にすぐ反映されます（再起動・再読み込みなし）。</p>
+</header>
+
+<section id="gate" class="panel" hidden>
+  <div class="big">🔐</div>
+  <h2 id="gateTitle">確認中…</h2>
+  <p id="gateMsg" class="sub"></p>
+  <p id="gateActions"></p>
+</section>
+
+<div id="app" hidden>
+  <div class="toolbar">
+    <button id="newIslandBtn" class="primary">＋ 新しい島を作る</button>
+    <button id="reloadBtn">再読み込み</button>
+    <span class="spacer"></span>
+    <span id="meLabel" class="sub" style="margin:0"></span>
+    <a href="/">ゲームを開く</a>
+  </div>
+  <div class="layout">
+    <aside class="panel">
+      <h2>島の一覧</h2>
+      <div id="islandList"></div>
+      <p class="hint">組み込みの5島は閲覧のみ。追加した島は編集・削除できます。</p>
+    </aside>
+    <main class="panel" id="editorPanel">
+      <div id="editor"></div>
+    </main>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
+const esc = (s) => String(s == null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;');
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const hexOr = (v, fb) => (typeof v === 'string' && HEX.test(v)) ? v.toLowerCase() : fb;
+
+let S = null;            // /api/admin/world/state の応答
+let selectedId = null;   // 編集中の島ID（新規は draft.id）
+let draft = null;        // 編集中の島定義
+let isNew = false;
+let readonly = false;
+let pondDefault = true;  // ため池の魚を既定テーブルにするか
+let shopTouched = false; // 品揃えを手で変えたか（新規時の自動追従用）
+let dirty = false;
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+// ---- 期待値（1回あたり平均コイン。Luckなし・変異込み） ----
+function variantMultExpected() {
+  if (!S || !S.variants) return 1.38;
+  const total = S.variants.reduce((a, v) => a + v[2], 0);
+  return S.variants.reduce((a, v) => a + v[1] * v[2], 0) / total;
+}
+function expectedValue(fishList) {
+  const list = (fishList || []).filter((f) => f && Number(f.weight) > 0);
+  const totalW = list.reduce((a, f) => a + Number(f.weight), 0);
+  if (!totalW) return 0;
+  let sum = 0;
+  for (const f of list) {
+    const lo = Number(f.minCm) || 1, hi = Number(f.maxCm) || lo;
+    // サイズ倍率は最小0.7〜最大1.6で線形。平均は約1.15（同サイズなら0.7）
+    const sizeFactor = hi > lo ? 1.15 : 0.7;
+    sum += Number(f.weight) * (Number(f.value) || 0) * sizeFactor;
+  }
+  return (sum / totalW) * variantMultExpected();
+}
+
+// ---- 位置の重なり判定（サーバーと同じフットプリント） ----
+function overlapWith(ox, oz, excludeId) {
+  if (!S) return null;
+  for (const isl of S.islands) {
+    if (isl.id === excludeId) continue;
+    if (Math.abs(isl.ox - ox) < 74 && Math.abs(isl.oz - oz) < 55) return isl;
+  }
+  return null;
+}
+function suggestPosition(excludeId) {
+  // 既存の島から程よい距離（約140）にある空き場所を探す
+  let best = null;
+  for (let x = -320; x <= 320; x += 5) {
+    for (let z = -340; z <= 280; z += 5) {
+      if (overlapWith(x, z, excludeId)) continue;
+      let nearest = Infinity;
+      for (const isl of S.islands) {
+        if (isl.id === excludeId) continue;
+        nearest = Math.min(nearest, Math.hypot(isl.ox - x, isl.oz - z));
+      }
+      const score = Math.abs(nearest - 140) + Math.hypot(x, z) * 0.05;
+      if (!best || score < best.score) best = { x, z, score };
+    }
+  }
+  return best ? { ox: best.x, oz: best.z } : { ox: 0, oz: -160 };
+}
+function defaultShop(level) {
+  if (level >= 12) return { rods: ['kuma', 'volcano'], baits: ['squid', 'lavaworm'], boats: ['jet', 'lavajet'] };
+  if (level >= 8) return { rods: ['sky', 'coral', 'kuma'], baits: ['shrimp', 'squid', 'coralshrimp'], boats: ['motor', 'coralcat', 'jet'] };
+  if (level >= 6) return { rods: ['kuma', 'stardust'], baits: ['squid', 'plankton'], boats: ['motor', 'staryacht'] };
+  if (level >= 3) return { rods: ['carbon', 'yunagi', 'sky'], baits: ['worm', 'shrimp', 'ami'], boats: ['woodboat', 'motor'] };
+  return { rods: ['wood', 'bamboo'], baits: ['worm', 'shrimp'], boats: ['woodboat'] };
+}
+function allFishNames(excludeIslandId) {
+  const names = new Set();
+  for (const isl of S.islands) {
+    if (isl.id === excludeIslandId) continue;
+    for (const f of isl.fish.concat(isl.pondFish || [])) names.add(f.name);
+  }
+  return names;
+}
+function uniqueFishName(base, taken) {
+  let name = base, n = 2;
+  while (taken.has(name)) name = base + (n++);
+  taken.add(name);
+  return name;
+}
+
+// ---- 一覧 ----
+function renderList() {
+  const builtin = new Set(S.builtinIds);
+  $('#islandList').innerHTML = S.islands.map((isl) => {
+    const isBuiltin = builtin.has(isl.id);
+    const ev = Math.round(expectedValue(isl.fish));
+    return `<button class="island-card ${isl.id === selectedId ? 'selected' : ''}"
+        data-select="${esc(isl.id)}">
+      <span class="nm">${esc(isl.icon || '🏝')} ${esc(isl.name)}</span>
+      <span class="badge ${isBuiltin ? '' : 'custom'}">${isBuiltin ? '組み込み・閲覧のみ' : '追加島・編集可'}</span>
+      <div class="meta">Lv${isl.requiredLevel}〜 ／ 位置 (${isl.ox}, ${isl.oz})<br>
+      海の魚${isl.fish.length}種・池の魚${(isl.pondFish || []).length}種 ／ 期待値 約${ev}コイン/回</div>
+    </button>`;
+  }).join('') + `<p class="hint">島は最大${S.limits.maxIslands}まで（現在${S.islands.length}）</p>`;
+  $$('#islandList [data-select]').forEach((b) => {
+    b.addEventListener('click', () => selectIsland(b.dataset.select));
+  });
+}
+
+// ---- ドラフトの読み込み ----
+function loadDraft(isl) {
+  const builtin = new Set(S.builtinIds);
+  readonly = builtin.has(isl.id);
+  isNew = false;
+  shopTouched = true;
+  if (readonly) {
+    draft = clone(isl);
+    pondDefault = false;
+  } else {
+    const raw = (S.customIslands || []).find((i) => i.id === isl.id) || isl;
+    draft = clone(raw);
+    // APIで後付けされた魚も編集対象に取り込む（保存時に定義へ統合される）
+    const extra = (S.customFish && S.customFish[isl.id]) || [];
+    const have = new Set(draft.fish.map((f) => f.name));
+    for (const f of extra) if (!have.has(f.name)) draft.fish.push(clone(f));
+    pondDefault = !draft.pondFish;
+    if (pondDefault) draft.pondFish = clone(S.defaultPondFish);
+  }
+  selectedId = isl.id;
+  dirty = false;
+}
+function selectIsland(id) {
+  if (dirty && !confirm('保存していない変更があります。破棄して移動しますか？')) return;
+  const isl = S.islands.find((i) => i.id === id);
+  if (!isl) return;
+  loadDraft(isl);
+  renderList();
+  renderEditor();
+}
+function newIsland() {
+  if (dirty && !confirm('保存していない変更があります。破棄して新しい島を作りますか？')) return;
+  if (S.islands.length >= S.limits.maxIslands) {
+    toast(`島は最大${S.limits.maxIslands}までだよ`);
+    return;
+  }
+  const taken = allFishNames(null);
+  const pos = suggestPosition(null);
+  const home = S.islands.find((i) => i.id === 'home') || S.islands[0];
+  let id = 'isle' + Date.now().toString(36).slice(-5);
+  while (S.islands.some((i) => i.id === id)) id += 'x';
+  draft = {
+    id, name: '新しい島', icon: '🏝', ox: pos.ox, oz: pos.oz,
+    requiredLevel: 5, merchant: '商人', merchantColor: '#2f7d6b',
+    merchantHat: '#ffd166', desc: '',
+    shop: defaultShop(5),
+    theme: clone(home.theme),
+    fish: [
+      { name: uniqueFishName('新しい魚', taken), value: 40, weight: 20, minCm: 15, maxCm: 30, rarity: 'アンコモン', weightCoef: 14, color: '#8fb6c9', model: 'fish' },
+      { name: uniqueFishName('珍しい魚', taken), value: 150, weight: 5, minCm: 25, maxCm: 50, rarity: 'エピック', weightCoef: 15, color: '#b197fc', model: 'fish' },
+      { name: uniqueFishName('伝説の魚', taken), value: 2000, weight: 0.2, minCm: 50, maxCm: 50, rarity: 'シークレット', weightCoef: 20, color: '#ffc93c', model: 'bear' },
+    ],
+    pondFish: clone(S.defaultPondFish),
+  };
+  isNew = true;
+  readonly = false;
+  pondDefault = true;
+  shopTouched = false;
+  selectedId = null;
+  dirty = true;
+  renderList();
+  renderEditor();
+}
+
+// ---- エディタ描画 ----
+const THEME_FIELDS = [
+  ['grass', '草地'], ['sand', '砂地'], ['path', '道'], ['rock', '岩'],
+  ['pierWood', '桟橋（木）'], ['pierDark', '桟橋（影）'], ['lamp', 'ランプ'],
+  ['leafEmissive', '葉の発光（黒=なし）'],
+];
+const EMOJI_PRESETS = ['🏝', '🌻', '🌸', '❄️', '🔥', '⭐', '🌙', '🍓', '🐱', '🎃', '🎄', '🌈', '🍄', '🏖️', '🦋', '🍁'];
+
+function fishRowHtml(pool, f, idx, totalW) {
+  const rate = totalW > 0 ? (Number(f.weight) / totalW * 100) : 0;
+  const rarityOpts = S.rarities.map((r) =>
+    `<option ${r === f.rarity ? 'selected' : ''}>${esc(r)}</option>`).join('');
+  const modelOpts = S.fishModels.map((m) =>
+    `<option value="${esc(m)}" ${m === f.model ? 'selected' : ''}>${esc(m)}</option>`).join('');
+  const fld = (name, label, inner) =>
+    `<div><label>${label}</label>${inner}</div>`;
+  const num = (name, val, step) =>
+    `<input type="number" step="${step || 'any'}" data-pool="${pool}" data-idx="${idx}" data-ffield="${name}" value="${esc(val)}">`;
+  return `<div class="fish-row">
+    ${fld('name', '名前', `<input type="text" maxlength="20" data-pool="${pool}" data-idx="${idx}" data-ffield="name" value="${esc(f.name)}">
+      <div class="rate">出現率 約${rate.toFixed(1)}%</div>`)}
+    ${fld('value', '基本価格', num('value', f.value, '1'))}
+    ${fld('weight', '出現重み', num('weight', f.weight))}
+    ${fld('minCm', '最小cm', num('minCm', f.minCm, '1'))}
+    ${fld('maxCm', '最大cm', num('maxCm', f.maxCm, '1'))}
+    ${fld('rarity', 'レアリティ', `<select data-pool="${pool}" data-idx="${idx}" data-ffield="rarity">${rarityOpts}</select>`)}
+    ${fld('color', '色', `<input type="color" data-pool="${pool}" data-idx="${idx}" data-ffield="color" value="${hexOr(f.color, '#9fc6d8')}">`)}
+    ${fld('model', 'モデル', `<select data-pool="${pool}" data-idx="${idx}" data-ffield="model">${modelOpts}</select>`)}
+    <div><label>&nbsp;</label><button type="button" data-remove-fish="${pool}:${idx}" title="この魚を削除">削除</button></div>
+  </div>`;
+}
+function fishListHtml(pool, list) {
+  const totalW = list.reduce((a, f) => a + (Number(f.weight) || 0), 0);
+  return list.map((f, i) => fishRowHtml(pool, f, i, totalW)).join('')
+    || '<p class="hint">魚がありません。1種以上必要です。</p>';
+}
+function shopGroupHtml(key, label) {
+  const items = S.catalog[key].map((item) => {
+    const checked = draft.shop && draft.shop[key] && draft.shop[key].includes(item.id);
+    return `<label class="shop-item">
+      <input type="checkbox" data-shop="${key}" value="${esc(item.id)}" ${checked ? 'checked' : ''}>
+      <span>${esc(item.icon || '')} ${esc(item.name)}<br>
+      <span class="price">${item.price}コイン / Lv${item.level}〜</span></span>
+    </label>`;
+  }).join('');
+  return `<h3>${label}</h3><div class="shop-group">${items}</div>`;
+}
+function renderEditor() {
+  const d = draft;
+  const t = d.theme || {};
+  const themeInputs = THEME_FIELDS.map(([key, label]) =>
+    `<div class="field"><label>${label}</label>
+     <input type="color" data-theme="${key}" value="${hexOr(t[key], '#69b96b')}"></div>`).join('');
+  const listInputs = (key, label, count, fb) => {
+    const arr = Array.isArray(t[key]) ? t[key] : [];
+    let html = '';
+    for (let i = 0; i < count; i++) {
+      html += `<div class="field"><label>${label}${i + 1}</label>
+        <input type="color" data-theme-list="${key}" data-theme-idx="${i}"
+          value="${hexOr(arr[i], fb)}"></div>`;
+    }
+    return html;
+  };
+  $('#editor').innerHTML = `
+  <h2>${isNew ? '新しい島' : esc(d.icon || '🏝') + ' ' + esc(d.name)}
+    ${readonly ? '<span class="badge">組み込み島・閲覧のみ</span>' : ''}</h2>
+  <div class="errors" id="errors"></div>
+  <fieldset ${readonly ? 'disabled' : ''}>
+  <h3>基本</h3>
+  <div class="grid3">
+    <div class="field"><label>島の名前（20文字まで）</label>
+      <input type="text" maxlength="20" data-field="name" value="${esc(d.name)}"></div>
+    <div class="field"><label>アイコン（絵文字）</label>
+      <input type="text" maxlength="4" data-field="icon" value="${esc(d.icon || '🏝')}">
+      <div class="emoji-row">${EMOJI_PRESETS.map((e) =>
+        `<button type="button" data-emoji="${e}">${e}</button>`).join('')}</div></div>
+    <div class="field"><label>必要レベル（1〜50）</label>
+      <input type="number" min="1" max="50" step="1" data-field="requiredLevel" value="${esc(d.requiredLevel)}">
+      <div class="hint">このレベル未満だとこの島では釣れません</div></div>
+  </div>
+  <div class="grid3">
+    <div class="field"><label>島ID（英小文字始まり・変更不可）</label>
+      <input type="text" data-field="id" value="${esc(d.id)}" ${isNew ? '' : 'readonly'}></div>
+    <div class="field"><label>商人の名前</label>
+      <input type="text" maxlength="12" data-field="merchant" value="${esc(d.merchant || '')}"></div>
+    <div class="field"><label>説明（60文字まで）</label>
+      <input type="text" maxlength="60" data-field="desc" value="${esc(d.desc || '')}"></div>
+  </div>
+  <div class="grid4">
+    <div class="field"><label>商人の服の色</label>
+      <input type="color" data-field="merchantColor" value="${hexOr(d.merchantColor, '#2f7d6b')}"></div>
+    <div class="field"><label>商人の帽子の色</label>
+      <input type="color" data-field="merchantHat" value="${hexOr(d.merchantHat, '#ffd166')}"></div>
+  </div>
+
+  <h3>位置</h3>
+  <div class="grid3">
+    <div class="field"><label>X座標（-400〜400）</label>
+      <input type="number" step="any" data-field="ox" value="${esc(d.ox)}"></div>
+    <div class="field"><label>Z座標（-400〜400）</label>
+      <input type="number" step="any" data-field="oz" value="${esc(d.oz)}"></div>
+    <div class="field"><label>&nbsp;</label>
+      <button type="button" id="suggestBtn">空き場所を自動提案</button></div>
+  </div>
+  <canvas id="map" width="900" height="460"></canvas>
+  <div class="warn" id="overlapWarn"></div>
+  <p class="hint">地図の四角が島の大きさです。水色が編集中の島。既存の島と重なる場所には置けません。船で行き来するので、他の島から程よい距離がおすすめです。</p>
+
+  <h3>テーマ色</h3>
+  <div class="grid4">${themeInputs}
+    ${listInputs('leaves', '木の葉', 3, '#4e9e57')}
+    ${listInputs('stallRoofs', '屋台の屋根', 2, '#55d6f5')}
+    ${listInputs('flowers', '花', 4, '#ff8fa3')}
+  </div>
+  <div class="grid3">
+    <div class="field"><label>屋台の看板1</label>
+      <input type="text" maxlength="12" data-stall-label="0" value="${esc((t.stallLabels || [])[0] || '魚買取・釣り具')}"></div>
+    <div class="field"><label>屋台の看板2</label>
+      <input type="text" maxlength="12" data-stall-label="1" value="${esc((t.stallLabels || [])[1] || '屋台')}"></div>
+    <div class="field"><label>&nbsp;</label>
+      <label class="checkline"><input type="checkbox" data-theme-glow ${t.glow ? 'checked' : ''}> 発光する島（夜っぽい雰囲気）</label></div>
+  </div>
+
+  <h3>ショップの品揃え</h3>
+  ${shopGroupHtml('rods', '竿')}
+  ${shopGroupHtml('baits', '餌')}
+  ${shopGroupHtml('boats', '船')}
+
+  <h3>海の魚</h3>
+  <div class="ev" id="evSea"></div>
+  <div id="fishSea">${fishListHtml('fish', d.fish)}</div>
+  <button type="button" data-add-fish="fish">＋ 海の魚を追加</button>
+
+  <h3>ため池の魚</h3>
+  <label class="checkline"><input type="checkbox" id="pondDefaultChk" ${pondDefault ? 'checked' : ''}>
+    既定のため池の魚を使う（オフにすると自分で編集できます）</label>
+  <div class="ev" id="evPond"></div>
+  <fieldset id="pondFieldset" ${pondDefault ? 'disabled' : ''}>
+    <div id="fishPond">${fishListHtml('pondFish', d.pondFish || [])}</div>
+    <button type="button" data-add-fish="pondFish">＋ ため池の魚を追加</button>
+  </fieldset>
+  </fieldset>
+
+  ${readonly ? '<p class="hint">組み込み島はここでは変更できません。新しい島を作るか、追加島を選んでください。</p>' : `
+  <div class="actions">
+    <button class="primary" id="saveBtn">${isNew ? 'この島を作成する' : '保存して反映する'}</button>
+    <span class="spacer"></span>
+    ${isNew ? '' : '<button class="danger" id="deleteBtn">この島を削除</button>'}
+  </div>`}`;
+
+  // イベント配線
+  $$('#editor [data-emoji]').forEach((b) => b.addEventListener('click', () => {
+    $('[data-field="icon"]').value = b.dataset.emoji;
+    markDirty();
+  }));
+  const suggest = $('#suggestBtn');
+  if (suggest) suggest.addEventListener('click', () => {
+    const pos = suggestPosition(isNew ? null : draft.id);
+    $('[data-field="ox"]').value = pos.ox;
+    $('[data-field="oz"]').value = pos.oz;
+    markDirty();
+  });
+  $$('#editor [data-add-fish]').forEach((b) => b.addEventListener('click', () => {
+    collectDraft();
+    const pool = b.dataset.addFish;
+    const taken = allFishNames(isNew ? null : draft.id);
+    for (const f of draft.fish.concat(draft.pondFish || [])) taken.add(f.name);
+    draft[pool].push({
+      name: uniqueFishName('新しい魚', taken), value: 50, weight: 10,
+      minCm: 15, maxCm: 30, rarity: 'レア', weightCoef: 14,
+      color: '#9fc6d8', model: 'fish',
+    });
+    dirty = true;
+    renderEditor();
+  }));
+  $$('#editor [data-remove-fish]').forEach((b) => b.addEventListener('click', () => {
+    collectDraft();
+    const [pool, idx] = b.dataset.removeFish.split(':');
+    draft[pool].splice(Number(idx), 1);
+    dirty = true;
+    renderEditor();
+  }));
+  const pondChk = $('#pondDefaultChk');
+  if (pondChk) pondChk.addEventListener('change', () => {
+    collectDraft();
+    pondDefault = pondChk.checked;
+    dirty = true;
+    renderEditor();
+  });
+  const saveBtn = $('#saveBtn');
+  if (saveBtn) saveBtn.addEventListener('click', saveIsland);
+  const delBtn = $('#deleteBtn');
+  if (delBtn) delBtn.addEventListener('click', deleteIsland);
+  updateDerived();
+}
+function markDirty() {
+  dirty = true;
+  updateDerived();
+}
+
+// ---- フォーム → ドラフト ----
+function collectDraft() {
+  if (!draft) return draft;
+  const val = (name) => {
+    const el = $(`#editor [data-field="${name}"]`);
+    return el ? el.value : '';
+  };
+  draft.id = val('id').trim();
+  draft.name = val('name').trim();
+  draft.icon = val('icon').trim() || '🏝';
+  draft.requiredLevel = Math.floor(Number(val('requiredLevel'))) || 1;
+  draft.merchant = val('merchant').trim() || '商人';
+  draft.desc = val('desc').trim();
+  draft.merchantColor = hexOr(val('merchantColor'), '#2f7d6b');
+  draft.merchantHat = hexOr(val('merchantHat'), '#ffd166');
+  draft.ox = Number(val('ox'));
+  draft.oz = Number(val('oz'));
+  const theme = clone(draft.theme || {});
+  $$('#editor [data-theme]').forEach((el) => { theme[el.dataset.theme] = el.value; });
+  $$('#editor [data-theme-list]').forEach((el) => {
+    const key = el.dataset.themeList;
+    if (!Array.isArray(theme[key])) theme[key] = [];
+    theme[key][Number(el.dataset.themeIdx)] = el.value;
+  });
+  const labels = $$('#editor [data-stall-label]').map((el) => el.value.trim());
+  if (labels.length) theme.stallLabels = labels;
+  const glow = $('#editor [data-theme-glow]');
+  if (glow) theme.glow = glow.checked;
+  draft.theme = theme;
+  draft.shop = { rods: [], baits: [], boats: [] };
+  $$('#editor [data-shop]:checked').forEach((el) => {
+    draft.shop[el.dataset.shop].push(el.value);
+  });
+  for (const pool of ['fish', 'pondFish']) {
+    const rows = {};
+    $$('#editor [data-pool="' + pool + '"]').forEach((el) => {
+      const idx = Number(el.dataset.idx);
+      if (!rows[idx]) rows[idx] = { ...(draft[pool][idx] || {}) };
+      const f = el.dataset.ffield;
+      rows[idx][f] = ['value', 'weight', 'minCm', 'maxCm'].includes(f)
+        ? Number(el.value) : el.value;
+      if (f === 'name') rows[idx][f] = el.value.trim();
+    });
+    draft[pool] = Object.keys(rows).sort((a, b) => a - b).map((k) => rows[k]);
+  }
+  return draft;
+}
+
+// ---- 期待値・重なり警告・地図の更新 ----
+function updateDerived() {
+  if (!draft || !S) return;
+  const oxEl = $('#editor [data-field="ox"]');
+  const ozEl = $('#editor [data-field="oz"]');
+  const ox = oxEl ? Number(oxEl.value) : draft.ox;
+  const oz = ozEl ? Number(ozEl.value) : draft.oz;
+  // 魚リストはDOMから軽く読む（collectDraftはしない。入力中でも壊れない）
+  const readPool = (pool) => {
+    const rows = {};
+    $$('#editor [data-pool="' + pool + '"]').forEach((el) => {
+      const idx = Number(el.dataset.idx);
+      if (!rows[idx]) rows[idx] = {};
+      rows[idx][el.dataset.ffield] = el.value;
+    });
+    return Object.values(rows);
+  };
+  const evSea = $('#evSea');
+  if (evSea) {
+    evSea.innerHTML = `海の期待値 <b>約${Math.round(expectedValue(readPool('fish')))}コイン/回</b>
+      <span class="hint">（Luckなし・変異込み。よりみち島は約59、夕凪島は約112、火山島は約319）</span>`;
+  }
+  const evPond = $('#evPond');
+  if (evPond) {
+    const list = pondDefault ? S.defaultPondFish : readPool('pondFish');
+    evPond.innerHTML = `ため池の期待値 <b>約${Math.round(expectedValue(list))}コイン/回</b>
+      <span class="hint">（海より少し控えめが目安）</span>`;
+  }
+  const warn = $('#overlapWarn');
+  if (warn) {
+    const hit = (Number.isFinite(ox) && Number.isFinite(oz))
+      ? overlapWith(ox, oz, isNew ? null : draft.id) : null;
+    warn.textContent = hit
+      ? `⚠ ${hit.name}と近すぎます。この場所には置けません。「空き場所を自動提案」を押してみてください。`
+      : '';
+    warn.className = hit ? 'warn' : 'ok-note';
+    if (!hit && Number.isFinite(ox) && Number.isFinite(oz)) {
+      warn.textContent = '✓ この場所に置けます';
+    }
+  }
+  drawMap(ox, oz);
+}
+function drawMap(candOx, candOz) {
+  const cv = $('#map');
+  if (!cv || !S) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0D2B3A';
+  ctx.fillRect(0, 0, W, H);
+  // 表示範囲: 全島＋候補が収まるように
+  let minX = -200, maxX = 200, minZ = -220, maxZ = 160;
+  const pts = S.islands.map((i) => [i.ox, i.oz]);
+  if (Number.isFinite(candOx)) pts.push([candOx, candOz]);
+  for (const [x, z] of pts) {
+    minX = Math.min(minX, x - 60); maxX = Math.max(maxX, x + 60);
+    minZ = Math.min(minZ, z - 60); maxZ = Math.max(maxZ, z + 80);
+  }
+  const scale = Math.min(W / (maxX - minX), H / (maxZ - minZ));
+  const px = (x) => (x - minX) * scale;
+  const pz = (z) => (z - minZ) * scale;
+  const drawIsland = (ox, oz, label, fill, stroke) => {
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2;
+    const x = px(ox - 34), y = pz(oz - 3), w = 68 * scale, h = 49 * scale;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#EAF6F8';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, px(ox), pz(oz + 21));
+  };
+  for (const isl of S.islands) {
+    if (!isNew && isl.id === draft.id) continue;
+    drawIsland(isl.ox, isl.oz, `${isl.icon || ''} ${isl.name}`,
+      'rgba(105,185,107,.55)', '#69B96B');
+  }
+  if (Number.isFinite(candOx) && Number.isFinite(candOz)) {
+    const hit = overlapWith(candOx, candOz, isNew ? null : draft.id);
+    drawIsland(candOx, candOz, '編集中',
+      hit ? 'rgba(255,143,163,.6)' : 'rgba(85,214,245,.55)',
+      hit ? '#FF8FA3' : '#55D6F5');
+  }
+  ctx.fillStyle = '#9AAAB8';
+  ctx.font = '13px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('N ↑（上が北）', 10, 20);
+}
+
+// ---- 検証（サーバーと同じルール。エラーは画面にまとめて表示） ----
+function validateDraft(d) {
+  const errors = [];
+  if (!/^[a-z][a-z0-9_-]{1,31}$/.test(d.id)) {
+    errors.push('島IDは英小文字で始まる英数字・-_（2〜32文字）にしてください');
+  }
+  if (isNew && S.islands.some((i) => i.id === d.id)) {
+    errors.push(`島ID「${d.id}」はすでに使われています`);
+  }
+  if (!d.name) errors.push('島の名前を入れてください');
+  if (!(d.requiredLevel >= 1 && d.requiredLevel <= 50)) {
+    errors.push('必要レベルは1〜50で指定してください');
+  }
+  if (!Number.isFinite(d.ox) || !Number.isFinite(d.oz)
+      || Math.abs(d.ox) > 400 || Math.abs(d.oz) > 400) {
+    errors.push('座標は-400〜400の数値で指定してください');
+  } else {
+    const hit = overlapWith(d.ox, d.oz, isNew ? null : d.id);
+    if (hit) errors.push(`${hit.name}と近すぎます（島同士が重ならない場所にしてください）`);
+  }
+  const checkPool = (list, label) => {
+    if (!list.length || list.length > S.limits.maxFishPerIsland) {
+      errors.push(`${label}は1〜${S.limits.maxFishPerIsland}種にしてください`);
+    }
+    list.forEach((f, i) => {
+      const at = `${label}${i + 1}匹目${f.name ? `（${f.name}）` : ''}`;
+      if (!f.name) errors.push(`${at}: 名前を入れてください`);
+      if (!(f.value >= 1 && f.value <= 100000)) errors.push(`${at}: 基本価格は1〜100000にしてください`);
+      if (!(f.weight >= 0.01 && f.weight <= 100)) errors.push(`${at}: 出現重みは0.01〜100にしてください`);
+      if (!(f.minCm >= 1 && f.maxCm >= f.minCm && f.maxCm <= 2000)) {
+        errors.push(`${at}: サイズは 1 <= 最小cm <= 最大cm <= 2000 にしてください`);
+      }
+    });
+  };
+  checkPool(d.fish, '海の魚');
+  if (!pondDefault) checkPool(d.pondFish || [], 'ため池の魚');
+  const seen = new Set();
+  const others = allFishNames(isNew ? null : d.id);
+  const mine = d.fish.concat(pondDefault ? [] : (d.pondFish || []));
+  for (const f of mine) {
+    if (!f.name) continue;
+    if (seen.has(f.name)) errors.push(`魚の名前が重複しています: ${f.name}`);
+    if (others.has(f.name)) errors.push(`魚の名前が既存の島と重複しています: ${f.name}`);
+    seen.add(f.name);
+  }
+  return errors;
+}
+function showErrors(errors) {
+  const box = $('#errors');
+  if (!box) return;
+  if (!errors.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  box.style.display = 'block';
+  box.innerHTML = '<b>直してほしいところがあります</b><ul>'
+    + errors.map((e) => `<li>${esc(e)}</li>`).join('') + '</ul>';
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ---- 保存・削除 ----
+async function saveIsland() {
+  collectDraft();
+  const errors = validateDraft(draft);
+  showErrors(errors);
+  if (errors.length) return;
+  const def = clone(draft);
+  if (pondDefault) def.pondFish = null;
+  const btn = $('#saveBtn');
+  btn.disabled = true;
+  btn.textContent = '保存中…';
+  try {
+    const res = await fetch('/api/admin/world/islands', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ island: def }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      showErrors([data.error || `保存に失敗しました（${res.status}）`]);
+      return;
+    }
+    dirty = false;
+    await loadState();
+    const isl = S.islands.find((i) => i.id === def.id);
+    if (isl) { loadDraft(isl); renderList(); renderEditor(); }
+    toast(`「${def.name}」を保存しました。全員の画面に反映済みです`);
+  } catch (_) {
+    showErrors(['通信に失敗しました。もう一度試してください']);
+  } finally {
+    const b = $('#saveBtn');
+    if (b) { b.disabled = false; b.textContent = isNew ? 'この島を作成する' : '保存して反映する'; }
+  }
+}
+async function deleteIsland() {
+  if (!confirm(`「${draft.name}」を削除しますか？\nプレイ中の全員の画面からすぐ消えます。その島にいる人はよりみち島へ戻されます。`)) return;
+  try {
+    const res = await fetch('/api/admin/world/islands/' + encodeURIComponent(draft.id),
+      { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      showErrors([data.error || `削除に失敗しました（${res.status}）`]);
+      return;
+    }
+    dirty = false;
+    await loadState();
+    const home = S.islands.find((i) => i.id === 'home') || S.islands[0];
+    loadDraft(home);
+    renderList();
+    renderEditor();
+    toast('島を削除しました');
+  } catch (_) {
+    showErrors(['通信に失敗しました。もう一度試してください']);
+  }
+}
+
+// ---- 起動・権限ゲート ----
+async function loadState() {
+  const res = await fetch('/api/admin/world/state');
+  if (!res.ok) return false;
+  S = await res.json();
+  return S.ok === true;
+}
+function showGate(title, msg, actionsHtml) {
+  $('#app').hidden = true;
+  const gate = $('#gate');
+  gate.hidden = false;
+  $('#gateTitle').textContent = title;
+  $('#gateMsg').textContent = msg;
+  $('#gateActions').innerHTML = actionsHtml || '';
+}
+async function init() {
+  const params = new URLSearchParams(location.search);
+  const authError = params.get('auth') === 'error';
+  let me = null;
+  try { me = await (await fetch('/api/me')).json(); } catch (_) { /* ignore */ }
+  let ok = false;
+  try { ok = await loadState(); } catch (_) { ok = false; }
+  if (!ok) {
+    if (me && !me.configured) {
+      showGate('Discordログインが未設定です',
+        'この環境ではログイン機能が無効なため、管理画面は使えません。本番サイトで開いてください。',
+        '<a href="/">ゲームを開く</a>');
+    } else if (!me || !me.user) {
+      showGate('ログインが必要です',
+        (authError ? 'ログインに失敗しました。もう一度試してください。' : '')
+        + '管理画面は管理者のDiscordアカウントでログインしたときだけ使えます。',
+        '<a href="/auth/discord?next=/admin"><button class="primary">Discordでログイン</button></a>');
+    } else {
+      showGate('管理者だけが使える画面です',
+        `ログイン中: ${me.user.name}。このアカウントには管理権限がありません。`,
+        '<a href="/">ゲームを開く</a>');
+    }
+    return;
+  }
+  $('#gate').hidden = true;
+  $('#app').hidden = false;
+  $('#meLabel').textContent = S.me ? `ログイン中: ${S.me.name}` : '';
+  const home = S.islands.find((i) => i.id === 'home') || S.islands[0];
+  loadDraft(home);
+  renderList();
+  renderEditor();
+}
+$('#newIslandBtn').addEventListener('click', newIsland);
+$('#reloadBtn').addEventListener('click', async () => {
+  if (dirty && !confirm('保存していない変更があります。破棄して再読み込みしますか？')) return;
+  dirty = false;
+  await init();
+  toast('再読み込みしました');
+});
+$('#editor').addEventListener('input', (e) => {
+  dirty = true;
+  // 新規島で品揃えを触っていない間は、必要レベルに合わせて自動で揃える
+  if (isNew && !shopTouched && e.target.dataset && e.target.dataset.field === 'requiredLevel') {
+    const level = Math.max(1, Math.min(50, Math.floor(Number(e.target.value)) || 1));
+    const shop = defaultShop(level);
+    $$('#editor [data-shop]').forEach((el) => {
+      el.checked = shop[el.dataset.shop].includes(el.value);
+    });
+  }
+  if (e.target.dataset && e.target.dataset.shop) shopTouched = true;
+  updateDerived();
+});
+window.addEventListener('beforeunload', (e) => {
+  if (dirty) { e.preventDefault(); e.returnValue = ''; }
+});
+init();
+</script>
+</body>
+</html>

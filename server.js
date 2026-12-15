@@ -1279,6 +1279,10 @@ function readRawBody(req, limit) {
 const SAVE_BODY_LIMIT = 64 * 1024;
 const SESSION_COOKIE = 'fishing_session';
 const STATE_COOKIE = 'fishing_oauth_state';
+// ログイン後に戻る場所（管理画面 /admin からログインした場合用）。
+// オープンリダイレクト防止のため許可リストの値だけを受け付ける。
+const NEXT_COOKIE = 'fishing_oauth_next';
+const AUTH_NEXT_ALLOWED = ['/admin'];
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 function authConfig() {
@@ -2285,6 +2289,7 @@ function validateSaveData(v) {
 }
 
 const indexHtml = () => fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
+const adminHtml = () => fs.readFileSync(path.join(__dirname, 'public', 'admin.html'));
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -2293,6 +2298,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(indexHtml());
+    }
+    // 管理画面（別ページ）。HTML自体は誰でも開けるが、データ取得・保存は
+    // /api/admin/world/* が管理者セッション（または共有秘密）で守る。
+    // 未ログイン・管理者以外には画面側でその旨を表示する。
+    if (req.method === 'GET' && (url.pathname === '/admin' || url.pathname === '/admin.html')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(adminHtml());
     }
     if (req.method === 'GET' && url.pathname === '/api/health') {
       return sendJson(res, 200, { ok: true, players: visibleCount() });
@@ -2319,9 +2331,14 @@ const server = http.createServer(async (req, res) => {
         scope: 'identify',
         state,
       });
+      const next = url.searchParams.get('next') || '';
+      const cookies = [cookieHeader(STATE_COOKIE, state, 600, secure)];
+      if (AUTH_NEXT_ALLOWED.includes(next)) {
+        cookies.push(cookieHeader(NEXT_COOKIE, next, 600, secure));
+      }
       res.writeHead(302, {
         Location: 'https://discord.com/oauth2/authorize?' + params.toString(),
-        'Set-Cookie': cookieHeader(STATE_COOKIE, state, 600, secure),
+        'Set-Cookie': cookies,
         'Cache-Control': 'no-store',
       });
       return res.end();
@@ -2330,11 +2347,16 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/auth/discord/callback') {
       const cfg = authConfig();
       const { origin, secure } = requestOrigin(req);
+      const nextRaw = parseCookies(req)[NEXT_COOKIE] || '';
+      const nextPath = AUTH_NEXT_ALLOWED.includes(nextRaw) ? nextRaw : '/';
       const fail = (reason) => {
         console.error('discord auth failed:', reason || 'unknown');
         res.writeHead(302, {
-          Location: '/?auth=error&reason=' + encodeURIComponent(reason || 'unknown'),
-          'Set-Cookie': cookieHeader(STATE_COOKIE, '', 0, secure),
+          Location: nextPath + '?auth=error&reason=' + encodeURIComponent(reason || 'unknown'),
+          'Set-Cookie': [
+            cookieHeader(STATE_COOKIE, '', 0, secure),
+            cookieHeader(NEXT_COOKIE, '', 0, secure),
+          ],
           'Cache-Control': 'no-store',
         });
         return res.end();
@@ -2409,11 +2431,12 @@ const server = http.createServer(async (req, res) => {
            ON CONFLICT(discord_id) DO UPDATE SET name = excluded.name`,
           [user.id, user.name]);
         res.writeHead(302, {
-          Location: '/?auth=ok',
+          Location: nextPath + '?auth=ok',
           'Set-Cookie': [
             cookieHeader(SESSION_COOKIE, signSession(user, cfg.sessionSecret),
               Math.floor(SESSION_TTL_MS / 1000), secure),
             cookieHeader(STATE_COOKIE, '', 0, secure),
+            cookieHeader(NEXT_COOKIE, '', 0, secure),
           ],
           'Cache-Control': 'no-store',
         });
@@ -2507,6 +2530,27 @@ const server = http.createServer(async (req, res) => {
       }
       const cfg = authConfig();
       try {
+        // 管理画面（/admin）用の現在状態。追加島は未マージの生定義
+        // （customIslands）も返し、画面側で編集の起点にする。
+        // customFish はAPIで後付けされた魚（編集時に島定義へ取り込む）。
+        if (req.method === 'GET' && url.pathname === '/api/admin/world/state') {
+          const user = cfg.configured ? sessionUser(req) : null;
+          return sendJson(res, 200, {
+            ok: true,
+            me: user ? { id: user.id, name: user.name } : null,
+            version: worldVersion,
+            builtinIds: [...BUILTIN_ISLAND_IDS],
+            islands: ISLANDS,
+            customIslands,
+            customFish,
+            catalog: catalogDef(),
+            rarities: RARITIES,
+            fishModels: FISH_MODELS,
+            variants: VARIANTS,
+            defaultPondFish: DEFAULT_POND_FISH,
+            limits: { maxIslands: MAX_ISLANDS, maxFishPerIsland: MAX_FISH_PER_ISLAND },
+          });
+        }
         // 島の追加・更新（組み込み島は上書き不可。既存の追加島は更新になる）
         if (req.method === 'POST' && url.pathname === '/api/admin/world/islands') {
           const raw = await readRawBody(req, SAVE_BODY_LIMIT);
@@ -2524,15 +2568,26 @@ const server = http.createServer(async (req, res) => {
           }
           const v = validateIslandDef(defRaw, { excludeId: defRaw && defRaw.id });
           if (v.error) return sendJson(res, 400, { ok: false, error: v.error });
-          // 魚名は全島で一意（図鑑が名前キーなため）
+          // 魚名は全島で一意（図鑑が名前キーなため。海・ため池の両方）
           const otherNames = new Set(
             ISLANDS.filter((i) => i.id !== v.def.id)
-              .flatMap((i) => i.fish.map((f) => f.name)));
-          const dup = v.def.fish.find((f) => otherNames.has(f.name));
+              .flatMap((i) => i.fish.concat(i.pondFish || []).map((f) => f.name)));
+          const dup = v.def.fish.concat(v.def.pondFish || [])
+            .find((f) => otherNames.has(f.name));
           if (dup) {
             return sendJson(res, 409, { ok: false, error: `魚の名前が既存と重複してるよ: ${dup.name}` });
           }
           await worldStorePutIsland(cfg, v.def);
+          // APIで後付けされた魚（customFish）が今回の定義に取り込まれていたら
+          // 二重に数えないよう後付け分から外す（管理画面での編集用）
+          const defNames = new Set(v.def.fish.map((f) => f.name));
+          const absorbed = (customFish[v.def.id] || [])
+            .filter((f) => defNames.has(f.name));
+          for (const f of absorbed) await worldStoreDeleteFish(cfg, v.def.id, f.name);
+          if (absorbed.length) {
+            customFish[v.def.id] = (customFish[v.def.id] || [])
+              .filter((f) => !defNames.has(f.name));
+          }
           customIslands = customIslands.filter((i) => i.id !== v.def.id).concat([v.def]);
           rebuildWorld();
           broadcastWorld({ type: isUpdate ? 'island-updated' : 'island-added', islandId: v.def.id, name: v.def.name });
