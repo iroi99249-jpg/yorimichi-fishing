@@ -154,6 +154,51 @@ const BUILTIN_ISLANDS = [
     ],
   },
 ];
+// ため池の魚（淡水魚）。島ごとに池の魚テーブルが違い、図鑑にも載る。
+// 海の魚テーブル・期待値は従来通りで、池は海より少し控えめな稼ぎ。
+const POND_FISH_BY_ISLAND = {
+  home: [
+    fishDef('フナ', 14, 24, 10, 25, 'コモン', 15, '#a89a6b'),
+    fishDef('コイ', 25, 18, 25, 60, 'アンコモン', 16, '#8a7a5a'),
+    fishDef('ナマズ', 38, 10, 30, 70, 'レア', 13, '#5a6b5a', 'long'),
+    fishDef('ブラックバス', 61, 6, 25, 55, 'レア', 15, '#4a7a4a'),
+    fishDef('ライギョ', 99, 2.5, 40, 90, 'エピック', 12, '#6b7a4a', 'long'),
+    fishDef('錦鯉', 330, 0.6, 40, 80, 'ミシック', 16, '#f28c5a'),
+  ],
+  yunagi: [
+    fishDef('アユ', 33, 22, 15, 30, 'アンコモン', 11, '#b8c8a8'),
+    fishDef('ヘラブナ', 47, 16, 20, 40, 'レア', 15, '#9aa86b'),
+    fishDef('夕凪コイ', 72, 11, 30, 70, 'エピック', 16, '#c98a5a'),
+    fishDef('ラージバス', 121, 5, 35, 65, 'エピック', 15, '#3a6b4a'),
+    fishDef('夕凪錦鯉', 495, 0.5, 45, 85, 'ミシック', 16, '#f2a65a'),
+  ],
+  hoshikuzu: [
+    fishDef('星屑フナ', 38, 22, 12, 28, 'アンコモン', 15, '#8ab8d8'),
+    fishDef('ヨシノボリ', 52, 15, 5, 12, 'レア', 14, '#7d9ab8'),
+    fishDef('星屑コイ', 99, 10, 35, 80, 'エピック', 16, '#6b8ab8'),
+    fishDef('銀ナマズ', 176, 4, 40, 90, 'レジェンダリー', 13, '#c8d4dc', 'long'),
+    fishDef('星屑錦鯉', 990, 0.4, 50, 90, 'ミシック', 16, '#9fe8ff'),
+  ],
+  sango: [
+    fishDef('珊瑚フナ', 50, 22, 12, 28, 'アンコモン', 15, '#f2a8b8'),
+    fishDef('グッピー', 72, 15, 3, 6, 'レア', 14, '#ff8fa3'),
+    fishDef('南国コイ', 121, 10, 35, 80, 'エピック', 16, '#e08a7d'),
+    fishDef('珊瑚バス', 231, 4, 40, 75, 'レジェンダリー', 15, '#3ab8a0'),
+    fishDef('珊瑚錦鯉', 1430, 0.35, 50, 95, 'ミシック', 16, '#ff8fa3'),
+  ],
+  kazan: [
+    fishDef('温泉フナ', 77, 22, 15, 32, 'レア', 15, '#d8a86b'),
+    fishDef('溶岩コイ', 209, 11, 40, 90, 'エピック', 16, '#b85a3a'),
+    fishDef('火山ナマズ', 385, 4.5, 50, 110, 'レジェンダリー', 13, '#7d4a3a', 'long'),
+    fishDef('火山錦鯉', 2475, 0.3, 55, 100, 'シークレット', 16, '#e0503c'),
+  ],
+};
+const DEFAULT_POND_FISH = [
+  fishDef('ため池フナ', 16, 24, 10, 25, 'コモン', 15, '#a89a6b'),
+  fishDef('ため池コイ', 38, 16, 25, 60, 'アンコモン', 16, '#8a7a5a'),
+  fishDef('ため池バス', 82, 6, 25, 55, 'レア', 15, '#4a7a4a'),
+  fishDef('ため池錦鯉', 440, 0.5, 40, 80, 'ミシック', 16, '#f28c5a'),
+];
 const BUILTIN_ISLAND_IDS = new Set(BUILTIN_ISLANDS.map((i) => i.id));
 const MAX_ISLANDS = 20;
 const MAX_FISH_PER_ISLAND = 40;
@@ -171,7 +216,65 @@ const dockPoint = (isl) => ({ x: isl.ox + DOCK_LOCAL.x, z: isl.oz + DOCK_LOCAL.z
 const boatPoint = (isl) => ({ x: isl.ox + BOAT_LOCAL.x, z: isl.oz + BOAT_LOCAL.z });
 const disembarkPoint = (isl) => ({ x: isl.ox + DISEMBARK_LOCAL.x, z: isl.oz + DISEMBARK_LOCAL.z });
 // 歩行可能範囲（矩形の和集合）: 各島の桟橋 + 広場。海は歩けない。
+// 広場は x±30 / z5..42（旧±18 / 5..24 の約3倍の面積）。中央の平地
+// （|x|<=19.5, z<=25.5。商人・屋台・既存の配置）は平らで、外側に丘と
+// ため池がある。全島が同じローカル配置の平行移動（追加島も同じ地形）。
+const PLAZA_LOCAL = { minX: -30, maxX: 30, minZ: 5, maxZ: 42 };
+const POND_LOCAL = { x: -19, z: 33, rx: 7.5, rz: 5 }; // ため池（島の南西）
+const POND_WATER_Y = 1.02; // 池の水面の高さ（クライアントと同一）
+const MAX_SLOPE = 0.5; // これより急な斜面は登れない
 let WALK_RECTS = [];
+// 地形の高さ（GROUND_Y=1.09 からのオフセット。クライアントと同一ロジック）。
+// 丘はガウス型の盛り上がり、ため池は窪み＋土手。平地コアでは0。
+function terrainHeightLocal(lx, lz) {
+  if (lz < PLAZA_LOCAL.minZ) return 0; // 桟橋は平ら
+  const bumps = [
+    [24, 29, 2.8, 10], [-25, 13, 1.7, 8], [25, 13, 1.5, 8],
+    [0, 41, 2.0, 13], [14, 37, 1.8, 9], [-28, 41, 4.6, 4.5], // 最後は急な岩山
+  ];
+  let h = 0;
+  for (const [cx, cz, bh, r] of bumps) {
+    const d2 = (lx - cx) ** 2 + (lz - cz) ** 2;
+    h += bh * Math.exp(-d2 / (r * r));
+  }
+  // 平地コアの外へ出るほど丘が効く（商人・屋台まわりは平ら）
+  const dxo = Math.max(0, Math.abs(lx) - 19.5);
+  const dzo = Math.max(0, lz - 25.5);
+  const dout = Math.hypot(dxo, dzo);
+  const t = Math.min(1, dout / 6);
+  h *= t * t * (3 - 2 * t);
+  // 桟橋との境目（z=5）で段差にならないよう北側はなだらかに落とす
+  const tz = Math.max(0, Math.min(1, (lz - 4) / 5));
+  h *= tz * tz * (3 - 2 * tz);
+  // ため池の窪みと土手
+  const e = ((lx - POND_LOCAL.x) / POND_LOCAL.rx) ** 2
+    + ((lz - POND_LOCAL.z) / POND_LOCAL.rz) ** 2;
+  {
+    const k = Math.max(0, Math.min(1, (2.6 - e) / 2.0));
+    const ks = k * k * (3 - 2 * k);
+    h = h * (1 - ks) + (-0.45) * ks;
+    h += 0.3 * Math.exp(-((Math.sqrt(e) - 1.3) ** 2) / 0.3); // 土手
+  }
+  return h;
+}
+function terrainHeightAt(x, z) {
+  const hit = islandAt(x, z);
+  if (!hit) return 0;
+  return terrainHeightLocal(x - hit.island.ox, z - hit.island.oz);
+}
+// ため池の中か（歩行不可の水面）。島判定は歩行範囲内のみ
+function pondEllipse(x, z) {
+  for (const isl of ISLANDS) {
+    const e = ((x - isl.ox - POND_LOCAL.x) / POND_LOCAL.rx) ** 2
+      + ((z - isl.oz - POND_LOCAL.z) / POND_LOCAL.rz) ** 2;
+    if (e <= 1) return { island: isl, e };
+  }
+  return null;
+}
+function inPond(x, z) {
+  const p = pondEllipse(x, z);
+  return !!p && p.e < 0.82; // 岸ぎりぎりまでは歩ける
+}
 // 障害物（円形コリジョン。クライアントのOBSTACLES_LOCALと同一）:
 // 木・ベンチ・樽・木箱・ランタン・屋台・岩・看板の柱など。
 // 全島が同じローカル配置なので、リアルタイム追加島にも同じ判定が効く。
@@ -189,6 +292,9 @@ const OBSTACLES_LOCAL = [
   { x: -17, z: 21, r: 0.75 }, { x: 17.2, z: 15, r: 0.95 },
   { x: -6, z: 22.8, r: 0.6 }, { x: 15.5, z: 22.5, r: 0.7 }, // 岩
   { x: 14.8, z: 0.2, r: 0.35 }, // 船着き場の柱
+  { x: -24, z: 10, r: 0.6 }, { x: 24, z: 10.5, r: 0.6 }, { x: 27, z: 20, r: 0.6 },
+  { x: -27.5, z: 24, r: 0.6 }, { x: 21, z: 33, r: 0.6 }, { x: 6, z: 35, r: 0.6 },
+  { x: -8, z: 38, r: 0.6 }, { x: 27, z: 38, r: 0.8 }, // 外側の木・岩
 ];
 const PLAYER_RADIUS = 0.38;
 let OBSTACLES = [];
@@ -206,16 +312,19 @@ function rebuildWorld() {
   ISLANDS = BUILTIN_ISLANDS.concat(customIslands).map((isl) => ({
     ...isl,
     fish: (isl.fish || []).concat(customFish[isl.id] || []),
+    pondFish: (isl.pondFish && isl.pondFish.length)
+      ? isl.pondFish
+      : (POND_FISH_BY_ISLAND[isl.id] || DEFAULT_POND_FISH),
   }));
   WALK_RECTS = [];
   OBSTACLES = [];
   LAND_RECTS = [];
   for (const isl of ISLANDS) {
     WALK_RECTS.push({ island: isl.id, pier: true, minX: isl.ox - 15.5, maxX: isl.ox + 15.5, minZ: isl.oz - 0.2, maxZ: isl.oz + 5 });
-    WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox - 18, maxX: isl.ox + 18, minZ: isl.oz + 5, maxZ: isl.oz + 24 });
+    WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox + PLAZA_LOCAL.minX, maxX: isl.ox + PLAZA_LOCAL.maxX, minZ: isl.oz + PLAZA_LOCAL.minZ, maxZ: isl.oz + PLAZA_LOCAL.maxZ });
     for (const o of OBSTACLES_LOCAL) OBSTACLES.push({ x: isl.ox + o.x, z: isl.oz + o.z, r: o.r });
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 17.2 - BOAT_RADIUS, maxX: isl.ox + 17.2 + BOAT_RADIUS, minZ: isl.oz - 1.4 - BOAT_RADIUS, maxZ: isl.oz + 5.4 + BOAT_RADIUS });
-    LAND_RECTS.push({ island: isl.id, minX: isl.ox - 20.5 - BOAT_RADIUS, maxX: isl.ox + 20.5 + BOAT_RADIUS, minZ: isl.oz + 4.0 - BOAT_RADIUS, maxZ: isl.oz + 27.8 + BOAT_RADIUS });
+    LAND_RECTS.push({ island: isl.id, minX: isl.ox - 33.5 - BOAT_RADIUS, maxX: isl.ox + 33.5 + BOAT_RADIUS, minZ: isl.oz + 3.5 - BOAT_RADIUS, maxZ: isl.oz + 45.5 + BOAT_RADIUS });
   }
 }
 rebuildWorld();
@@ -272,16 +381,24 @@ function pushOutObstacles(x, z) {
 // の順に試し、歩行範囲内かつ障害物の外にある最初の候補を採用する。
 // 屋台の裏側など「押し戻し先が範囲外でクランプされると障害物の中に戻る」
 // 場所でも貫通しない（その場合は滑るか止まる）。
+function walkableSpot(from, pos) {
+  if (insideObstacle(pos.x, pos.z)) return false;
+  if (inPond(pos.x, pos.z)) return false; // 池には入れない（岸で止まる）
+  const dist = Math.hypot(pos.x - from.x, pos.z - from.z);
+  const dh = Math.abs(terrainHeightAt(pos.x, pos.z) - terrainHeightAt(from.x, from.z));
+  if (dh > MAX_SLOPE * dist + 0.01) return false; // 急斜面は登れない
+  return true;
+}
 function resolveWalkMove(from, to) {
   const candidates = [to, { x: to.x, z: from.z }, { x: from.x, z: to.z }, from];
   for (const c of candidates) {
     let pos = clampToWalkArea(c.x, c.z);
     pos = pushOutObstacles(pos.x, pos.z);
     pos = clampToWalkArea(pos.x, pos.z);
-    if (insideObstacle(pos.x, pos.z)) {
+    if (!walkableSpot(from, pos)) {
       // クランプで障害物へ戻された場合はもう一度押し戻して範囲確認
       const again = pushOutObstacles(pos.x, pos.z);
-      if (inWalkArea(again.x, again.z) && !insideObstacle(again.x, again.z)) return again;
+      if (inWalkArea(again.x, again.z) && walkableSpot(from, again)) return again;
       continue;
     }
     return pos;
@@ -295,6 +412,49 @@ function isSea(x, z) {
   if (LAND_RECTS.some((r) => inRect(x, z, r))) return false;
   if (SEA_OBSTACLES.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + BOAT_RADIUS)) return false;
   return true;
+}
+// 水面の判定（釣り用）: ため池か海か。陸地（桟橋・島の土台）なら null
+function waterAt(x, z) {
+  const pond = pondEllipse(x, z);
+  if (pond) return { kind: 'pond', island: pond.island, y: POND_WATER_Y };
+  if (x < SEA_BOUNDS.minX || x > SEA_BOUNDS.maxX
+      || z < SEA_BOUNDS.minZ || z > SEA_BOUNDS.maxZ) return null;
+  for (const isl of ISLANDS) {
+    const lx = x - isl.ox, lz = z - isl.oz;
+    if (lx >= -17.2 && lx <= 17.2 && lz >= -1.4 && lz <= 5.4) return null; // 桟橋
+    if (lx >= -33.5 && lx <= 33.5 && lz >= 3.5 && lz <= 45.5) return null; // 島の土台
+  }
+  if (SEA_OBSTACLES.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)) return null;
+  return { kind: 'sea', island: null, y: 0.12 };
+}
+// キャスト先の探索（クライアントと同一）: 向いている方向を中心に角度と
+// 距離を少しずつずらして、水に落ちる位置を探す。水が無ければ null。
+function findCastTarget(px, pz, rotY, power) {
+  const intended = 3.5 + (power / 100) * 7;
+  const dists = [];
+  for (let d = intended; d >= 2.2; d -= 0.75) dists.push(d);
+  dists.push(intended + 0.75);
+  let best = null;
+  for (const offDeg of [0, 10, -10, 20, -20, 35, -35, 55, -55, 80, -80]) {
+    const a = rotY + offDeg * Math.PI / 180;
+    const dx = -Math.sin(a), dz = -Math.cos(a);
+    for (const d of dists) {
+      const x = px + dx * d, z = pz + dz * d;
+      const w = waterAt(x, z);
+      if (!w) continue;
+      const score = Math.abs(d - intended) + Math.abs(offDeg) * 0.06;
+      if (!best || score < best.score) {
+        best = { x, z, y: w.y, kind: w.kind, island: w.island, score };
+      }
+    }
+  }
+  if (!best) return null;
+  return {
+    x: Math.round(best.x * 100) / 100,
+    z: Math.round(best.z * 100) / 100,
+    y: best.y, kind: best.kind,
+    islandId: best.island ? best.island.id : null,
+  };
 }
 // 船の移動解決: 目標→xのみ→zのみ→元の位置（海岸沿いに滑れる）
 function resolveBoatMove(from, to) {
@@ -348,7 +508,7 @@ function landingPoint(island, bx, bz) {
       // 端ぎりぎりではなく少し内側に降りる
       if (!rects.some((r) => x >= r.minX + 0.7 && x <= r.maxX - 0.7
         && z >= r.minZ + 0.7 && z <= r.maxZ - 0.7)) continue;
-      if (insideObstacle(x, z)) continue;
+      if (insideObstacle(x, z) || inPond(x, z)) continue;
       const score = Math.hypot(x - bx, z - bz) + Math.hypot(dx, dz) * 0.5;
       if (score < bestScore) { bestScore = score; best = { x, z }; }
     }
@@ -375,7 +535,7 @@ function normalizeAngle(a) {
   return a;
 }
 function allFishDefs() {
-  return ISLANDS.flatMap((isl) => isl.fish);
+  return ISLANDS.flatMap((isl) => isl.fish.concat(isl.pondFish || []));
 }
 function worldDef() {
   return { version: worldVersion, islands: ISLANDS, catalog: catalogDef() };
@@ -469,8 +629,9 @@ function validateIslandDef(raw, opts = {}) {
   }
   for (const isl of ISLANDS) {
     if (isl.id === opts.excludeId) continue;
-    if (Math.hypot(isl.ox - ox, isl.oz - oz) < 45) {
-      return { error: `${isl.name}と近すぎるよ（中心間45以上離してね）` };
+    // 島のフットプリント（x±34 / z-3..46）が重ならないこと
+    if (Math.abs(isl.ox - ox) < 74 && Math.abs((isl.oz + 21.5) - (oz + 21.5)) < 55) {
+      return { error: `${isl.name}と近すぎるよ（島同士が重ならない場所にしてね）` };
     }
   }
   let requiredLevel = Math.floor(Number(raw.requiredLevel));
@@ -489,6 +650,22 @@ function validateIslandDef(raw, opts = {}) {
     names.add(v.def.name);
     fish.push(v.def);
   }
+  // ため池の魚（任意。未指定なら既定の淡水魚テーブル）
+  let pondFish = null;
+  if (raw.pondFish !== undefined && raw.pondFish !== null) {
+    if (!Array.isArray(raw.pondFish) || raw.pondFish.length < 1
+        || raw.pondFish.length > MAX_FISH_PER_ISLAND) {
+      return { error: `pondFishは1〜${MAX_FISH_PER_ISLAND}種で指定してね` };
+    }
+    pondFish = [];
+    for (const rf of raw.pondFish) {
+      const v = validateFishDef(rf);
+      if (v.error) return v;
+      if (names.has(v.def.name)) return { error: `魚の名前が重複してるよ: ${v.def.name}` };
+      names.add(v.def.name);
+      pondFish.push(v.def);
+    }
+  }
   const shopV = validateShop(raw.shop, requiredLevel);
   if (shopV.error) return shopV;
   return {
@@ -504,6 +681,7 @@ function validateIslandDef(raw, opts = {}) {
       shop: shopV.shop,
       theme: sanitizeTheme(raw.theme),
       fish,
+      pondFish,
     },
   };
 }
@@ -613,9 +791,11 @@ const COLORS = [
 ];
 const STAMPS = ['👍', '🎣', '🎉', '😆', '👏', '🐟', '✨', '💦'];
 
-function drawFish(luck = 0, islandId = 'home') {
+function drawFish(luck = 0, islandId = 'home', waterKind = 'sea') {
   const isl = islandById(islandId) || islandById('home');
-  const pool = (isl && isl.fish && isl.fish.length) ? isl.fish : BUILTIN_ISLANDS[0].fish;
+  const pool = (waterKind === 'pond' && isl && isl.pondFish && isl.pondFish.length)
+    ? isl.pondFish
+    : ((isl && isl.fish && isl.fish.length) ? isl.fish : BUILTIN_ISLANDS[0].fish);
   const luckMult = 1 + Math.max(0, luck) / 100;
   // Luckは基本価格90以上の魚（レア以上）の出現重みに乗算
   const weights = pool.map((f) => f.weight * (f.value >= 90 ? luckMult : 1));
@@ -679,7 +859,8 @@ function publicPlayer(p) {
   const hit = islandAt(p.x, p.z);
   return {
     id: p.id, name: p.name, color: p.color,
-    x: p.x, z: p.z, rotY: p.rotY, moving: !!p.moving, running: !!p.running,
+    x: p.x, z: p.z, y: Math.round(terrainHeightAt(p.x, p.z) * 100) / 100,
+    rotY: p.rotY, moving: !!p.moving, running: !!p.running,
     state: p.state, bobber: p.bobber || null,
     rodId: p.rodId || 'wood', level: p.level || 1,
     boatId: p.boatId || null,
@@ -1247,7 +1428,7 @@ function validateSavedPosition(raw) {
   if (raw.island && !islandById(raw.island)) return null;
   // 障害物の中に保存されていたら外へ押し戻す（貫通したまま始まらない）
   const resolved = resolveWalkMove({ x, z }, { x, z });
-  if (insideObstacle(resolved.x, resolved.z)) return null;
+  if (insideObstacle(resolved.x, resolved.z) || inPond(resolved.x, resolved.z)) return null;
   const rotY = Number(raw.rotY);
   return {
     island: hit.island.id,
@@ -2629,7 +2810,7 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 409, { ok: false, error: 'fishing' });
         }
         if (!rateOk(p, 'move', 40)) {
-          return sendJson(res, 200, { ok: true, dropped: true, x: p.x, z: p.z, rotY: p.rotY });
+          return sendJson(res, 200, { ok: true, dropped: true, x: p.x, z: p.z, y: Math.round(terrainHeightAt(p.x, p.z) * 100) / 100, rotY: p.rotY });
         }
         const now = Date.now();
         const dt = Math.max(0.05, Math.min(0.35, (now - p.lastMoveAt) / 1000));
@@ -2657,11 +2838,15 @@ const server = http.createServer(async (req, res) => {
         p.running = body.running === true && p.moving;
         p.lastMoveAt = now;
         broadcast('move', {
-          id: p.id, x: p.x, z: p.z, rotY: p.rotY,
+          id: p.id, x: p.x, z: p.z,
+          y: Math.round(terrainHeightAt(p.x, p.z) * 100) / 100, rotY: p.rotY,
           moving: p.moving, running: p.running, rodId: p.rodId, level: p.level,
           boatId: p.boatId, boat: null, riding: null,
         });
-        return sendJson(res, 200, { ok: true, x: p.x, z: p.z, rotY: p.rotY });
+        return sendJson(res, 200, {
+          ok: true, x: p.x, z: p.z,
+          y: Math.round(terrainHeightAt(p.x, p.z) * 100) / 100, rotY: p.rotY,
+        });
       }
 
       // 船を出す（船着き場で自分の船に乗り込む。操縦はboat_move）
@@ -2845,11 +3030,13 @@ const server = http.createServer(async (req, res) => {
       if (type === 'cast') {
         if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は釣りができない' });
         if (p.state !== 'idle' || p.boat || p.riding) return sendJson(res, 409, { ok: false, error: '船の上では釣りができない' });
-        // どの島の桟橋かは位置からサーバーが判定し、その島の魚プールで抽選する
-        const castIsland = islandAtPier(p.x, p.z);
-        if (!castIsland) {
-          return sendJson(res, 409, { ok: false, error: '桟橋へ行こう' });
+        // 水がある場所ならどこでも釣れる（海・ため池）。島は現在位置から
+        // サーバーが判定し、ウキが落ちる水面（海/池）で魚プールが決まる。
+        const castHit = islandAt(p.x, p.z);
+        if (!castHit) {
+          return sendJson(res, 409, { ok: false, error: '水辺へ行こう' });
         }
+        const castIsland = castHit.island;
         // 島ごとの必要レベル：足りないと全く釣れない（移動と商人は可）。
         // 判定はサーバーが把握するレベル（入室時にセーブから種付けし、
         // profile同期・セーブ保存で更新）で行い、キャスト申告では上げない。
@@ -2862,8 +3049,7 @@ const server = http.createServer(async (req, res) => {
             island: castIsland.id,
           });
         }
-        if (!rateOk(p, 'cast', 800)) return sendJson(res, 429, { ok: false, error: 'too fast' });
-        // 竿・餌・パワーはカタログで検証（不正IDは初期竿／餌なしにフォールバック）
+        // 竿・餌・パワー・向きはカタログ等で検証（不正IDは初期竿／餌なし）
         const rodId = validRodId(body.rodId);
         const baitId = validBaitId(body.baitId);
         const rod = RODS[rodId];
@@ -2871,21 +3057,29 @@ const server = http.createServer(async (req, res) => {
         let power = Number(body.power);
         if (!Number.isFinite(power)) power = 50;
         power = Math.max(0, Math.min(100, power));
+        const castRotY = Number.isFinite(Number(body.rotY)) ? Number(body.rotY) : p.rotY;
+        const castTarget = findCastTarget(p.x, p.z, castRotY, power);
+        if (!castTarget) {
+          return sendJson(res, 409, {
+            ok: false, error: '水の近くで、水に向かって投げよう', island: castIsland.id,
+          });
+        }
+        if (!rateOk(p, 'cast', 800)) return sendJson(res, 429, { ok: false, error: 'too fast' });
         p.rodId = rodId;
         p.castRod = rod;
         p.castResilience = rod.resilience + bait.resilience;
         const luck = rod.luck + bait.luck + (power >= 75 ? 10 : 0); // 遠投ボーナス
         const lure = rod.lure + bait.lure;
-        p.rotY = 0; // 海向きに直す（全島とも海は北=-z側）
+        // ウキの方向を向く（池でも海でも）
+        p.rotY = Math.round(normalizeAngle(
+          Math.atan2(-(castTarget.x - p.x), -(castTarget.z - p.z))) * 1000) / 1000;
         p.moving = false;
         p.running = false;
-        p.fish = drawFish(luck, castIsland.id); // 秘匿抽選（クライアントには送らない）
+        p.fish = drawFish(luck, castIsland.id, castTarget.kind); // 秘匿抽選
         p.state = 'waiting';
         p.shakeCount = 0;
-        // パワーでウキの距離が変わる（短距離〜遠投）
         p.bobber = {
-          x: Math.round((p.x + (Math.random() * 2.4 - 1.2)) * 100) / 100,
-          z: Math.round((castIsland.oz - (3.5 + (power / 100) * 7) - Math.random() * 1.2) * 100) / 100,
+          x: castTarget.x, y: castTarget.y, z: castTarget.z, kind: castTarget.kind,
         };
         const baseDelay = BITE_MIN_MS + Math.random() * Math.max(0, BITE_MAX_MS - BITE_MIN_MS);
         const delay = Math.round(baseDelay * 100 / (100 + lure)); // Lureで短縮
@@ -2895,7 +3089,7 @@ const server = http.createServer(async (req, res) => {
         broadcast('state', publicPlayer(p));
         return sendJson(res, 200, {
           ok: true, bobber: p.bobber, rodId, baitId, power,
-          biteInMs: delay, island: castIsland.id,
+          biteInMs: delay, island: castIsland.id, water: castTarget.kind,
         });
       }
 
@@ -3041,6 +3235,7 @@ module.exports = {
   worldDef, validateIslandDef, validateFishDef, ensureWorldLoaded,
   inWalkArea, clampToWalkArea, islandAt, islandAtPier, islandById,
   resolveWalkMove, insideObstacle, isSea, resolveBoatMove, nearestDockIsland, nearestCoastIsland, landingPoint,
+  terrainHeightLocal, terrainHeightAt, waterAt, findCastTarget, inPond, POND_LOCAL, PLAZA_LOCAL,
   get OBSTACLES() { return OBSTACLES; },
   authConfig, signSession, verifySession, validateSaveData,
   walletSell, walletBuy, walletInit, walletView, memoryStore, BAG_MAX,

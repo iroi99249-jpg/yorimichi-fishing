@@ -1,5 +1,5 @@
 // スモークテスト: サーバーをテストポートで起動し、2人入室→自由移動(x/z/向き)→
-// 範囲外・テレポートのクランプ→障害物の当たり判定→広場キャスト拒否→
+// 範囲外・テレポートのクランプ→障害物の当たり判定→陸地キャスト拒否→
 // 竿/餌/パワー付きキャスト→Shake短縮→フッキング→釣果（レアリティ/変異/重さ/XP）→
 // チャット/スタンプ→船の操縦・同乗・下船→島別魚プール→health を検証
 import { spawn } from 'node:child_process';
@@ -806,7 +806,7 @@ try {
     // 権限なし（一般セッションのみ・秘密なし）は追加拒否
     const addDenied = await wFetch('/api/admin/world/islands', {
       method: 'POST',
-      body: JSON.stringify({ island: { id: 'testisle', name: 'テスト島', ox: 0, oz: -120, fish: [{ name: 'テスト魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア' }] } }),
+      body: JSON.stringify({ island: { id: 'testisle', name: 'テスト島', ox: 0, oz: -145, fish: [{ name: 'テスト魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア' }] } }),
     });
     check('権限なしの島追加は403', addDenied.status === 403, JSON.stringify(addDenied));
     // 座標が既存島と重なる定義は400
@@ -819,7 +819,7 @@ try {
     const addBadShop = await fetch(WALLET_BASE + '/api/admin/world/islands', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...syncHeaders },
-      body: JSON.stringify({ island: { id: 'badshop', name: '不正島', ox: 0, oz: -120, shop: { rods: ['nope'] }, fish: [{ name: '不正魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア' }] } }),
+      body: JSON.stringify({ island: { id: 'badshop', name: '不正島', ox: 0, oz: -145, shop: { rods: ['nope'] }, fish: [{ name: '不正魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア' }] } }),
     });
     check('不明な商品IDの品揃え指定は400', addBadShop.status === 400);
     // 共有秘密で島を追加するとSSEで全員へ配信される（品揃え指定つき）
@@ -828,7 +828,7 @@ try {
       headers: { 'Content-Type': 'application/json', ...syncHeaders },
       body: JSON.stringify({
         island: {
-          id: 'testisle', name: 'テスト島', icon: '🧪', ox: 0, oz: -120,
+          id: 'testisle', name: 'テスト島', icon: '🧪', ox: 0, oz: -145,
           requiredLevel: 1, merchant: '商人テスト', desc: 'リアルタイム追加テスト',
           shop: { rods: ['volcano'], baits: ['lavaworm'], boats: ['lavajet'] },
           fish: [{ name: 'テスト魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア', color: '#55d6f5', model: 'fish' }],
@@ -852,7 +852,7 @@ try {
       wPos = { x: mv.data.x, z: mv.data.z };
       await sleep(110);
     }
-    const sailTest = await sailRoute(wAct, 0, -120, [{ x: 45, z: -20 }, { x: 45, z: -122.5 }]);
+    const sailTest = await sailRoute(wAct, 0, -145, [{ x: 45, z: -20 }, { x: 45, z: -147.5 }]);
     check('追加島へ船を操縦して到着・下船できる',
       sailTest.launch.data.ok === true && sailTest.leave && sailTest.leave.data.ok === true
       && sailTest.leave.data.island === 'testisle' && sailTest.pos.z < -110,
@@ -965,14 +965,14 @@ try {
       headers: { 'Content-Type': 'application/json', ...syncHeaders },
       body: JSON.stringify({
         island: {
-          id: 'posisle', name: '位置テスト島', icon: '🧭', ox: 0, oz: -120,
+          id: 'posisle', name: '位置テスト島', icon: '🧭', ox: 0, oz: -145,
           requiredLevel: 1, merchant: '商人テスト',
           fish: [{ name: '位置テスト魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア' }],
         },
       }),
     });
     await moveToW(13.5, 1.5, 0);
-    const sailPos = await sailRoute(wAct, 0, -120, [{ x: 45, z: -20 }, { x: 45, z: -122.5 }]);
+    const sailPos = await sailRoute(wAct, 0, -145, [{ x: 45, z: -20 }, { x: 45, z: -147.5 }]);
     if (sailPos.pos) wPos = sailPos.pos;
     const subPos = subscribe(wp, WALLET_BASE);
     const snapPos = await subPos.waitFor((e) => e.event === 'snapshot');
@@ -998,14 +998,14 @@ try {
       headers: { 'Content-Type': 'application/json', ...syncHeaders },
       body: JSON.stringify({
         island: {
-          id: 'posisle', name: '位置テスト島', icon: '🧭', ox: 0, oz: -120,
+          id: 'posisle', name: '位置テスト島', icon: '🧭', ox: 0, oz: -145,
           requiredLevel: 1, merchant: '商人テスト',
           fish: [{ name: '位置テスト魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア' }],
         },
       }),
     });
     await moveToW(13.5, 1.5, 0);
-    const sailPos2 = await sailRoute(wAct, 0, -120, [{ x: 45, z: -20 }, { x: 45, z: -122.5 }]);
+    const sailPos2 = await sailRoute(wAct, 0, -145, [{ x: 45, z: -20 }, { x: 45, z: -147.5 }]);
     if (sailPos2.pos) wPos = sailPos2.pos;
     await wAct('leave');
     // 島を別の場所へ移すと、保存座標は歩行範囲外になる
@@ -1014,7 +1014,7 @@ try {
       headers: { 'Content-Type': 'application/json', ...syncHeaders },
       body: JSON.stringify({
         island: {
-          id: 'posisle', name: '位置テスト島', icon: '🧭', ox: -70, oz: -120,
+          id: 'posisle', name: '位置テスト島', icon: '🧭', ox: -70, oz: -145,
           requiredLevel: 1, merchant: '商人テスト',
           fish: [{ name: '位置テスト魚', value: 50, weight: 10, minCm: 10, maxCm: 20, rarity: 'レア' }],
         },
@@ -1153,7 +1153,7 @@ try {
   }
   const inWalk = (x, z) =>
     (x >= -15.5 && x <= 15.5 && z >= -0.2 && z <= 5)
-    || (x >= -18 && x <= 18 && z >= 5 && z <= 24);
+    || (x >= -30 && x <= 30 && z >= 5 && z <= 42);
 
   // 自由移動: x/z/向きが他者に配信される
   await sleep(250);
@@ -1181,9 +1181,9 @@ try {
     && tp.data.z >= -0.2, JSON.stringify(tp.data));
   pos.set(a.playerId, { x: tp.data.x, z: tp.data.z });
 
-  // 広場からはキャストできない
-  const plazaCast = await act(b, 'cast');
-  check('広場からのキャスト拒否', plazaCast.status === 409, JSON.stringify(plazaCast));
+  // 水に届かない陸地からはキャストできない（スポーン地点・パワー50）
+  const plazaCast = await act(b, 'cast', { power: 50, rotY: 0 });
+  check('水に届かない場所からのキャスト拒否', plazaCast.status === 409, JSON.stringify(plazaCast));
 
   // 2人とも桟橋へ歩いて移動
   const aPier = await walkTo(a, Math.max(-10, Math.min(10, pos.get(a.playerId).x)), 1.5);
@@ -1470,7 +1470,7 @@ try {
   await sleep(1100);
   const launchCoast = await act(a, 'boat_launch', { boatId: 'woodboat' });
   let coastBoat = { x: launchCoast.data.x, z: launchCoast.data.z };
-  for (const pt of [{ x: 104, z: -2.5 }, { x: 104, z: 18 }]) {
+  for (const pt of [{ x: 118, z: -2.5 }, { x: 118, z: 18 }]) {
     for (let i = 0; i < 60 && Math.hypot(pt.x - coastBoat.x, pt.z - coastBoat.z) > 0.3; i++) {
       const dx = pt.x - coastBoat.x, dz = pt.z - coastBoat.z;
       const dist = Math.hypot(dx, dz);
@@ -1490,8 +1490,8 @@ try {
     launchCoast.data.ok === true && coastBoat.z > 15
     && Math.hypot(coastBoat.x - 93.5, coastBoat.z - 1.5) > 9
     && leaveCoast.data.ok === true && leaveCoast.data.island === 'yunagi'
-    && leaveCoast.data.x >= 80 - 18 && leaveCoast.data.x <= 80 + 18
-    && leaveCoast.data.z >= 5 && leaveCoast.data.z <= 24,
+    && leaveCoast.data.x >= 80 - 30 && leaveCoast.data.x <= 80 + 30
+    && leaveCoast.data.z >= 5 && leaveCoast.data.z <= 42,
     JSON.stringify({ coastBoat, leaveCoast: leaveCoast.data }));
   pos.set(a.playerId, { x: leaveCoast.data.x, z: leaveCoast.data.z });
 
@@ -1577,6 +1577,46 @@ try {
   check('snapshotにワールド定義が含まれる',
     !!(snap.data.world && snap.data.world.islands.length === 5),
     JSON.stringify(snap.data.world && snap.data.world.islands.map((i) => i.id)));
+
+  // ---- 地形（大きい島・高低差・ため池） ----
+  check('ワールド定義に池の魚が含まれる',
+    guestWorld.islands.every((i) => Array.isArray(i.pondFish) && i.pondFish.length >= 4)
+    && guestWorld.islands.find((i) => i.id === 'home').pondFish.some((f) => f.name === 'フナ'),
+    JSON.stringify(guestWorld.islands.map((i) => [i.id, (i.pondFish || []).length])));
+  // 丘の上へ歩いて登れる（高さが同期される）
+  await walkTo(a, -95, 84);
+  const hillPos = await walkTo(a, -71, 84);
+  const hillMove = await act(a, 'move', { x: hillPos.x, z: hillPos.z, rotY: 0, moving: false });
+  check('丘の上へ移動でき高さが返る',
+    Math.abs(hillPos.x + 71) < 2 && hillMove.data.y > 1,
+    JSON.stringify({ hillPos, y: hillMove.data.y }));
+  // 陸地（丘の上・南向き）では水に届かずキャスト拒否
+  const landCast = await act(a, 'cast', { power: 50, rotY: Math.PI });
+  check('陸地からのキャスト拒否', landCast.status === 409, JSON.stringify(landCast));
+  // ため池の岸から池へキャストでき、淡水魚が釣れる
+  await walkTo(a, -95, 93.5);
+  await walkTo(a, -114, 93.5);
+  const pondCast = await act(a, 'cast', { rodId: 'carbon', power: 50, rotY: 0 });
+  check('ため池へキャストできる',
+    pondCast.data.ok === true && pondCast.data.water === 'pond'
+    && pondCast.data.bobber && pondCast.data.bobber.kind === 'pond',
+    JSON.stringify(pondCast.data));
+  await sleep((pondCast.data.biteInMs || 400) + 60);
+  const pondHook = await act(a, 'hook');
+  await sleep((pondHook.data.minReelMs || 1500) + 100);
+  const pondReel = await act(a, 'reel_result', { success: true });
+  check('ため池では淡水魚が釣れる',
+    pondReel.data.caught === true
+    && ['温泉フナ', '溶岩コイ', '火山ナマズ', '火山錦鯉'].includes(pondReel.data.fish.name),
+    JSON.stringify(pondReel.data));
+  // 池の中へは歩いて入れない（岸で止まる）
+  let pondWalk = { x: -114, z: 93.5 };
+  for (let i = 0; i < 30; i++) {
+    const mv = await act(a, 'move', { x: pondWalk.x, z: pondWalk.z - 0.8, rotY: 0, moving: true });
+    if (mv.data.ok && Number.isFinite(mv.data.z)) pondWalk = { x: mv.data.x, z: mv.data.z };
+    await sleep(60);
+  }
+  check('池の中へは入れない', pondWalk.z > 55 + 36.5, JSON.stringify(pondWalk));
 
   // 退室
   await act(b, 'leave');
