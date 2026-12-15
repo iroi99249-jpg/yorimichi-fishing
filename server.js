@@ -962,6 +962,22 @@ const players = new Map(); // id -> player
 const kickedPlayers = new Map();
 const KICKED_TTL_MS = 5 * 60 * 1000;
 const KICKED_SSE_GRACE_MS = 500; // kicked送信後SSEを閉じるまでの猶予
+// 無応答プレイヤーの掃除（「いない人が見える」対策）。
+// クライアントは5秒ごとにheartbeatを送る。タブを閉じた・通信が切れた
+// プレイヤーはheartbeatが止まるので、SSEが切れていれば約10秒、
+// SSEが半開き（切断が検知できない）のままでも約30秒で全員の画面から消える。
+// 旧仕様はSSE接続中だと90秒残り、SSE切断時も切断時刻から20秒残っていた。
+const PLAYER_IDLE_NO_SSE_MS = Math.max(500,
+  Number(process.env.FISHING_IDLE_NO_SSE_MS) || 10000);
+const PLAYER_IDLE_SSE_MS = Math.max(PLAYER_IDLE_NO_SSE_MS,
+  Number(process.env.FISHING_IDLE_SSE_MS) || 30000);
+const PLAYER_SWEEP_MS = Math.min(5000, Math.max(250,
+  Number(process.env.FISHING_SWEEP_MS) || 2000));
+// SSEの生存確認。コメント行（: ping）はEventSourceで検知できないため、
+// 名前付きpingイベントにして、クライアントが無音状態（半開き接続）を
+// 検知して再接続＋snapshot照合できるようにする。
+const SSE_PING_MS = Math.min(30000, Math.max(250,
+  Number(process.env.FISHING_SSE_PING_MS) || 10000));
 const feed = []; // 釣果フィード（直近20）
 const chatLog = []; // 直近30
 
@@ -995,6 +1011,13 @@ function visibleCount() {
   for (const p of players.values()) if (!p.spectator) n++;
   return n;
 }
+// SSEへ書き込む。死んだ接続（終了済み・書き込みエラー）は即座に外し、
+// 掃除側が「SSEなし」の短いタイムアウトで判定できるようにする。
+function writeSse(p, payload) {
+  if (!p.sse) return;
+  if (p.sse.destroyed || p.sse.writableEnded) { p.sse = null; return; }
+  try { p.sse.write(payload); } catch (_) { p.sse = null; }
+}
 function broadcast(event, data) {
   const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   // スペクテーター本人のイベント（state/move等）は他者へ流さない。
@@ -1003,7 +1026,7 @@ function broadcast(event, data) {
   const actor = actorId ? players.get(actorId) : null;
   for (const p of players.values()) {
     if (actor && actor.spectator && event !== 'chat' && p.id !== actor.id) continue;
-    if (p.sse) { try { p.sse.write(payload); } catch (_) { /* ignore */ } }
+    writeSse(p, payload);
   }
 }
 // 本人以外へ配信（スペクテーター開始時の「消えた」通知など）
@@ -1011,13 +1034,11 @@ function broadcastOthers(except, event, data) {
   const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const p of players.values()) {
     if (p.id === except.id) continue;
-    if (p.sse) { try { p.sse.write(payload); } catch (_) { /* ignore */ } }
+    writeSse(p, payload);
   }
 }
 function sendTo(p, event, data) {
-  if (p.sse) {
-    try { p.sse.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch (_) {}
-  }
+  writeSse(p, `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
 function clearTimers(p) {
@@ -1212,21 +1233,20 @@ setInterval(() => {
     if (rec.expiresAt <= now) kickedPlayers.delete(id);
   }
   for (const p of [...players.values()]) {
+    if (p.sse && (p.sse.destroyed || p.sse.writableEnded)) p.sse = null;
     const idleMs = now - p.lastSeen;
-    if (!p.sse && idleMs > 20000) removePlayer(p);
-    else if (idleMs > 90000) removePlayer(p);
+    if (!p.sse && idleMs > PLAYER_IDLE_NO_SSE_MS) removePlayer(p);
+    else if (idleMs > PLAYER_IDLE_SSE_MS) removePlayer(p);
     // 定期保存（移動のたびにDBへ書かず、間引き＋移動量で判定）。
     // スペクテーター中は飛行位置を保存しないため対象外。
     else if (!p.spectator) maybeSavePlayerPosition(p, false);
   }
-}, 5000).unref();
+}, PLAYER_SWEEP_MS).unref();
 
-// SSEハートビート
+// SSE生存確認（名前付きping。クライアントの無音検知に使う）
 setInterval(() => {
-  for (const p of players.values()) {
-    if (p.sse) { try { p.sse.write(': ping\n\n'); } catch (_) {} }
-  }
-}, 15000).unref();
+  for (const p of players.values()) sendTo(p, 'ping', { t: Date.now() });
+}, SSE_PING_MS).unref();
 
 function rateOk(p, key, intervalMs) {
   const now = Date.now();
@@ -2835,7 +2855,9 @@ const server = http.createServer(async (req, res) => {
       });
       req.on('close', () => {
         if (p.sse === res) p.sse = null;
-        p.lastSeen = Date.now();
+        // lastSeenは更新しない。タブを閉じた場合はheartbeatも止まるため、
+        // 最後のheartbeatから約10秒で掃除される。ページが生きていれば
+        // heartbeatが続き、クライアントがSSEを張り直すので消えない。
       });
       return;
     }
@@ -2948,7 +2970,16 @@ const server = http.createServer(async (req, res) => {
       p.lastSeen = Date.now();
       const type = body.type;
 
-      if (type === 'heartbeat') return sendJson(res, 200, { ok: true });
+      if (type === 'heartbeat') {
+        // 現在いるプレイヤーのID一覧を返し、クライアントが定期照合して
+        // leaveイベントを取りこぼした幽霊アバターを消せるようにする。
+        // スペクテーターは他者から見えないので一覧に含めない。
+        return sendJson(res, 200, {
+          ok: true,
+          count: visibleCount(),
+          ids: [...players.values()].filter((q) => !q.spectator).map((q) => q.id),
+        });
+      }
 
       if (type === 'leave') {
         removePlayer(p);

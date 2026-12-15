@@ -139,6 +139,9 @@ try {
     page.includes('id="booktabs"') && page.includes('id="booksummary"')
     && page.includes('id="booksearch"') && page.includes('bookgrid')
     && page.includes('data-bookfilter="found"'));
+  check('幽霊アバター対策（heartbeat照合・ping無音検知・pagehide退室）が配信される',
+    page.includes('sendHeartbeat') && page.includes("on('ping'")
+    && page.includes('leftIds') && page.includes("addEventListener('pagehide'"));
 
   const adminGuestPage = await fetch(BASE + '/admin');
   check('未設定環境でも管理画面ページは配信される',
@@ -1851,6 +1854,92 @@ try {
   check('health人数', health2.players === 1, JSON.stringify(health2));
 
   subA.close(); subB.close();
+
+  // ---- 幽霊プレイヤーの掃除（短いタイムアウトの別サーバー） ----
+  // タブを閉じた（SSE切断＋heartbeat停止）／半開き接続（SSEは開いたまま
+  // heartbeat停止）のプレイヤーが、速やかにleave配信で消えることを確認する。
+  const GHOST_PORT = PORT + 4;
+  const GHOST_BASE = `http://127.0.0.1:${GHOST_PORT}`;
+  const ghostServer = spawn('node', ['server.js'], {
+    cwd: root,
+    env: {
+      ...guestEnv, PORT: String(GHOST_PORT),
+      FISHING_IDLE_NO_SSE_MS: '1200',
+      FISHING_IDLE_SSE_MS: '2500',
+      FISHING_SWEEP_MS: '250',
+      FISHING_SSE_PING_MS: '300',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const gpost = async (pathname, body) => {
+    const res = await fetch(GHOST_BASE + pathname, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, data: await res.json().catch(() => ({})) };
+  };
+  let observerBeat = null;
+  try {
+    for (let i = 0; i < 50; i++) {
+      try {
+        const res = await fetch(GHOST_BASE + '/api/health');
+        if (res.ok) break;
+      } catch (_) {}
+      await sleep(100);
+    }
+    const observer = (await gpost('/api/join', { name: '観察者' })).data;
+    const ghost1 = (await gpost('/api/join', { name: '幽霊1' })).data;
+    const subObs = subscribe(observer, GHOST_BASE);
+    const subGhost1 = subscribe(ghost1, GHOST_BASE);
+    // 観察者はheartbeatを送り続けて掃除されないようにする
+    observerBeat = setInterval(() => {
+      gpost('/api/action', {
+        playerId: observer.playerId, token: observer.token, type: 'heartbeat',
+      }).catch(() => {});
+    }, 400);
+    const snap = await subObs.waitFor((e) => e.event === 'snapshot');
+    check('幽霊テスト: snapshotに両者がいる',
+      snap.data.players.some((p) => p.id === ghost1.playerId));
+    await subObs.waitFor((e) => e.event === 'ping', 3000).catch(() => null);
+    check('SSE pingイベントが届く（無音検知用）',
+      subObs.events.some((e) => e.event === 'ping'));
+
+    // タブを閉じた想定：SSE切断＋heartbeatなし → 約1.2秒で掃除されleave配信
+    const t0 = Date.now();
+    subGhost1.close();
+    const leaveGhost1 = await subObs.waitFor(
+      (e) => e.event === 'leave' && e.data.id === ghost1.playerId, 6000)
+      .catch(() => null);
+    check('SSE切断＋無応答のプレイヤーは速やかに掃除されleaveが届く',
+      !!leaveGhost1 && Date.now() - t0 < 4000,
+      JSON.stringify(leaveGhost1 && leaveGhost1.data));
+
+    // heartbeat照合用ID一覧：掃除済み幽霊は含まれず、観察者は含まれる
+    const beat = await gpost('/api/action', {
+      playerId: observer.playerId, token: observer.token, type: 'heartbeat',
+    });
+    check('heartbeat応答のID一覧に幽霊が含まれない',
+      beat.data.ok === true && Array.isArray(beat.data.ids)
+      && beat.data.ids.includes(observer.playerId)
+      && !beat.data.ids.includes(ghost1.playerId),
+      JSON.stringify(beat.data));
+
+    // 半開き接続の想定：SSEは開いたままheartbeatなし → 約2.5秒で掃除
+    const ghost2 = (await gpost('/api/join', { name: '幽霊2' })).data;
+    const subGhost2 = subscribe(ghost2, GHOST_BASE);
+    const t1 = Date.now();
+    const leaveGhost2 = await subObs.waitFor(
+      (e) => e.event === 'leave' && e.data.id === ghost2.playerId, 8000)
+      .catch(() => null);
+    check('SSE半開き＋無応答のプレイヤーも掃除されleaveが届く',
+      !!leaveGhost2 && Date.now() - t1 < 6000,
+      JSON.stringify(leaveGhost2 && leaveGhost2.data));
+    subGhost2.close();
+    subObs.close();
+  } finally {
+    if (observerBeat) clearInterval(observerBeat);
+    ghostServer.kill();
+  }
 } catch (err) {
   fail++;
   console.log('FAIL 例外', err.message);

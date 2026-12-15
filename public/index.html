@@ -3182,6 +3182,11 @@ let charging = null; // キャストパワー溜め中 {startedAt}
 let shakeTimer = null; // Shakeボタン出現タイマー
 let es = null, joined = false, reconnectTimer = null;
 let heartbeatTimer = null;
+let lastEventAt = 0; // 最後にSSEイベント（ping含む）を受けた時刻。無音検知用
+let rejoining = false; // 掃除された後の自動再入室の多重実行防止
+// 退室済みIDの記録（id -> 時刻）。leaveの後に遅れて届いたstateで
+// 幽霊アバターが復活しないようにする（join/snapshotで解除）。
+const leftIds = new Map();
 // 別端末ログインで切断された状態。自動再接続で再joinして
 // 端末同士で奪い合いにならないよう、手動で入室し直すまで再接続しない
 let kickedOut = false;
@@ -3352,6 +3357,51 @@ async function action(type, extra) {
   return r;
 }
 
+// 掃除（無応答タイムアウト）で消されていたら自動で再入室する。
+// バックグラウンドでheartbeatが止まって消えた場合の復帰経路。
+// 別端末入室による切断（kicked）はaction()側で処理済みなのでここでは扱わない。
+async function rejoinAfterSweep() {
+  if (rejoining || !joined || kickedOut || !me) return;
+  rejoining = true;
+  try {
+    await join(me.name);
+    addFeed('再接続したよ', '#55D6F5');
+  } catch (_) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connectEvents, 3000);
+  } finally {
+    rejoining = false;
+  }
+}
+
+// heartbeat（5秒ごと）＋定期照合。
+// サーバーが返す現在のプレイヤーID一覧にいないアバターは、
+// leaveイベントを取りこぼした幽霊として消す。
+// ただし入室直後のアバターは、応答生成とjoinイベントの前後関係で
+// 誤って消さないよう、作成から8秒以内のものは対象外にする。
+async function sendHeartbeat() {
+  if (!joined || kickedOut) return;
+  // SSEが25秒以上無音（pingは10秒ごと）なら半開き接続の疑い。
+  // 張り直してsnapshotで照合する（幽霊が残り続けるのを防ぐ）。
+  if (es && lastEventAt && Date.now() - lastEventAt > 25000) {
+    es.close();
+    connectEvents();
+  }
+  const { status, data } = await action('heartbeat');
+  if (!joined || kickedOut) return;
+  if (status === 401) { rejoinAfterSweep(); return; }
+  if (status === 200 && data && Array.isArray(data.ids)) {
+    const alive = new Set(data.ids);
+    for (const av of [...avatars.values()]) {
+      if (me && av.id === me.playerId) continue;
+      if (!alive.has(av.id) && Date.now() - (av.createdAt || 0) > 8000) {
+        removeAvatar(av);
+      }
+    }
+    if (Number.isFinite(data.count)) updatePeople(data.count);
+  }
+}
+
 // 「広場に戻る」（ハマったときの脱出。判定の正本はサーバー側）
 let returnPlazaBusy = false;
 function returnPlazaBlockReason() {
@@ -3426,7 +3476,7 @@ async function join(name) {
   $('spectatorbanner').classList.remove('show');
   connectEvents();
   clearInterval(heartbeatTimer);
-  heartbeatTimer = setInterval(() => { if (joined) action('heartbeat'); }, 15000);
+  heartbeatTimer = setInterval(sendHeartbeat, 5000);
 }
 
 // 別端末で同じアカウントが入室したため切断された：入室パネルへ戻す。
@@ -3460,11 +3510,16 @@ function handleKicked(message) {
 
 function connectEvents() {
   if (es) es.close();
+  lastEventAt = Date.now();
   es = new EventSource(`/api/events?playerId=${encodeURIComponent(me.playerId)}&token=${encodeURIComponent(me.token)}`);
-  const on = (ev, fn) => es.addEventListener(ev, (e) => { try { fn(JSON.parse(e.data)); } catch (_) {} });
+  const on = (ev, fn) => es.addEventListener(ev, (e) => {
+    lastEventAt = Date.now();
+    try { fn(JSON.parse(e.data)); } catch (_) {}
+  });
+  on('ping', () => {}); // 生存確認（lastEventAtの更新だけ）
   on('snapshot', (d) => {
     if (d.world) applyWorld(d.world, { silent: true });
-    for (const p of d.players) upsertPlayer(p);
+    for (const p of d.players) { leftIds.delete(p.id); upsertPlayer(p); }
     for (const id of [...avatars.keys()]) {
       if (!d.players.some((p) => p.id === id)) removeAvatar(avatars.get(id));
     }
@@ -3474,11 +3529,13 @@ function connectEvents() {
     updatePeople(d.count);
   });
   on('join', (d) => {
+    leftIds.delete(d.player.id); // スペクテーター解除の再出現など
     upsertPlayer(d.player);
     updatePeople(d.count);
     if (d.player.id !== me.playerId && !d.silent) addFeed(`${d.player.name} が桟橋に来たよ`, d.player.color);
   });
   on('leave', (d) => {
+    leftIds.set(d.id, Date.now());
     const av = avatars.get(d.id);
     if (av) removeAvatar(av);
     updatePeople(d.count);
@@ -3543,7 +3600,13 @@ function connectEvents() {
   });
   on('state', (p) => {
     const av = avatars.get(p.id);
-    if (!av) { upsertPlayer(p); return; }
+    if (!av) {
+      // 退室済みIDの遅延stateで幽霊を復活させない
+      const leftAt = leftIds.get(p.id);
+      if (leftAt && Date.now() - leftAt < 60000) return;
+      upsertPlayer(p);
+      return;
+    }
     const prev = av.state;
     av.state = p.state;
     av.bobberTarget = p.bobber;
@@ -3620,10 +3683,8 @@ function connectEvents() {
       const { status, data } = await action('heartbeat').catch(() => ({ status: 0, data: {} }));
       if (kickedOut) return;
       if (data && data.kicked) { handleKicked(data.message); return; }
-      if (status === 401) {
-        try { await join(me.name); addFeed('再接続したよ', '#55D6F5'); }
-        catch (_) { reconnectTimer = setTimeout(connectEvents, 3000); }
-      } else connectEvents();
+      if (status === 401) rejoinAfterSweep();
+      else connectEvents();
     }, 1800);
   };
 }
@@ -3632,6 +3693,7 @@ function upsertPlayer(p) {
   let av = avatars.get(p.id);
   if (!av) {
     av = createAvatar(p);
+    av.createdAt = Date.now(); // heartbeat照合の誤消去防止用
     avatars.set(p.id, av);
     if (p.state === 'waiting' || p.state === 'bite' || p.state === 'reeling') {
       av.bobberTarget = p.bobber;
@@ -4385,12 +4447,22 @@ function bindInput() {
   $('mutebtn').addEventListener('click', () => { unlockAudio(); setMuted(!store.muted); });
   syncMuteBtn();
 
-  window.addEventListener('beforeunload', () => {
-    if (me) {
+  const sendLeaveBeacon = () => {
+    if (me && joined) {
       navigator.sendBeacon('/api/action', new Blob(
         [JSON.stringify({ playerId: me.playerId, token: me.token, type: 'leave' })],
         { type: 'application/json' }));
     }
+  };
+  window.addEventListener('beforeunload', sendLeaveBeacon);
+  // iPhone Safariではbeforeunloadが効かないことがあるためpagehideでも送る。
+  // persisted=true（bfcache入り＝戻ってくる可能性がある）のときは送らず、
+  // 復帰時のheartbeat照合・再入室に任せる。
+  window.addEventListener('pagehide', (e) => { if (!e.persisted) sendLeaveBeacon(); });
+  // バックグラウンド復帰時：掃除されていたら再入室、幽霊照合も即実行
+  window.addEventListener('pageshow', () => { if (joined) sendHeartbeat(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && joined) sendHeartbeat();
   });
 }
 
