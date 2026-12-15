@@ -2057,8 +2057,14 @@ function buildPlaza(isl, parent) {
     g.add(mesh);
     return mesh;
   };
-  // 島の土台（砂地）と、高低差のある地形メッシュ（丘・ため池の窪み）
+  // 島の土台（砂地）と、高低差のある地形メッシュ（丘・ため池の窪み）。
+  // 土台だけだと海面から約1しかなく薄い板が浮いて見えるため、
+  // 下へ広がる岩の層を重ねて崖の厚みを出す（海面下まで伸ばす）。
   add(new THREE.Mesh(new THREE.BoxGeometry(67, 1.05, 42), mat(th.sand)), 0, 0.5, 24.5);
+  add(new THREE.Mesh(new THREE.BoxGeometry(68.6, 1.3, 43.6), mat(th.rock)), 0, -0.4, 24.5);
+  add(new THREE.Mesh(new THREE.BoxGeometry(70.4, 1.8, 45.4),
+    new THREE.MeshLambertMaterial({ color: new THREE.Color(th.rock).multiplyScalar(0.62) })),
+    0, -1.7, 24.5);
   {
     const geo = new THREE.PlaneGeometry(60, 37, 72, 44);
     geo.rotateX(-Math.PI / 2);
@@ -2568,26 +2574,40 @@ function buildBoatMesh(boatId) {
   const mat = (c, e) => new THREE.MeshLambertMaterial({ color: c, emissive: e || 0x000000 });
   const hullMat = mat(boat.color, boat.emissive || 0x000000);
   const accentMat = mat(boat.accent);
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 3.1), hullMat);
-  hull.position.y = 0.05; hull.castShadow = true;
+  // 船体は水面から十分に顔を出す大きさにする（旧モデルは小さく低くて
+  // 海に沈んで見え、キャラだけが海の上に立っているように見えた）。
+  // デッキ上面はローカルy=0.48。syncAvatarBoatで足元に合わせる。
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.78, 3.9), hullMat);
+  hull.position.y = 0; hull.castShadow = true;
   g.add(hull);
-  const bow = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.3, 4), hullMat);
-  bow.position.set(0, 0.05, -2.05);
+  const bow = new THREE.Mesh(new THREE.ConeGeometry(1.0, 1.7, 4), hullMat);
+  bow.position.set(0, 0, -2.65);
   bow.rotation.x = -Math.PI / 2;
   bow.rotation.y = Math.PI / 4;
-  bow.scale.set(1, 1, 0.42);
+  bow.scale.set(1, 1, 0.55);
   bow.castShadow = true;
   g.add(bow);
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, 2.9), accentMat);
-  deck.position.y = 0.36;
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 3.7), accentMat);
+  deck.position.y = 0.42;
   g.add(deck);
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.32, 0.4), accentMat);
-  seat.position.set(0, 0.5, 0.75);
+  // 舷側の縁（ガンネル）: 船の輪郭をはっきりさせる
+  for (const dx of [-0.96, 0.96]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.3, 3.9), hullMat);
+    rail.position.set(dx, 0.56, 0);
+    rail.castShadow = true;
+    g.add(rail);
+  }
+  const sternRail = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.3, 0.16), hullMat);
+  sternRail.position.set(0, 0.56, 1.94);
+  sternRail.castShadow = true;
+  g.add(sternRail);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.32, 0.42), accentMat);
+  seat.position.set(0, 0.62, 0.95);
   g.add(seat);
   if (boat.id === 'coralcat') {
     // 双胴：左右に細い船体を足す
-    for (const dx of [-0.85, 0.85]) {
-      const side = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.5, 3.4), hullMat);
+    for (const dx of [-1.2, 1.2]) {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.65, 4.3), hullMat);
       side.position.set(dx, -0.05, 0);
       side.castShadow = true;
       g.add(side);
@@ -2624,20 +2644,20 @@ function buildBoatMesh(boatId) {
     g.add(sail);
   } else if (boat.id === 'motor') {
     const motorBox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.35), mat(0x22303c));
-    motorBox.position.set(0, 0.45, 1.75);
+    motorBox.position.set(0, 0.5, 2.2);
     g.add(motorBox);
-    const shield = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.55, 0.08),
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.65, 0.08),
       new THREE.MeshPhongMaterial({ color: 0xbdf3ff, transparent: true, opacity: 0.55, shininess: 120 }));
-    shield.position.set(0, 0.85, -0.75);
+    shield.position.set(0, 1.0, -1.05);
     shield.rotation.x = -0.35;
     g.add(shield);
   } else {
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.14, 3.0),
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.16, 3.85),
       new THREE.MeshBasicMaterial({ color: boat.accent }));
-    stripe.position.y = 0.22;
+    stripe.position.y = 0.18;
     g.add(stripe);
     const fin = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.9, 4), hullMat);
-    fin.position.set(0, 0.85, 1.35);
+    fin.position.set(0, 1.0, 1.55);
     fin.scale.set(0.18, 1, 1);
     g.add(fin);
     const glow = new THREE.PointLight(boat.color, 5, 7);
@@ -2652,7 +2672,7 @@ function syncAvatarBoat(av) {
   if (wantId && av.boatShownId !== wantId) {
     if (av.boatGroup) { av.group.remove(av.boatGroup); disposeObject(av.boatGroup); }
     av.boatGroup = buildBoatMesh(wantId);
-    av.boatGroup.position.y = -0.78; // デッキが足元に来る高さ
+    av.boatGroup.position.y = -0.48; // デッキ上面（ローカルy=0.48）が足元に来る高さ
     av.group.add(av.boatGroup);
     av.boatShownId = wantId;
   }
@@ -4946,9 +4966,12 @@ function animateFrame() {
     av.group.position.x = av.x;
     av.group.position.z = av.z;
     if (avOnBoat) {
-      // 船のデッキに立ち、波で上下・傾く
-      av.group.position.y = 0.82 + Math.sin(t * 2.1 + av.phase) * 0.07;
-      av.group.rotation.z = Math.sin(t * 1.6 + av.phase) * 0.035;
+      // 船のデッキに立ち、波で上下・傾く。同乗者は運転手の船と
+      // 同じ位相で揺らして、デッキから浮いたり沈んだりしないようにする
+      const driverAv = av.riding ? avatars.get(av.riding.driverId) : null;
+      const phase = driverAv ? driverAv.phase : av.phase;
+      av.group.position.y = 0.82 + Math.sin(t * 2.1 + phase) * 0.07;
+      av.group.rotation.z = Math.sin(t * 1.6 + phase) * 0.035;
       if (Math.random() < dt * 4) spawnRipple(av.x, av.z, false);
     } else {
       av.group.position.y = GROUND_Y + terrainHeightAt(av.x, av.z)
