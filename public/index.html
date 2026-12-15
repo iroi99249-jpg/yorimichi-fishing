@@ -2215,6 +2215,68 @@ function buildPlaza(isl, parent) {
       new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
     terrain.receiveShadow = true;
     g.add(terrain);
+    // 地形の外周スカート（側面）: 地形メッシュは殻1枚で、外周（x±30 / z5..42）の
+    // 高さが最大で約8もあるため、そのままでは海側から丘の下の空洞と裏側が見えて
+    // 浮いた板・橋のように見える。外周の頂点から島の土台（砂地の縁）へ広げながら
+    // 海面下（y=-2.8、土台の底より下）まで斜面を伸ばして空洞を塞ぐ。
+    // 下端の輪は土台の箱（砂 x±33.5 / z3.5..45.5、岩・暗色の層はさらに外側）の
+    // 内側に収まるので、船の当たり判定の範囲へはみ出さない。見た目のみで
+    // 歩行判定・高さ関数には影響しない。
+    const edgePts = [];
+    for (let i = 0; i <= 72; i++) edgePts.push([-30 + 60 * i / 72, 5]); // 北（桟橋側）
+    for (let j = 1; j <= 44; j++) edgePts.push([30, 5 + 37 * j / 44]); // 東
+    for (let i = 1; i <= 72; i++) edgePts.push([30 - 60 * i / 72, 42]); // 南
+    for (let j = 1; j < 44; j++) edgePts.push([-30, 42 - 37 * j / 44]); // 西
+    // 上端（地形の縁）から下端（土台の下）までの輪。yは滑らかに落として
+    // 丘の斜面がそのまま海岸の崖へつながる形にする。
+    const skirtRings = [0, 0.38, 0.72, 1];
+    const skirtPt = (lx, lz, t) => {
+      const topY = GROUND_Y - 0.02 + terrainHeightLocal(lx, lz);
+      const bx = lx * (34.6 / 30);
+      const bz = lz >= 23.5
+        ? 23.5 + (lz - 23.5) * (23.1 / 18.5) // 南端 z42 → 46.6
+        : 23.5 + (lz - 23.5) * (20.1 / 18.5); // 北端 z5 → 3.4（桟橋・船へ出さない）
+      const s = t * t * (3 - 2 * t);
+      return [lx + (bx - lx) * t, topY + (-2.8 - topY) * s, lz + (bz - lz) * t];
+    };
+    // 面ごとの色: 上は草・土、下へ行くほど岩肌〜暗い岩（地層らしく）
+    const cDirt = cGrassDry.clone().lerp(new THREE.Color(0x8a6b4a), 0.55);
+    const skirtColors = [
+      cDirt,
+      cRock.clone().lerp(cDirt, 0.35),
+      cRock.clone().multiplyScalar(0.68),
+    ];
+    const sPos = [];
+    const sCol = [];
+    const pushTri = (a, b, c, col) => {
+      sPos.push(...a, ...b, ...c);
+      for (let k = 0; k < 3; k++) sCol.push(col.r, col.g, col.b);
+    };
+    for (let i = 0; i < edgePts.length; i++) {
+      const [x0, z0] = edgePts[i];
+      const [x1, z1] = edgePts[(i + 1) % edgePts.length];
+      for (let r = 0; r < skirtRings.length - 1; r++) {
+        const a = skirtPt(x0, z0, skirtRings[r]);
+        const b = skirtPt(x1, z1, skirtRings[r]);
+        const c = skirtPt(x1, z1, skirtRings[r + 1]);
+        const d = skirtPt(x0, z0, skirtRings[r + 1]);
+        // 岩肌らしい面ごとの明暗（決定的な疑似乱数で均一な壁に見せない）
+        const shade = 0.92 + 0.16 * (((Math.sin(i * 127.1 + r * 311.7) * 43758.5453) % 1 + 1) % 1);
+        const col = skirtColors[r].clone().multiplyScalar(shade);
+        pushTri(a, b, c, col);
+        pushTri(a, c, d, col);
+      }
+    }
+    const skirtGeo = new THREE.BufferGeometry();
+    skirtGeo.setAttribute('position',
+      new THREE.BufferAttribute(new Float32Array(sPos), 3));
+    skirtGeo.setAttribute('color',
+      new THREE.BufferAttribute(new Float32Array(sCol), 3));
+    skirtGeo.computeVertexNormals();
+    const skirt = new THREE.Mesh(skirtGeo,
+      new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
+    skirt.receiveShadow = true;
+    g.add(skirt);
   }
   // ため池の水面・岸の石・葦・看板
   {
