@@ -1104,9 +1104,21 @@ const STAMPS = ['👍', '🎣', '🎉', '😆', '👏', '🐟', '✨', '💦'];
 
 function drawFish(luck = 0, islandId = 'home', waterKind = 'sea', opts = {}) {
   const isl = islandById(islandId) || islandById('home');
-  const pool = (waterKind === 'pond' && isl && isl.pondFish && isl.pondFish.length)
+  let pool = (waterKind === 'pond' && isl && isl.pondFish && isl.pondFish.length)
     ? isl.pondFish
     : ((isl && isl.fish && isl.fish.length) ? isl.fish : BUILTIN_ISLANDS[0].fish);
+  // オート釣り（運営付与制）: レア以上はほぼ出ない。99%はコモン/
+  // アンコモンのみから抽選し、残り1%だけ通常抽選。高レアしかいない
+  // 島（上位島）では最も安い魚だけに絞る（放置で高額魚を稼げない）。
+  const autoFish = opts.auto === true && Math.random() >= 0.01;
+  if (autoFish) {
+    const low = pool.filter((f) => (RARITY_TIER[f.rarity] ?? 0) <= 1);
+    if (low.length) pool = low;
+    else {
+      const cheapest = Math.min(...pool.map((f) => f.value));
+      pool = pool.filter((f) => f.value === cheapest);
+    }
+  }
   const luckMult = 1 + Math.max(0, luck) / 100;
   // Luckは基本価格90以上の魚（レア以上）の出現重みに乗算
   const weights = pool.map((f) => f.weight * (f.value >= 90 ? luckMult : 1));
@@ -1120,9 +1132,12 @@ const sizeBias = Math.max(0, Math.min(3, Number(opts.sizeBias) || 0));
 const sizeRoll = Math.pow(Math.random(), 1 / (1 + sizeBias));
 const size = Math.min(hi, lo + Math.floor(sizeRoll * (hi - lo + 1)));
 // mutationMult（エンチャント「変異の雫」系）で変異の重みが増える
-const mutMult = Math.max(1, Math.min(12, Number(opts.mutationMult) || 1));
+const mutMult = autoFish ? 1
+  : Math.max(1, Math.min(12, Number(opts.mutationMult) || 1));
+// オート時は黄金・虹色（5倍/10倍）も出さない（価格が跳ねすぎないよう上限3倍）
 const variantWeights = VARIANTS.map(
-(v) => v[2] * (v[0] === 'なし'? 1: mutMult));
+(v) => (autoFish && (v[0] === '黄金' || v[0] === '虹色')) ? 0
+  : v[2] * (v[0] === 'なし'? 1: mutMult));
 const totalV = variantWeights.reduce((sum, w) => sum + w, 0);
 let rv = Math.random() * totalV;
 let variant = VARIANTS[0];
@@ -1270,12 +1285,16 @@ function publicPlayer(p) {
     state: p.state, bobber: p.bobber || null,
     rodId: p.rodId || 'wood', level: p.level || 1,
     enchantLevel: p.enchantLevel || 0,
-    holding: p.holding ? {
+    holding: !p.holding ? null : p.holding.kind === 'stone' ? {
+      kind: 'stone', name: 'エンチャント石', rarity: 'エピック',
+      mutation: 'なし', size: 0, color: '#8a4dff', model: 'stone',
+    } : {
+      kind: 'fish',
       name: p.holding.fish.name, rarity: p.holding.fish.rarity,
       mutation: p.holding.fish.mutation || p.holding.fish.variant,
       size: p.holding.fish.size, color: p.holding.fish.color,
       model: p.holding.fish.model,
-    } : null,
+    },
     boatId: p.boatId || null,
     island: hit ? hit.island.id : null,
     // 操縦中の船（運転手のみ）。同乗者は riding に運転手IDが入る
@@ -1436,7 +1455,8 @@ function scheduleBite(p) {
   p.biteTimer = setTimeout(() => {
     if (p.state !== 'waiting' || !players.has(p.id)) return;
     p.state = 'bite';
-    broadcast('bite', { id: p.id });
+    // アタリの「！」色分け用にレアリティのティア数値だけ渡す（魚名は伏せる）
+    broadcast('bite', { id: p.id, tier: RARITY_TIER[p.fish && p.fish.rarity] ?? 0 });
     broadcast('state', publicPlayer(p));
     p.escapeTimer = setTimeout(() => {
       if (p.state === 'bite' && players.has(p.id)) escape(p, 'late');
@@ -1835,6 +1855,103 @@ async function loadPosition(discordId) {
   } catch (_) {
     return null; // DB障害時は初期位置で続行
   }
+}
+// ---- オート釣りの付与（運営＝管理者の判断で付与された人だけ使える） ----
+// 永続化は位置保存と同じ方式：本番はTurso（fishing_auto_grants）、
+// テスト用メモリストアではメモリ。判定の正本はサーバー側のこの集合で、
+// クライアント申告は信用しない。
+const memoryAutoGrants = new Set(); // discord_id
+let autoGrantsTableReady = null;
+function ensureAutoGrantsTable(cfg) {
+  if (!autoGrantsTableReady) {
+    autoGrantsTableReady = tursoExec(cfg,
+      `CREATE TABLE IF NOT EXISTS fishing_auto_grants (
+         discord_id TEXT PRIMARY KEY,
+         granted_by TEXT, updated_at INTEGER
+       )`, [])
+      .catch((err) => { autoGrantsTableReady = null; throw err; });
+  }
+  return autoGrantsTableReady;
+}
+async function loadAutoGrant(discordId) {
+  if (!discordId) return false;
+  if (memoryAutoGrants.has(discordId)) return true;
+  const cfg = authConfig();
+  if (positionStoreKind(cfg) !== 'turso') return false;
+  try {
+    await ensureAutoGrantsTable(cfg);
+    const out = await tursoExec(cfg,
+      'SELECT discord_id FROM fishing_auto_grants WHERE discord_id = ?',
+      [discordId]);
+    if (out.rows.length) { memoryAutoGrants.add(discordId); return true; }
+  } catch (_) { /* DB障害時は未付与扱いで続行 */ }
+  return false;
+}
+async function saveAutoGrant(discordId, granted, grantedBy) {
+  if (granted) memoryAutoGrants.add(discordId);
+  else memoryAutoGrants.delete(discordId);
+  const cfg = authConfig();
+  if (positionStoreKind(cfg) !== 'turso') return;
+  await ensureAutoGrantsTable(cfg);
+  if (granted) {
+    await tursoExec(cfg,
+      `INSERT INTO fishing_auto_grants (discord_id, granted_by, updated_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT(discord_id) DO UPDATE SET
+         granted_by = excluded.granted_by, updated_at = excluded.updated_at`,
+      [discordId, grantedBy || null, Date.now()]);
+  } else {
+    await tursoExec(cfg,
+      'DELETE FROM fishing_auto_grants WHERE discord_id = ?', [discordId]);
+  }
+}
+// ---- エンチャント石の所持数（手持ち・譲渡のサーバー検証用） ----
+// 石の正本はセーブ（save.stones）。譲渡時はサーバーがセーブを読み書きして
+// 増減させる（クライアントは譲渡前にクラウド保存をflushし、結果の所持数を
+// 受け取って自分のセーブへ反映する）。テスト用メモリストアではメモリに
+// セーブを保持する（/api/save も同じ場所を使う）。
+const memoryAccountSaves = new Map(); // discord_id -> {save, updatedAt}
+function memorySaveMode() {
+  return (process.env.FISHING_WALLET_STORE || '').trim() === 'memory';
+}
+async function readAccountSave(discordId) {
+  if (memorySaveMode()) {
+    const rec = memoryAccountSaves.get(discordId);
+    return rec ? { save: rec.save, updatedAt: rec.updatedAt } : null;
+  }
+  const cfg = authConfig();
+  if (!cfg.configured) return null;
+  await ensureAccountsTable(cfg);
+  const out = await tursoExec(cfg,
+    'SELECT save_json, updated_at FROM fishing_accounts WHERE discord_id = ?',
+    [discordId]);
+  const row = out.rows[0];
+  if (!row || row[0] === null || row[0] === undefined) return null;
+  let save = null;
+  try { save = JSON.parse(row[0]); } catch (_) { save = null; }
+  return save ? { save, updatedAt: row[1] } : null;
+}
+async function writeAccountSave(discordId, name, save) {
+  const updatedAt = Date.now();
+  if (memorySaveMode()) {
+    memoryAccountSaves.set(discordId, { save, updatedAt });
+    return updatedAt;
+  }
+  const cfg = authConfig();
+  await ensureAccountsTable(cfg);
+  await tursoExec(cfg,
+    `INSERT INTO fishing_accounts (discord_id, name, save_json, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(discord_id) DO UPDATE SET
+       name = excluded.name,
+       save_json = excluded.save_json,
+       updated_at = excluded.updated_at`,
+    [discordId, name || null, JSON.stringify(save), updatedAt]);
+  return updatedAt;
+}
+function stonesOfSave(save) {
+  const n = Math.floor(Number(save && save.stones));
+  return Number.isFinite(n) && n > 0 ? n : 0;
 }
 // 保存位置の検証：島が現存し、歩行可能範囲内で、保存島と一致する場合のみ採用。
 // 島削除・範囲外・海上などは null（初期位置へ）。
@@ -2825,6 +2942,13 @@ const server = http.createServer(async (req, res) => {
       const cfg = authConfig();
       const user = cfg.configured ? sessionUser(req) : null;
       if (!user) return sendJson(res, 401, { ok: false, error: 'ログインが必要です' });
+      if (memorySaveMode()) {
+        const rec = await readAccountSave(user.id);
+        return sendJson(res, 200, {
+          ok: true, save: rec ? rec.save : null,
+          updatedAt: rec ? rec.updatedAt : null,
+        });
+      }
       try {
         await ensureAccountsTable(cfg);
         const out = await tursoExec(cfg,
@@ -2861,6 +2985,15 @@ const server = http.createServer(async (req, res) => {
       }
       if (!validateSaveData(save)) {
         return sendJson(res, 400, { ok: false, error: 'セーブデータが不正です' });
+      }
+      if (memorySaveMode()) {
+        const updatedAt = await writeAccountSave(user.id, user.name, save);
+        if (Number.isFinite(save.level)) {
+          for (const q of players.values()) {
+            if (q.discordId === user.id) q.level = validLevel(save.level);
+          }
+        }
+        return sendJson(res, 200, { ok: true, updatedAt });
       }
       const updatedAt = Date.now();
       try {
@@ -3068,6 +3201,14 @@ const server = http.createServer(async (req, res) => {
             level: p ? p.level : null,
             flying: !!(p && p.flying),
             pendingNextFish: (p && p.adminNextFish) || null,
+            // オート釣り付与の対象一覧（入室中プレイヤー。Discord IDは出さない）
+            players: [...players.values()]
+              .filter((q) => !q.spectator)
+              .map((q) => ({
+                playerId: q.id, name: q.name, level: q.level || 1,
+                autoGranted: !!q.autoGranted,
+                isSelf: q.discordId === user.id,
+              })),
             variants: VARIANTS.map((v) => v[0]),
           });
         }
@@ -3140,6 +3281,31 @@ const server = http.createServer(async (req, res) => {
             return sendJson(res, 400, { ok: false, error: '個数が不正だよ（1〜999個）' });
           }
           return sendJson(res, 200, { ok: true, granted: count });
+        }
+        // オート釣りの付与／剥奪（入室中プレイヤーから選ぶ。自分も可）。
+        // 永続化し、対象本人へ即時通知する（剥奪で実行中オートは止まる）。
+        if (req.method === 'POST' && url.pathname === '/api/admin/panel/auto-grant') {
+          const target = players.get(body && body.playerId);
+          if (!target || !target.discordId) {
+            return sendJson(res, 400, { ok: false, error: 'その人はいないよ' });
+          }
+          const granted = body.granted === true;
+          await saveAutoGrant(target.discordId, granted, user.id);
+          for (const q of players.values()) {
+            if (q.discordId !== target.discordId) continue;
+            q.autoGranted = granted;
+            sendTo(q, 'autogrant', { granted });
+          }
+          return sendJson(res, 200, {
+            ok: true, granted, name: target.name,
+            players: [...players.values()]
+              .filter((q) => !q.spectator)
+              .map((q) => ({
+                playerId: q.id, name: q.name, level: q.level || 1,
+                autoGranted: !!q.autoGranted,
+                isSelf: q.discordId === user.id,
+              })),
+          });
         }
         // コイン付与・没収（台帳経由でDiscordコインへ同期される）
         if (req.method === 'POST' && url.pathname === '/api/admin/panel/coins') {
@@ -3386,6 +3552,7 @@ const server = http.createServer(async (req, res) => {
           }
         } catch (_) { /* DB障害時は申告値で続行 */ }
       }
+      const autoGranted = session ? await loadAutoGrant(session.id) : false;
       const p = {
         id: crypto.randomBytes(6).toString('hex'),
         token: crypto.randomBytes(16).toString('hex'),
@@ -3397,6 +3564,7 @@ const server = http.createServer(async (req, res) => {
         rodId: validRodId(body.rodId), level: joinLevel, shakeCount: 0,
         enchantLevel: validEnchantLevel(body.enchantLevel),
         boatId: validBoatId(body.boatId), boat: null, riding: null, spectator: false,
+        autoGranted, castAuto: false,
         flying: false, flyY: 0,
         biteAt: 0, hookAt: 0, sse: null, lastSeen: Date.now(),
         lastMoveAt: Date.now(), rate: {},
@@ -3412,6 +3580,7 @@ const server = http.createServer(async (req, res) => {
         restored: !!restored,
         worldVersion,
         isAdmin: p.discordId === ADMIN_DISCORD_ID,
+        autoGranted: !!p.autoGranted,
       });
     }
 
@@ -3434,6 +3603,7 @@ const server = http.createServer(async (req, res) => {
           ok: true,
           count: visibleCount(),
           ids: [...players.values()].filter((q) => !q.spectator).map((q) => q.id),
+          autoGranted: !!p.autoGranted,
         });
       }
 
@@ -3604,7 +3774,12 @@ const server = http.createServer(async (req, res) => {
           });
         }
         const now = Date.now();
-        const dt = Math.max(0.05, Math.min(0.35, (now - p.lastMoveAt) / 1000));
+        // dt上限は1秒。クライアントは移動送信の応答を待ってから次を送るため、
+        // 回線・Renderの遅延で送信間隔が伸びると、旧上限0.35秒では正常な
+        // 移動でも距離が切り捨てられ、位置が定期的に巻き戻っていた
+        // （ラバーバンディング）。速度上限自体は維持するので、経過時間に
+        // 比例した分しか進めず、テレポート防止はそのまま効く。
+        const dt = Math.max(0.05, Math.min(1.0, (now - p.lastMoveAt) / 1000));
         if (p.flying) {
           // Fly中：歩行範囲・障害物・斜面は無視できるが、水平速度・
           // 上昇速度・浮上高さ・ワールド境界はサーバーで上限を掛ける
@@ -3613,7 +3788,7 @@ const server = http.createServer(async (req, res) => {
           let fdx = tx - p.x;
           let fdz = tz - p.z;
           const fdist = Math.hypot(fdx, fdz);
-          const fMax = FLY_MAX_SPEED * dt + 0.8;
+          const fMax = FLY_MAX_SPEED * dt + 1.2;
           if (fdist > fMax) { fdx *= fMax / fdist; fdz *= fMax / fdist; }
           p.x = Math.round((p.x + fdx) * 100) / 100;
           p.z = Math.round((p.z + fdz) * 100) / 100;
@@ -3653,7 +3828,7 @@ const server = http.createServer(async (req, res) => {
         let dx = target.x - p.x;
         let dz = target.z - p.z;
         const dist = Math.hypot(dx, dz);
-        const maxDist = MAX_MOVE_SPEED * dt + 0.6;
+        const maxDist = MAX_MOVE_SPEED * dt + 0.9;
         if (dist > maxDist) {
           dx *= maxDist / dist;
           dz *= maxDist / dist;
@@ -3779,12 +3954,17 @@ const server = http.createServer(async (req, res) => {
           });
         }
         const now = Date.now();
-        const dt = Math.max(0.05, Math.min(0.35, (now - p.lastMoveAt) / 1000));
+        // dt上限は1秒。クライアントは移動送信の応答を待ってから次を送るため、
+        // 回線・Renderの遅延で送信間隔が伸びると、旧上限0.35秒では正常な
+        // 移動でも距離が切り捨てられ、位置が定期的に巻き戻っていた
+        // （ラバーバンディング）。速度上限自体は維持するので、経過時間に
+        // 比例した分しか進めず、テレポート防止はそのまま効く。
+        const dt = Math.max(0.05, Math.min(1.0, (now - p.lastMoveAt) / 1000));
         let dx = x - p.boat.x;
         let dz = z - p.boat.z;
         const dist = Math.hypot(dx, dz);
         const boatSpeed = BOATS[p.boat.boatId].speed * BOAT_SPEED_MULT;
-        const maxDist = boatSpeed * 1.4 * dt + 0.8;
+        const maxDist = boatSpeed * 1.4 * dt + 1.2;
         if (dist > maxDist) { dx *= maxDist / dist; dz *= maxDist / dist; }
         // 陸地・岩場には乗り上げられない（海岸沿いに滑る）
         const next = resolveBoatMove(
@@ -3926,6 +4106,15 @@ const server = http.createServer(async (req, res) => {
         // reel_result 側では、満タン到達に必要な最短時間より早い成功申告を
         // 拒否する（改変クライアント対策）。
         const underLevel = (p.level || 1) < (castIsland.requiredLevel || 1);
+        // オート釣りは運営付与された人だけ。付与なしのオート申告は拒否する
+        // （通常釣りとして扱うと抽選制限を回避できてしまうため）。
+        const autoCast = body.auto === true;
+        if (autoCast && !p.autoGranted) {
+          return sendJson(res, 403, {
+            ok: false, error: 'オート釣りは運営の付与が必要だよ',
+          });
+        }
+        p.castAuto = autoCast;
         // 竿・餌・パワー・向きはカタログ等で検証（不正IDは初期竿／餌なし）
         const rodId = validRodId(body.rodId);
         const baitId = validBaitId(body.baitId);
@@ -3963,12 +4152,15 @@ const lure = rod.lure + bait.lure + (ench.lure || 0);
         p.running = false;
         // 管理者パネルで「次に釣れる魚」が固定されていたらそれを釣る
         // （島・水面を問わず1回だけ。定義が消えていたら通常抽選に戻る）
-        const fixed = p.adminNextFish ? adminFishFromSpec(p.adminNextFish) : null;
-        p.adminNextFish = null;
+        // 次回釣果固定は手動キャストのみ（オートで高レアを稼げないように。
+        // オート時は固定を消費せず残す）
+        const fixed = (!autoCast && p.adminNextFish)
+          ? adminFishFromSpec(p.adminNextFish) : null;
+        if (!autoCast) p.adminNextFish = null;
         p.fish = (fixed && fixed.fish)
           ? fixed.fish
           : drawFish(luck, castIsland.id, castTarget.kind, {
-mutationMult: ench.mutationMult, sizeBias: ench.sizeBias,
+mutationMult: ench.mutationMult, sizeBias: ench.sizeBias, auto: autoCast,
 }); // 秘匿抽選
         p.state = 'waiting';
         p.shakeCount = 0;
@@ -3984,7 +4176,7 @@ mutationMult: ench.mutationMult, sizeBias: ench.sizeBias,
         return sendJson(res, 200, {
           ok: true, bobber: p.bobber, rodId, baitId, power,
           biteInMs: delay, island: castIsland.id, water: castTarget.kind,
-          underLevel, requiredLevel: castIsland.requiredLevel || 1,
+          underLevel, auto: autoCast, requiredLevel: castIsland.requiredLevel || 1,
           level: p.level || 1,
         });
       }
@@ -4259,9 +4451,90 @@ glow,
         return sendJson(res, 200, { ok: true, holding: null });
       }
 
+      // エンチャント石を手に持つ（所持数はサーバーがセーブで検証する。
+      // ゲストはローカルセーブのみなので表示だけ保持する）
+      if (type === 'hold_stone') {
+        if (p.spectator || p.state !== 'idle' || p.boat || p.riding) {
+          return sendJson(res, 409, { ok: false, error: 'いまは手に持てない' });
+        }
+        if (!rateOk(p, 'hold', 300)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        if (p.discordId) {
+          const rec = await readAccountSave(p.discordId).catch(() => null);
+          if (!rec || stonesOfSave(rec.save) < 1) {
+            return sendJson(res, 409, { ok: false, error: 'エンチャント石を持っていないよ' });
+          }
+        }
+        p.holding = { kind: 'stone' };
+        broadcast('state', publicPlayer(p));
+        return sendJson(res, 200, { ok: true, holding: publicPlayer(p).holding });
+      }
+
+      // 手に持ったエンチャント石を近くのプレイヤーへあげる（1個移管）。
+      // 両者ログイン中はサーバーが両セーブの所持数を増減させる（複製防止）。
+      if (type === 'give_stone') {
+        if (p.spectator || p.state !== 'idle' || p.boat || p.riding
+            || !p.holding || p.holding.kind !== 'stone') {
+          return sendJson(res, 409, { ok: false, error: 'いまはあげられない' });
+        }
+        const target = players.get(body.toId);
+        if (!target || target.id === p.id || target.spectator
+            || target.state !== 'idle' || target.boat || target.riding) {
+          return sendJson(res, 409, { ok: false, error: 'その人にはいまあげられない' });
+        }
+        if (Math.hypot(p.x - target.x, p.z - target.z) > 4.5) {
+          return sendJson(res, 409, { ok: false, error: 'もっと近づいてあげよう' });
+        }
+        if (!rateOk(p, 'give', 800)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        if (!!p.discordId !== !!target.discordId) {
+          return sendJson(res, 409, { ok: false, error: 'その人にはあげられないよ' });
+        }
+        let giverStones = null;
+        let targetStones = null;
+        if (p.discordId && target.discordId) {
+          const transfer = async () => {
+            const giverRec = await readAccountSave(p.discordId);
+            if (!giverRec || stonesOfSave(giverRec.save) < 1) {
+              return { status: 409, error: 'エンチャント石を持っていないよ' };
+            }
+            const targetRec = await readAccountSave(target.discordId);
+            const giverSave = { ...giverRec.save, stones: stonesOfSave(giverRec.save) - 1 };
+            const targetSave = {
+              ...(targetRec ? targetRec.save : {}),
+              stones: stonesOfSave(targetRec && targetRec.save) + 1,
+            };
+            await writeAccountSave(p.discordId, p.name, giverSave);
+            await writeAccountSave(target.discordId, target.name, targetSave);
+            giverStones = giverSave.stones;
+            targetStones = targetSave.stones;
+            return { status: 200 };
+          };
+          let result;
+          if (p.discordId !== target.discordId) {
+            const [first, second] = [p.discordId, target.discordId].sort();
+            result = await withWalletLock(first,
+              () => withWalletLock(second, transfer));
+          } else {
+            result = await withWalletLock(p.discordId, transfer);
+          }
+          if (result.status !== 200) {
+            return sendJson(res, result.status, { ok: false, error: result.error });
+          }
+        }
+        p.holding = null;
+        sendTo(target, 'stone_gift', {
+          fromId: p.id, fromName: p.name, stones: targetStones,
+        });
+        broadcast('state', publicPlayer(p));
+        broadcast('state', publicPlayer(target));
+        return sendJson(res, 200, {
+          ok: true, toId: target.id, toName: target.name, stones: giverStones,
+        });
+      }
+
       // 手に持った魚を近くのプレイヤーへあげる（サーバーバッグ間は記録を移管）
       if (type === 'give_fish') {
-        if (p.spectator || p.state !== 'idle' || p.boat || p.riding || !p.holding) {
+        if (p.spectator || p.state !== 'idle' || p.boat || p.riding || !p.holding
+            || p.holding.kind === 'stone') {
           return sendJson(res, 409, { ok: false, error: 'いまはあげられない' });
         }
         const target = players.get(body.toId);

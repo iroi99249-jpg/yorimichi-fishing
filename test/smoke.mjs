@@ -156,6 +156,46 @@ try {
     && page.includes('id="admintpplayer"') && page.includes('id="adminstonesbtn"')
     && page.includes('/api/admin/panel/stones')
     && page.includes('id="flyupbtn"') && page.includes('id="flydownbtn"'));
+  check('オート釣り（付与制ボタン・管理パネル付与・バッグ満杯停止）が配信される',
+    page.includes('id="autobtn"') && page.includes('オート釣り付与')
+    && page.includes('/api/admin/panel/auto-grant')
+    && page.includes('バッグが満杯') && page.includes('オート釣りを止めたよ'));
+  check('アタリ「！」のレアリティ色分け（シークレット虹色）が配信される',
+    page.includes('BANG_TIER_COLORS') && page.includes('av.bangTier >= 6')
+    && page.includes('setHSL'));
+  check('エンチャント石の手持ち・譲渡が配信される',
+    page.includes('holdStone') && page.includes('giveStone')
+    && page.includes('stone_gift') && page.includes('buildStoneModel'));
+  check('位置補正の滑らか化（dropped無視・小ズレ無視・滑らかに寄せる）が配信される',
+    page.includes('posCorrection') && page.includes('!data.dropped')
+    && page.includes('boatCorrection'));
+  // オート抽選の統計検証（サーバーのdrawFishを直接呼ぶ）
+  {
+    const { createRequire } = await import('node:module');
+    const req = createRequire(import.meta.url);
+    const { drawFish } = req(path.join(root, 'server.js'));
+    const tiers = { 'コモン': 0, 'アンコモン': 1, 'レア': 2, 'エピック': 3,
+      'レジェンダリー': 4, 'ミシック': 5, 'シークレット': 6 };
+    let rarePlus = 0;
+    let goldRainbow = 0;
+    const N = 4000;
+    for (let i = 0; i < N; i++) {
+      const f = drawFish(200, 'home', 'sea', { auto: true, mutationMult: 12 });
+      if ((tiers[f.rarity] ?? 0) >= 2) rarePlus++;
+      if (f.variant === '黄金' || f.variant === '虹色') goldRainbow++;
+    }
+    check('オート抽選ではレア以上がほぼ出ない（1%通常抽選のみ）',
+      rarePlus / N < 0.01, `rarePlus=${rarePlus}/${N}`);
+    check('オート抽選では黄金・虹色がほぼ出ない',
+      goldRainbow / N < 0.005, `goldRainbow=${goldRainbow}/${N}`);
+    let normalRare = 0;
+    for (let i = 0; i < N; i++) {
+      const f = drawFish(0, 'home', 'sea', {});
+      if ((tiers[f.rarity] ?? 0) >= 2) normalRare++;
+    }
+    check('通常抽選ではレア以上が普通に出る（オート制限が通常に波及しない）',
+      normalRare / N > 0.05, `normalRare=${normalRare}/${N}`);
+  }
   check('幽霊アバター対策（heartbeat照合・ping無音検知・pagehide退室）が配信される',
     page.includes('sendHeartbeat') && page.includes("on('ping'")
     && page.includes('leftIds') && page.includes("addEventListener('pagehide'"));
@@ -1247,6 +1287,92 @@ try {
       && aReel.data.fish.variant === '虹色' && aReel.data.fish.price === 320
       && panelState2.data.pendingNextFish === null,
       JSON.stringify([aCast.data, aReel.data]));
+
+    // ---- オート釣り付与（運営付与制） ----
+    const autoNonAdmin = await wFetch('/api/admin/panel/auto-grant', {
+      method: 'POST', body: JSON.stringify({ playerId: ap.playerId, granted: true }),
+    });
+    check('オート釣り付与は管理者以外403', autoNonAdmin.status === 403);
+    const autoCastDenied = await aAct('cast', {
+      rodId: 'wood', baitId: null, power: 50, auto: true,
+    });
+    check('付与なしのオートキャストは403で拒否される',
+      autoCastDenied.status === 403, JSON.stringify(autoCastDenied));
+    const autoGrantSelf = await aFetch('/api/admin/panel/auto-grant', {
+      method: 'POST', body: JSON.stringify({ playerId: ap.playerId, granted: true }),
+    });
+    const autoState = await aFetch('/api/admin/panel/state');
+    check('管理者は自分にオート釣りを付与でき、stateの一覧に載る',
+      autoGrantSelf.status === 200
+      && autoGrantSelf.data.players.some((pl) => pl.playerId === ap.playerId
+        && pl.autoGranted === true && pl.isSelf === true)
+      && autoState.data.players.some((pl) => pl.playerId === ap.playerId
+        && pl.autoGranted === true),
+      JSON.stringify(autoGrantSelf.data));
+    const autoCast = await aAct('cast', {
+      rodId: 'wood', baitId: null, power: 55, auto: true,
+    });
+    check('付与後はオートキャストが通る（応答にauto:true）',
+      autoCast.status === 200 && autoCast.data.ok === true
+      && autoCast.data.auto === true, JSON.stringify(autoCast.data));
+    await sleep((autoCast.data.biteInMs || 0) + 60);
+    const autoHook = await aAct('hook');
+    await sleep((autoHook.data.minReelMs || 0) + 120);
+    const autoReel = await aAct('reel_result', { success: true });
+    check('オートキャストでも通常通り釣り上げられる',
+      autoReel.data.ok === true && !!autoReel.data.fish,
+      JSON.stringify(autoReel.data));
+    const autoRevoke = await aFetch('/api/admin/panel/auto-grant', {
+      method: 'POST', body: JSON.stringify({ playerId: ap.playerId, granted: false }),
+    });
+    const autoCastAfterRevoke = await aAct('cast', {
+      rodId: 'wood', baitId: null, power: 55, auto: true,
+    });
+    check('剥奪後はオートキャストが再び403になる',
+      autoRevoke.status === 200 && autoCastAfterRevoke.status === 403,
+      JSON.stringify([autoRevoke.data, autoCastAfterRevoke.status]));
+
+    // ---- エンチャント石の手持ち・譲渡 ----
+    const saveStones = (fetchFn, stones) => fetchFn('/api/save', {
+      method: 'PUT', body: JSON.stringify({ stones, level: 1, xp: 0 }),
+    });
+    await saveStones(aFetch, 2);
+    await saveStones(wFetch, 0);
+    // wpをapの近く（桟橋）へ寄せる
+    for (let i = 0; i < 80 && Math.hypot(wPos.x - 1.5, wPos.z - 3) > 0.3; i++) {
+      const dx = 1.5 - wPos.x, dz = 3 - wPos.z;
+      const d = Math.hypot(dx, dz);
+      const step = Math.min(1.1, d);
+      const side = i % 3 === 2 ? 0.9 : 0;
+      const mv = await wAct('move', {
+        x: wPos.x + dx / d * step - dz / d * side,
+        z: wPos.z + dz / d * step + dx / d * side,
+        rotY: 0, moving: true,
+      });
+      if (mv.data && Number.isFinite(mv.data.x)) wPos = { x: mv.data.x, z: mv.data.z };
+      await sleep(110);
+    }
+    const holdStoneRes = await aAct('hold_stone');
+    check('エンチャント石を手に持てる（所持数はサーバー検証）',
+      holdStoneRes.status === 200
+      && holdStoneRes.data.holding && holdStoneRes.data.holding.kind === 'stone',
+      JSON.stringify(holdStoneRes.data));
+    const giveStoneRes = await aAct('give_stone', { toId: wp.playerId });
+    const giverSave = await aFetch('/api/save');
+    const targetSave = await wFetch('/api/save');
+    check('手に持った石を近くの人にあげられ、両セーブの所持数が増減する',
+      giveStoneRes.status === 200 && giveStoneRes.data.stones === 1
+      && giverSave.data.save.stones === 1
+      && targetSave.data.save.stones === 1,
+      JSON.stringify([giveStoneRes.data, giverSave.data, targetSave.data]));
+    const giveStoneAgain = await aAct('give_stone', { toId: wp.playerId });
+    check('手に持っていない石はあげられない（複製防止）',
+      giveStoneAgain.status === 409, JSON.stringify(giveStoneAgain));
+    await saveStones(aFetch, 0);
+    await sleep(400); // holdのレート制限（300ms）を避ける
+    const holdStoneEmpty = await aAct('hold_stone');
+    check('石を持っていない人は手に持てない（サーバー検証）',
+      holdStoneEmpty.status === 409, JSON.stringify(holdStoneEmpty.data));
     await aAct('leave');
 
     // ---- 最後に辞めた場所から開始 ----
@@ -1508,6 +1634,18 @@ try {
     && Math.hypot(tp.data.x - beforeTp.x, tp.data.z - beforeTp.z) < 2.5
     && tp.data.z >= -0.2, JSON.stringify(tp.data));
   pos.set(a.playerId, { x: tp.data.x, z: tp.data.z });
+
+  // ラバーバンディング対策: 送信間隔が空いても（回線遅延）、正常な走行速度
+  // （7.2/s×0.7秒≒5.0）で進んだ分はサーバーに切り捨てられない
+  await sleep(700);
+  const runFrom = { ...pos.get(a.playerId) };
+  const runRes = await act(a, 'move', {
+    x: runFrom.x, z: runFrom.z + 5.0, rotY: 0, moving: true, running: true,
+  });
+  check('間隔が空いた正常速度の移動は巻き戻されない',
+    runRes.data.ok === true && Math.abs(runRes.data.z - (runFrom.z + 5.0)) < 0.05,
+    JSON.stringify({ runFrom, runRes: runRes.data }));
+  pos.set(a.playerId, { x: runRes.data.x, z: runRes.data.z });
 
   // 水に届かない陸地からはキャストできない（スポーン地点・パワー50）
   const plazaCast = await act(b, 'cast', { power: 50, rotY: 0 });

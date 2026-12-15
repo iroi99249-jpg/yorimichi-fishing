@@ -590,6 +590,18 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     max-width: 92vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   #givebtn.show { display: block; }
+  /* オート釣り（運営付与された人だけ。水辺で表示） */
+  #autobtn {
+    position: fixed; left: calc(14px + env(safe-area-inset-left));
+    bottom: calc(148px + env(safe-area-inset-bottom)); z-index: 24;
+    display: none; cursor: pointer; font-family: inherit;
+    background: rgba(10,14,20,0.78); color: #ffffff; font-size: 15px; font-weight: 900;
+    padding: 11px 18px; border-radius: 999px;
+    border: 2px solid rgba(85,214,245,0.85);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+  }
+  #autobtn.show { display: block; }
+  #autobtn.on { background: #55D6F5; color: #0b2b38; }
   /* 管理者Fly中の上昇／下降ボタン（スマホ用。PCはSpace/Cでも可） */
   .flybtn {
     position: fixed; right: calc(14px + env(safe-area-inset-right)); z-index: 24;
@@ -612,6 +624,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     #deepbtn { bottom: calc(316px + env(safe-area-inset-bottom)); padding: 11px 18px; }
     #altarbtn { bottom: calc(376px + env(safe-area-inset-bottom)); padding: 11px 18px; }
     #givebtn { bottom: calc(324px + env(safe-area-inset-bottom)); }
+    #autobtn { bottom: calc(316px + env(safe-area-inset-bottom)); padding: 10px 16px; }
   }
   /* 行き先選択パネル */
   .saildest {
@@ -859,6 +872,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 <button id="deepbtn">🌀 潜る</button>
 <button id="altarbtn">✨ 祭壇</button>
 <button id="givebtn">🎁 あげる</button>
+<button id="autobtn">🤖 オート釣り</button>
 <button class="flybtn" id="flyupbtn" title="上昇（Space）" aria-label="上昇">⬆</button>
 <button class="flybtn" id="flydownbtn" title="下降（C）" aria-label="下降">⬇</button>
 <div id="levelup" class="glass"></div>
@@ -1086,6 +1100,14 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
       <select class="admininput" id="admintpplayer" aria-label="TP先のプレイヤー"></select>
       <button class="shopbtn" id="admintpplayerbtn">TPする</button>
     </div>
+    <div class="sectiontitle">🤖 オート釣り付与<span class="note">付与した人だけオート釣りが使える。レア以上の魚はほぼ出ず、バッグ満杯で止まる。剥奪すると実行中でも止まる</span></div>
+    <div class="adminrow">
+      <label for="adminautoplayer">対象</label>
+      <select class="admininput" id="adminautoplayer" aria-label="オート釣り付与の対象"></select>
+      <button class="shopbtn" id="adminautograntbtn">付与する</button>
+      <button class="shopbtn ghost" id="adminautorevokebtn">剥奪する</button>
+    </div>
+    <p class="adminnote" id="adminautonow">付与中：なし</p>
     <button class="bigbtn closebtn" data-close="adminoverlay">閉じる</button>
   </div>
 </div>
@@ -2013,7 +2035,7 @@ async function refreshWallet() {
     if (res.ok && data && data.ok) {
       applyWallet(data);
       // 手に持っていた魚がバッグから消えていたら（売った等）手持ちを解除
-      if (myHolding && myHolding.fish.id
+      if (myHolding && myHolding.fish && myHolding.fish.id
           && !bagNow().some((f) => f.id === myHolding.fish.id)) {
         myHolding = null;
         action('unhold_fish');
@@ -2421,6 +2443,7 @@ function setMuted(v) {
   syncSettingsUi();
 }
 $('settingsbtn').addEventListener('click', () => {
+  if (typeof stopAutoFishing === 'function') stopAutoFishing();
   unlockAudio();
   syncSettingsUi();
   syncReturnPlazaBtn(); // ゲーム状態側で定義（関数宣言なので後方定義でも呼べる）
@@ -3193,9 +3216,24 @@ function updateAvatarProfile(av, rodId, level, enchantLevel) {
   }
 }
 // 手に持った魚の表示（左手に魚モデルを付ける。他プレイヤーにも見える）
+function buildStoneModel() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshPhongMaterial({
+    color: 0x8a4dff, emissive: 0x4a1a9a, shininess: 90, flatShading: true,
+  });
+  const main = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), mat);
+  main.scale.y = 1.7;
+  const sub = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), mat);
+  sub.position.set(0.16, -0.1, 0.05);
+  sub.scale.y = 1.6;
+  sub.rotation.z = 0.5;
+  g.add(main, sub);
+  return g;
+}
 function setAvatarHolding(av, holding) {
   const key = holding
-    ? `${holding.name}|${holding.mutation || ''}|${holding.size}` : '';
+    ? (holding.kind === 'stone' ? 'stone'
+      : `${holding.name}|${holding.mutation || ''}|${holding.size}`) : '';
   if (av.heldKey === key) return;
   av.heldKey = key;
   if (av.heldGroup) {
@@ -3204,6 +3242,14 @@ function setAvatarHolding(av, holding) {
     av.heldGroup = null;
   }
   if (!holding) return;
+  if (holding.kind === 'stone') {
+    const model = buildStoneModel();
+    model.position.set(0, -0.72, -0.2);
+    model.rotation.set(0.2, 0.4, 0.1);
+    av.armL.add(model);
+    av.heldGroup = model;
+    return;
+  }
   const model = buildFishModel(holding);
   // 手持ちサイズに圧縮（大物でもアバターより大きくならない）
   const sc = Math.min(model.scale.x * 0.5, 0.62);
@@ -3285,7 +3331,8 @@ function createAvatar(player) {
   nameSpr.position.y = 2.62;
   group.add(nameSpr);
   // 「！」とスタンプ
-  const bang = textSprite('！', { size: 64, color: '#FFD166', bg: null, worldH: 0.85 });
+  const bang = textSprite('！', { size: 64, color: '#ffffff', bg: null, worldH: 0.85 });
+  bang.material.color.set('#FFD166');
   bang.position.y = 3.25; bang.visible = false;
   group.add(bang);
   group.position.set(player.x, GROUND_Y, player.z ?? 8.5);
@@ -3324,7 +3371,7 @@ function createAvatar(player) {
     walkPhase: Math.random() * 10, speedSm: 0,
     state: player.state || 'idle',
     bobberTarget: player.bobber || null, castAnim: null,
-    stampSpr: null, stampUntil: 0, phase: Math.random() * 10,
+    stampSpr: null, stampUntil: 0, phase: Math.random() * 10, bangTier: 0,
     reelStart: 0,
     rodId: player.rodId || 'wood', level: player.level || 1,
     enchantLevel: player.enchantLevel || 0,
@@ -3662,7 +3709,11 @@ const onBoat = () => !!(myBoat || myRiding);
 let myPos = { x: 0, z: 8.5 };
 let myRotY = 0, myTargetRotY = 0;
 let myMoving = false, myRunning = false;
-let myHolding = null; // 手に持っている魚 {fish}（バッグの魚への参照）
+let myHolding = null; // 手に持っているもの {fish}（バッグの魚への参照）または {stone:true}
+// オート釣り（運営付与制。付与状態の正本はサーバー）
+let autoGranted = false;
+let autoFishing = false;
+let autoTimer = null;
 let reel = null; // リールバー: {power, minReelMs, startedAt, progress, zonePos, zoneWidth, fishPos, fishVel, nextTurnAt, holding, heavy, resilience, done}
 let charging = null; // キャストパワー溜め中 {startedAt}
 let shakeTimer = null; // Shakeボタン出現タイマー
@@ -3678,6 +3729,10 @@ const leftIds = new Map();
 let kickedOut = false;
 let lastMoveSent = 0, lastSentPos = { x: 0, z: 8.5 }, lastSentMoving = false;
 let moveInFlight = false;
+// サーバー位置とのズレ補正（即座に巻き戻さず、数フレームかけて滑らかに寄せる）
+let posCorrection = null; // {dx, dz}
+let boatCorrection = null;
+let flyCorrection = 0;
 const keys = new Set();
 const joy = { active: false, id: null, x: 0, y: 0, mag: 0 };
 let lastSentRotY = 0;
@@ -3901,6 +3956,7 @@ async function sendHeartbeat() {
       }
     }
     if (Number.isFinite(data.count)) updatePeople(data.count);
+    if (typeof data.autoGranted === 'boolean') setAutoGranted(data.autoGranted);
   }
 }
 
@@ -3975,6 +4031,9 @@ async function join(name) {
   if (camFocus) camFocus.set(myPos.x, GROUND_Y + 1.6, myPos.z);
   joined = true;
   kickedOut = false;
+  stopAutoFishing();
+  autoGranted = data.autoGranted === true;
+  syncAutoBtn();
   syncAdminBtn();
   spectator = false;
   flying = false;
@@ -3991,6 +4050,7 @@ async function join(name) {
 function handleKicked(message) {
   kickedOut = true;
   joined = false;
+  stopAutoFishing();
   syncAdminBtn();
   clearTimeout(reconnectTimer);
   clearInterval(heartbeatTimer);
@@ -4054,6 +4114,21 @@ function connectEvents() {
     if (!d.replaced) addFeed(`${d.name} が帰ったよ`, '#9fb6c4');
   });
   on('kicked', (d) => handleKicked(d.message));
+  on('autogrant', (d) => {
+    setAutoGranted(d.granted === true);
+    setHint(d.granted
+      ? '🤖 運営からオート釣りが付与されたよ！水辺で使える'
+      : '🤖 オート釣りの付与が解除された');
+  });
+  on('stone_gift', (d) => {
+    if (Number.isFinite(d.stones)) save.stones = Math.max(0, Math.floor(d.stones));
+    else save.stones += 1;
+    persist();
+    updateChips();
+    addFeed(`✨ ${d.fromName} からエンチャント石をもらった！`, '#B197FC');
+    setHint(`✨ ${d.fromName} からエンチャント石をもらった！（所持 ×${save.stones}）`);
+    sfx.catch();
+  });
   on('move', (d) => {
     const av = avatars.get(d.id);
     if (av && d.id !== me.playerId) {
@@ -4168,6 +4243,8 @@ function connectEvents() {
     const av = avatars.get(d.id);
     if (av) {
       av.state = 'bite';
+      av.bangTier = Math.max(0, Math.min(6, d.tier | 0));
+      av.bang.material.color.set(BANG_TIER_COLORS[av.bangTier]);
       av.bang.visible = true;
       if (av.bobberTarget) spawnSplash(av.bobberTarget.x, av.bobberTarget.z, 18, 1.2, av.bobberTarget.y);
     }
@@ -4177,6 +4254,11 @@ function connectEvents() {
       sfx.bite();
       updateActionBtn();
       setHint('いまだ！合わせる！');
+      if (autoFishing) {
+        // オートの合わせは少し遅れて（人間より反応は遅め）
+        setTimeout(() => { if (autoFishing && myState === 'bite') doHook(); },
+          300 + Math.random() * 400);
+      }
       if (navigator.vibrate) navigator.vibrate(60);
     }
   });
@@ -4195,6 +4277,7 @@ function connectEvents() {
       endReel();
       myState = 'idle';
       updateActionBtn();
+      if (autoFishing) scheduleAutoCast(1100);
     }
   });
   on('catch', (d) => {
@@ -4327,7 +4410,7 @@ async function releaseCast() {
   $('powerwrap').classList.remove('show');
   await doCast(power);
 }
-async function doCast(power) {
+async function doCast(power, auto = false) {
   if (myState !== 'idle') return;
   if (!canCastHere()) {
     setHint('水の近くで、水に向かって投げよう（海でもため池でもOK）');
@@ -4341,7 +4424,7 @@ async function doCast(power) {
   setHint(power >= 75 ? '遠投！レア魚の気配…Shakeでアタリを早めよう'
     : '魚影が寄ってくるのを待って…Shakeでアタリを早めよう');
    const { status, data} = await action('cast', {
-rodId: save.rodId, baitId, power, level: save.level,
+rodId: save.rodId, baitId, power, level: save.level, auto: auto === true,
 enchant: enchantOf(save.rodId), // {id,tier} or null（サーバーがカタログ検証）
     rotY: Math.round(myRotY * 1000) / 1000,
   });
@@ -4349,6 +4432,7 @@ enchant: enchantOf(save.rodId), // {id,tier} or null（サーバーがカタロ�
     myState = 'idle';
     updateActionBtn();
     setHint(data.error || '投げられなかった。もう一度どうぞ');
+    if (auto) stopAutoFishing();
     return;
   }
   myHolding = null; // 釣り始めると手に持つのをやめる
@@ -4373,6 +4457,12 @@ function scheduleShake() {
 }
 function showShake() {
   if (myState !== 'waiting') return;
+  if (autoFishing) {
+    // オート中はShakeも自動で押す（少し遅れて適度に）
+    shakeTimer = setTimeout(() => { if (autoFishing) doShake(); },
+      350 + Math.random() * 500);
+    return;
+  }
   const btn = $('shakebtn');
   btn.style.left = (18 + Math.random() * 58) + 'vw';
   btn.style.top = (24 + Math.random() * 34) + 'vh';
@@ -4396,6 +4486,74 @@ async function doShake() {
   await action('shake');
   if (myState === 'waiting') scheduleShake();
 }
+
+// ---- オート釣り（運営付与された人だけ。レア以上はほぼ出ず、
+// バッグ満杯で停止。自動売却はしない） ----
+const BANG_TIER_COLORS = ['#ffffff', '#8CE99A', '#55D6F5', '#B197FC',
+  '#FFD166', '#FF6B81', '#ffffff']; // シークレット(6)は虹色アニメーション
+function setAutoGranted(granted) {
+  const was = autoGranted;
+  autoGranted = granted === true;
+  if (!autoGranted && autoFishing) stopAutoFishing();
+  if (was !== autoGranted) syncAutoBtn();
+}
+function syncAutoBtn() {
+  const btn = $('autobtn');
+  if (!btn) return;
+  const show = autoGranted && joined && !spectator && !flying && !onBoat()
+    && (autoFishing || (myState === 'idle' && !charging && canCastHere()));
+  btn.classList.toggle('show', show);
+  btn.classList.toggle('on', autoFishing);
+  btn.textContent = autoFishing ? '🤖 オート釣り中（停止）' : '🤖 オート釣り';
+}
+function stopAutoFishing() {
+  if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+  if (!autoFishing) return;
+  autoFishing = false;
+  if (reel) reel.holding = false;
+  syncAutoBtn();
+  updateActionBtn();
+}
+function startAutoFishing() {
+  if (!autoGranted) { setHint('オート釣りは運営の付与が必要だよ'); return; }
+  if (bagNow().length >= BAG_MAX) {
+    setHint(`🎒 バッグが満杯（${BAG_MAX}/${BAG_MAX}）だよ。先に商人に売ろう`);
+    return;
+  }
+  if (!canCastHere()) { setHint('水辺でオート釣りを開始してね'); return; }
+  autoFishing = true;
+  syncAutoBtn();
+  setHint('🤖 オート釣り開始！レア以上の魚はほぼ出ないよ（バッグ満杯で停止）');
+  scheduleAutoCast(350);
+}
+function scheduleAutoCast(delayMs) {
+  if (autoTimer) clearTimeout(autoTimer);
+  autoTimer = setTimeout(() => {
+    autoTimer = null;
+    if (!autoFishing || !joined) return;
+    if (anyOverlayOpen() || spectator || flying || onBoat()) { stopAutoFishing(); return; }
+    if (bagNow().length >= BAG_MAX) {
+      stopAutoFishing();
+      setHint(`🎒 バッグが満杯（${BAG_MAX}/${BAG_MAX}）なのでオート釣りを止めたよ。商人に売ろう`);
+      return;
+    }
+    if (myState !== 'idle' || charging) { scheduleAutoCast(900); return; }
+    if (!canCastHere()) {
+      stopAutoFishing();
+      setHint('🤖 水辺から離れたのでオート釣りを止めたよ');
+      return;
+    }
+    doCast(50 + Math.round(Math.random() * 20), true); // 中程度のパワー
+  }, delayMs);
+}
+$('autobtn').addEventListener('click', () => {
+  if (autoFishing) {
+    stopAutoFishing();
+    setHint('🤖 オート釣りを止めたよ');
+  } else {
+    startAutoFishing();
+  }
+});
 
 // リール難易度（レアリティ別）: decay=外れ時の進捗減少/秒、speed=魚の速さ、
 // turnMin/Max=方向転換間隔ms。魚はバーを避けて逃げる向きに転換しやすい。
@@ -4499,6 +4657,15 @@ function onMyCatch(fish) {
     bagNote = '🎒 バッグが満杯で逃がした…（図鑑には記録）';
   }
   const leveled = gainXp(fish.xp || 5);
+  if (autoFishing) {
+    const bagCount = Number.isFinite(fish.bagCount) ? fish.bagCount : bagNow().length;
+    if (bagCount >= BAG_MAX) {
+      stopAutoFishing();
+      setTimeout(() => setHint(`🎒 バッグが満杯（${BAG_MAX}/${BAG_MAX}）なのでオート釣りを止めたよ。商人に売ろう`), 50);
+    } else {
+      scheduleAutoCast(1300);
+    }
+  }
   if (fish.enchantStone) {
     save.stones += 1;
     bagNote += `／✨ エンチャント石を手に入れた！（×${save.stones}）`;
@@ -4706,8 +4873,8 @@ function updateCompass(now) {
   });
 }
 
-function openBook() { renderBook(); $('bookoverlay').classList.remove('hidden'); }
-function openHelp() { $('helpoverlay').classList.remove('hidden'); }
+function openBook() { stopAutoFishing(); renderBook(); $('bookoverlay').classList.remove('hidden'); }
+function openHelp() { stopAutoFishing(); $('helpoverlay').classList.remove('hidden'); }
 
 // ---- 管理者パネル（管理者のみ。判定の正本はサーバー側） ----
 // ボタン自体を管理者以外には出さず、APIもサーバーが403で守る。
@@ -4826,8 +4993,26 @@ function adminFishSpec() {
     size: Number($('adminsize').value) || def.maxCm,
   };
 }
+function renderAdminAutoPlayers(players) {
+  const sel = $('adminautoplayer');
+  if (!sel || !Array.isArray(players)) return;
+  const prev = sel.value;
+  sel.innerHTML = '';
+  for (const pl of players) {
+    const opt = document.createElement('option');
+    opt.value = pl.playerId;
+    opt.textContent = `${pl.name}（Lv${pl.level || 1}）${pl.isSelf ? '（自分）' : ''}`
+      + (pl.autoGranted ? ' 🤖付与中' : '');
+    sel.appendChild(opt);
+  }
+  if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+  const granted = players.filter((pl) => pl.autoGranted).map((pl) => pl.name);
+  $('adminautonow').textContent = granted.length
+    ? `付与中：${granted.join('、')}` : '付与中：なし';
+}
 async function openAdminPanel() {
   if (!me || !me.isAdmin) return;
+  stopAutoFishing();
   adminMsg('');
   $('adminlevel').value = save.level;
   $('adminxp').value = save.xp;
@@ -4848,11 +5033,27 @@ async function openAdminPanel() {
         updateChips();
       }
       renderAdminTpLists();
+      renderAdminAutoPlayers(data.players);
       syncAdminTexts();
     }
   } catch (_) { /* 固定状態が取れなくてもパネルは使える */ }
 }
 $('adminbtn').addEventListener('click', openAdminPanel);
+async function adminAutoGrant(granted) {
+  const playerId = $('adminautoplayer').value;
+  if (!playerId) { adminMsg('対象を選んでね'); return; }
+  try {
+    const data = await adminApi('/api/admin/panel/auto-grant', { playerId, granted });
+    renderAdminAutoPlayers(data.players);
+    adminMsg(granted
+      ? `🤖 ${data.name} にオート釣りを付与したよ`
+      : `🤖 ${data.name} のオート釣り付与を解除したよ`);
+  } catch (err) {
+    adminMsg(err.message || '失敗しました');
+  }
+}
+$('adminautograntbtn').addEventListener('click', () => adminAutoGrant(true));
+$('adminautorevokebtn').addEventListener('click', () => adminAutoGrant(false));
 $('adminfishsearch').addEventListener('input', renderAdminFish);
 $('adminfishlist').addEventListener('change', syncAdminSize);
 $('adminsize').addEventListener('input', syncAdminSize);
@@ -5060,6 +5261,7 @@ function showStamp(id, stamp) {
 let pressHeld = false;
 function pressDown(source) {
   if (!joined || spectator || flying) return;
+  if (autoFishing) stopAutoFishing(); // 手動操作したらオート停止
   if (myState === 'idle') startCharge();
   else if (myState === 'waiting') {
     if (source === 'space') doShake(); // SpaceはShake
@@ -5120,6 +5322,7 @@ function bindInput() {
     if (MOVE_KEYS.includes(e.code)) {
       if (e.code.startsWith('Arrow')) e.preventDefault();
       keys.add(e.code);
+      if (autoFishing && !chatFocused && !anyOverlayOpen()) stopAutoFishing();
     }
   });
   window.addEventListener('keyup', (e) => {
@@ -5163,6 +5366,7 @@ function bindInput() {
   };
   joyEl.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (autoFishing) stopAutoFishing();
     joy.active = true; joy.id = e.pointerId;
     joyEl.setPointerCapture(e.pointerId);
     joyUpdate(e);
@@ -5904,11 +6108,56 @@ async function unholdFish() {
   if (status === 200 && data.ok) {
     myHolding = null;
     renderBag();
-    $('bagmsg').textContent = '魚をバッグに戻したよ';
+    $('bagmsg').textContent = '手に持つのをやめたよ';
   }
+}
+async function flushSaveForStone() {
+  // 石の所持数はサーバーがセーブで検証するので、先にクラウド保存を送る
+  if (!account.user) return;
+  for (let i = 0; i < 40 && cloudSaveInFlight; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if (cloudSaveDirty) await flushCloudSave();
+}
+async function holdStone() {
+  if (myState !== 'idle' || onBoat() || spectator) {
+    $('bagmsg').textContent = 'いまは手に持てないよ（釣り中・船の上は不可）';
+    return;
+  }
+  if (save.stones < 1) {
+    $('bagmsg').textContent = 'エンチャント石を持っていないよ';
+    return;
+  }
+  await flushSaveForStone();
+  const { status, data } = await action('hold_stone');
+  if (status !== 200 || !data.ok) {
+    $('bagmsg').textContent = data.error || '手に持てなかった';
+    return;
+  }
+  myHolding = { stone: true };
+  renderBag();
+  $('bagmsg').textContent = '✋ エンチャント石を手に持った！近くの人にあげられるよ';
+}
+async function giveStone() {
+  const near = nearestPlayer(4.5);
+  if (!near) { setHint('あげたい人の近くへ行こう'); return; }
+  await flushSaveForStone();
+  const { status, data } = await action('give_stone', { toId: near.av.id });
+  if (status !== 200 || !data.ok) {
+    setHint(data.error || 'あげられなかった');
+    return;
+  }
+  if (Number.isFinite(data.stones)) save.stones = Math.max(0, Math.floor(data.stones));
+  else save.stones = Math.max(0, save.stones - 1);
+  myHolding = null;
+  persist();
+  updateChips();
+  sfx.catch();
+  setHint(`🎁 ${data.toName} にエンチャント石をあげた！（残り ×${save.stones}）`);
 }
 async function giveFish() {
   if (!myHolding) return;
+  if (myHolding.stone) { giveStone(); return; }
   const near = nearestPlayer(4.5);
   if (!near) { setHint('あげたい人の近くへ行こう'); return; }
   const fish = myHolding.fish;
@@ -6274,6 +6523,7 @@ function selectBoat(boat, msg) {
 }
 
 function openBag() {
+  stopAutoFishing();
   renderBag();
   $('bagoverlay').classList.remove('hidden');
 }
@@ -6290,12 +6540,19 @@ function renderBag() {
 
   // アイテム（エンチャント石。釣りでまれに入手、売却不可）
   box.appendChild(sectionTitle('✨ アイテム', ''));
+  const holdingStone = !!(myHolding && myHolding.stone);
   box.appendChild(makeCard({
     icon: '✨',
     nameNodes: [document.createTextNode('エンチャント石')],
-    sub: '竿のエンチャントに使う石。釣りでまれに手に入る（売却不可）',
+    sub: '竿のエンチャントに使う石。釣りでまれに手に入る（売却不可）。手に持つと近くの人にあげられるよ',
     chips: [['所持', `×${save.stones}`]],
-    action: null,
+    action: holdingStone ? {
+      label: '✋ 持つのをやめる', cls: 'ghost',
+      onClick: () => unholdFish(),
+    } : save.stones > 0 ? {
+      label: '✋ 手に持つ',
+      onClick: () => holdStone(),
+    } : { label: '在庫なし', disabled: true, cls: 'ghost', reason: '釣りでまれに手に入るよ' },
   }));
 
   // 竿（装備とエンチャント状態）
@@ -6421,6 +6678,15 @@ function updateReel(dt, now) {
   reel.fishPos += reel.fishVel * dt;
   if (reel.fishPos < 0.03) { reel.fishPos = 0.03; reel.fishVel = Math.abs(reel.fishVel); }
   if (reel.fishPos > 0.97) { reel.fishPos = 0.97; reel.fishVel = -Math.abs(reel.fishVel); }
+  // オート釣りのリール操作：魚を追うが反応が遅く狙いもずれる
+  // （人間より下手めで、高レアほど逃げやすい）
+  if (autoFishing) {
+    if (!reel.autoNextAt || now >= reel.autoNextAt) {
+      reel.autoNextAt = now + 160 + Math.random() * 150;
+      const desired = reel.fishPos + (Math.random() - 0.5) * 0.14;
+      reel.holding = reel.zonePos < desired;
+    }
+  }
   // 白ゾーン: 長押しで右、離すと左。加減速で滑らかに反転する
   const zoneTarget = (reel.holding ? 1 : -1) * 0.68;
   const accel = 3.6 * dt;
@@ -6669,6 +6935,30 @@ function animateFrame() {
     myTargetRotY = camYaw;
   }
   myRotY = angleLerp(myRotY, myTargetRotY, Math.min(1, dt * 11));
+  // 位置補正を滑らかに適用（カクッと戻らないように）
+  if (posCorrection) {
+    const k = Math.min(1, dt * 4);
+    myPos.x += posCorrection.dx * k;
+    myPos.z += posCorrection.dz * k;
+    posCorrection.dx *= (1 - k);
+    posCorrection.dz *= (1 - k);
+    if (Math.hypot(posCorrection.dx, posCorrection.dz) < 0.02) posCorrection = null;
+  }
+  if (boatCorrection && myBoat) {
+    const k = Math.min(1, dt * 3);
+    myBoat.x += boatCorrection.dx * k;
+    myBoat.z += boatCorrection.dz * k;
+    myPos = { x: myBoat.x, z: myBoat.z };
+    boatCorrection.dx *= (1 - k);
+    boatCorrection.dz *= (1 - k);
+    if (Math.hypot(boatCorrection.dx, boatCorrection.dz) < 0.03) boatCorrection = null;
+  }
+  if (flyCorrection) {
+    const k = Math.min(1, dt * 4);
+    myFlyY += flyCorrection * k;
+    flyCorrection *= (1 - k);
+    if (Math.abs(flyCorrection) < 0.02) flyCorrection = 0;
+  }
   if (joined) {
     const myAv = avatars.get(me.playerId);
     if (myAv) {
@@ -6708,10 +6998,18 @@ function animateFrame() {
           rotY: Math.round(myBoat.rotY * 1000) / 1000,
           moving: myMoving,
         }).then(({ data }) => {
-          if (myBoat && data && data.ok
-              && Math.hypot(data.x - myBoat.x, data.z - myBoat.z) > 2.5) {
-            myBoat.x = data.x; myBoat.z = data.z; myBoat.rotY = data.rotY;
-            myPos = { x: data.x, z: data.z };
+          // dropped（レート制限で落とした古い座標）では補正しない。
+          // ズレが小さいときは無視し、大きいときも滑らかに寄せる
+          if (myBoat && data && data.ok && !data.dropped
+              && Number.isFinite(data.x)) {
+            const drift = Math.hypot(data.x - myBoat.x, data.z - myBoat.z);
+            if (drift > 12) {
+              myBoat.x = data.x; myBoat.z = data.z; myBoat.rotY = data.rotY;
+              myPos = { x: data.x, z: data.z };
+              boatCorrection = null;
+            } else if (drift > 2.5) {
+              boatCorrection = { dx: data.x - myBoat.x, dz: data.z - myBoat.z };
+            }
           }
         }).catch(() => {}).finally(() => { moveInFlight = false; });
       } else if (myRiding) {
@@ -6727,14 +7025,23 @@ function animateFrame() {
           enchantLevel: enchantGlowOf(save.rodId),
           bagCount: bagNow().length,
         }).then(({ data }) => {
-          // サーバーの当たり判定で押し戻されていたら位置を合わせる
-          if (!onBoat() && data && data.ok && Number.isFinite(data.x)
-              && Math.hypot(data.x - myPos.x, data.z - myPos.z) > 1.2) {
-            myPos = { x: data.x, z: data.z };
+          // サーバーの当たり判定で押し戻されていたら位置を合わせる。
+          // dropped（古い座標）では補正せず、小さいズレは無視し、
+          // 大きいズレも即座に巻き戻さず滑らかに寄せる
+          if (!onBoat() && data && data.ok && !data.dropped
+              && Number.isFinite(data.x)) {
+            const drift = Math.hypot(data.x - myPos.x, data.z - myPos.z);
+            if (drift > 8) {
+              myPos = { x: data.x, z: data.z };
+              posCorrection = null;
+            } else if (drift > 1.2) {
+              posCorrection = { dx: data.x - myPos.x, dz: data.z - myPos.z };
+            }
           }
-          if (flying && data && data.ok && Number.isFinite(data.flyY)
+          if (flying && data && data.ok && !data.dropped
+              && Number.isFinite(data.flyY)
               && Math.abs(data.flyY - myFlyY) > 2.5) {
-            myFlyY = data.flyY;
+            flyCorrection = data.flyY - myFlyY;
           }
         }).catch(() => {}).finally(() => { moveInFlight = false; });
       }
@@ -6864,7 +7171,13 @@ function animateFrame() {
       pos.needsUpdate = true;
     }
     if (av.state !== 'bite') av.bang.visible = false;
-    else av.bang.position.y = 3.25 + Math.sin(t * 10) * 0.09;
+    else {
+      av.bang.position.y = 3.25 + Math.sin(t * 10) * 0.09;
+      // シークレットのアタリ「！」は虹色に回る
+      if (av.bangTier >= 6) {
+        av.bang.material.color.setHSL((t * 0.9) % 1, 0.9, 0.65);
+      }
+    }
     if (av.stampSpr && now > av.stampUntil) {
       av.group.remove(av.stampSpr);
       disposeObject(av.stampSpr);
@@ -6950,10 +7263,12 @@ function animateFrame() {
   const giveNear = (myHolding && joined && !spectator && !flying && myState === 'idle'
     && !onBoat() && !charging) ? nearestPlayer(4.5) : null;
   if (giveNear) {
-    $('givebtn').textContent =
-      `🎁 ${giveNear.av.name}に${mutationLabel(myHolding.fish)}${myHolding.fish.name}をあげる`;
+    $('givebtn').textContent = myHolding.stone
+      ? `🎁 ${giveNear.av.name}にエンチャント石をあげる`
+      : `🎁 ${giveNear.av.name}に${mutationLabel(myHolding.fish)}${myHolding.fish.name}をあげる`;
   }
   $('givebtn').classList.toggle('show', !!giveNear);
+  syncAutoBtn();
 
   if (spectator && joined) {
     // 管理者スペクテーター：自由飛行カメラ（アバターは他者から不可視）
