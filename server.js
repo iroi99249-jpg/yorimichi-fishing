@@ -4521,12 +4521,12 @@ const server = http.createServer(async (req, res) => {
           });
         }
         const now = Date.now();
-        // dt上限は1秒。クライアントは移動送信の応答を待ってから次を送るため、
+        // dt上限は2秒。クライアントは移動送信の応答を待ってから次を送るため、
         // 回線・Renderの遅延で送信間隔が伸びると、旧上限0.35秒では正常な
         // 移動でも距離が切り捨てられ、位置が定期的に巻き戻っていた
         // （ラバーバンディング）。速度上限自体は維持するので、経過時間に
         // 比例した分しか進めず、テレポート防止はそのまま効く。
-        const dt = Math.max(0.05, Math.min(1.0, (now - p.lastMoveAt) / 1000));
+        const dt = Math.max(0.05, Math.min(2.0, (now - p.lastMoveAt) / 1000));
         if (p.flying) {
           // Fly中：歩行範囲・障害物・斜面は無視できるが、水平速度・
           // 上昇速度・浮上高さ・ワールド境界はサーバーで上限を掛ける
@@ -4701,12 +4701,12 @@ const server = http.createServer(async (req, res) => {
           });
         }
         const now = Date.now();
-        // dt上限は1秒。クライアントは移動送信の応答を待ってから次を送るため、
+        // dt上限は2秒。クライアントは移動送信の応答を待ってから次を送るため、
         // 回線・Renderの遅延で送信間隔が伸びると、旧上限0.35秒では正常な
         // 移動でも距離が切り捨てられ、位置が定期的に巻き戻っていた
         // （ラバーバンディング）。速度上限自体は維持するので、経過時間に
         // 比例した分しか進めず、テレポート防止はそのまま効く。
-        const dt = Math.max(0.05, Math.min(1.0, (now - p.lastMoveAt) / 1000));
+        const dt = Math.max(0.05, Math.min(2.0, (now - p.lastMoveAt) / 1000));
         let dx = x - p.boat.x;
         let dz = z - p.boat.z;
         const dist = Math.hypot(dx, dz);

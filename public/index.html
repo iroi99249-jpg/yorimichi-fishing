@@ -3188,21 +3188,39 @@ function buildIslandDecor(isl, parent) {
     }
     return matCache.get(k);
   };
-  const B = (c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide });
+  const basicCache = new Map();
+  const B = (c) => {
+    if (!basicCache.has(c)) {
+      basicCache.set(c, new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+    }
+    return basicCache.get(c);
+  };
+  // 同じ形のジオメトリは共有してGPUメモリと描画準備を減らす
+  const geoCache = new Map();
+  const shareGeo = (geo) => {
+    const key = geo.type + ':' + JSON.stringify(geo.parameters || {});
+    if (!geoCache.has(key)) geoCache.set(key, geo);
+    return geoCache.get(key);
+  };
   const add = (geo, material, x, y, z, o = {}) => {
-    const mesh = new THREE.Mesh(geo, material);
+    const mesh = new THREE.Mesh(shareGeo(geo), material);
     mesh.position.set(x, y, z);
     if (o.rx) mesh.rotation.x = o.rx;
     if (o.ry) mesh.rotation.y = o.ry;
     if (o.rz) mesh.rotation.z = o.rz;
     if (o.s) mesh.scale.set(o.s[0], o.s[1], o.s[2]);
-    mesh.castShadow = o.shadow !== false;
+    // 小さい散らし装飾は影を落とさない（シャドウマップ描画の削減）
+    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+    const radius = (mesh.geometry.boundingSphere
+      ? mesh.geometry.boundingSphere.radius : 1)
+      * Math.max(mesh.scale.x, mesh.scale.y, mesh.scale.z);
+    mesh.castShadow = o.shadow !== false && radius > 0.55;
     mesh.receiveShadow = true;
     (o.parent || g).add(mesh);
     return mesh;
   };
   const anim = (kind, obj, extra = {}) =>
-    islandAnim.push({ islandId: isl.id, kind, obj, phase: Math.random() * 10, ...extra });
+    islandAnim.push({ islandId: isl.id, ox: isl.ox, oz: isl.oz, kind, obj, phase: Math.random() * 10, ...extra });
   // 決定的な疑似乱数（島ごとに散らし方を変える）
   let seed = [...isl.id].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7);
   const rnd = () => {
@@ -3929,8 +3947,10 @@ function updateWeatherFx(dt, t, deepHere, abyssHere) {
   }
   for (const entry of npcGroups) {
     const g = entry.group;
-    const baseY = GROUND_Y + terrainHeightAt(entry.npc.x, entry.npc.z);
-    g.position.y = baseY + Math.sin(t * 1.7 + g.userData.phase) * 0.035;
+    if (g.userData.baseY === undefined) {
+      g.userData.baseY = GROUND_Y + terrainHeightAt(entry.npc.x, entry.npc.z);
+    }
+    g.position.y = g.userData.baseY + Math.sin(t * 1.7 + g.userData.phase) * 0.035;
     g.rotation.y = Math.sin(t * 0.45 + g.userData.phase) * 0.22;
   }
   return w;
@@ -8539,6 +8559,11 @@ function updateDayNight(deepHere, abyssHere) {
   }
 }
 
+// ボタン文言は変わったときだけ書き換える（毎フレームのDOM更新を避ける）
+function setBtnText(id, text) {
+  const el = $(id);
+  if (el && el.textContent !== text) el.textContent = text;
+}
 function animate() {
   try {
     animateFrame();
@@ -8794,57 +8819,65 @@ function animateFrame() {
       moveInFlight = true;
       if (myBoat) {
         // 操縦位置をサーバーへ（速度上限・海上判定はサーバー検証）。
-        // 大きくずれていたらサーバーの位置へ寄せる
+        // 補正は「送信した位置」とサーバー応答の差分だけを見る。
+        // 応答が届くまでの間に進んだ分まで巻き戻すと、遅延が少し
+        // あるだけで常に戻され続ける（ラバーバンディング）ため。
+        const sentBoatX = Math.round(myBoat.x * 100) / 100;
+        const sentBoatZ = Math.round(myBoat.z * 100) / 100;
         action('boat_move', {
-          x: Math.round(myBoat.x * 100) / 100,
-          z: Math.round(myBoat.z * 100) / 100,
+          x: sentBoatX,
+          z: sentBoatZ,
           rotY: Math.round(myBoat.rotY * 1000) / 1000,
           moving: myMoving,
         }).then(({ data }) => {
-          // dropped（レート制限で落とした古い座標）では補正しない。
-          // ズレが小さいときは無視し、大きいときも滑らかに寄せる
+          // dropped（レート制限で落とした古い座標）では補正しない
           if (myBoat && data && data.ok && !data.dropped
               && Number.isFinite(data.x)) {
-            const drift = Math.hypot(data.x - myBoat.x, data.z - myBoat.z);
+            const dx = data.x - sentBoatX, dz = data.z - sentBoatZ;
+            const drift = Math.hypot(dx, dz);
             if (drift > 12) {
               myBoat.x = data.x; myBoat.z = data.z; myBoat.rotY = data.rotY;
               myPos = { x: data.x, z: data.z };
               boatCorrection = null;
-            } else if (drift > 2.5) {
-              boatCorrection = { dx: data.x - myBoat.x, dz: data.z - myBoat.z };
+            } else if (drift > 0.6) {
+              boatCorrection = { dx, dz };
             }
           }
         }).catch(() => {}).finally(() => { moveInFlight = false; });
       } else if (myRiding) {
         moveInFlight = false; // 同乗者はサーバー側で追従するので送らない
       } else {
+        // 補正は「送信した位置」とサーバー応答の差分だけを見る（船と同じ理由）
+        const sentX = Math.round(myPos.x * 100) / 100;
+        const sentZ = Math.round(myPos.z * 100) / 100;
+        const sentFlyY = Math.round(myFlyY * 100) / 100;
         action('move', {
-          x: Math.round(myPos.x * 100) / 100,
-          z: Math.round(myPos.z * 100) / 100,
-          y: Math.round(myFlyY * 100) / 100, // Fly中の浮上高さ（通常時は0）
+          x: sentX,
+          z: sentZ,
+          y: sentFlyY, // Fly中の浮上高さ（通常時は0）
           rotY: Math.round(myRotY * 1000) / 1000,
           moving: myMoving, running: myRunning,
           rodId: save.rodId, level: save.level, boatId: save.boatId,
           enchantLevel: enchantGlowOf(save.rodId),
           bagCount: bagNow().length,
         }).then(({ data }) => {
-          // サーバーの当たり判定で押し戻されていたら位置を合わせる。
-          // dropped（古い座標）では補正せず、小さいズレは無視し、
-          // 大きいズレも即座に巻き戻さず滑らかに寄せる
+          // サーバーの当たり判定で押し戻されていたら、その差分だけ
+          // 滑らかに寄せる。dropped（古い座標）では補正しない
           if (!onBoat() && data && data.ok && !data.dropped
               && Number.isFinite(data.x)) {
-            const drift = Math.hypot(data.x - myPos.x, data.z - myPos.z);
+            const dx = data.x - sentX, dz = data.z - sentZ;
+            const drift = Math.hypot(dx, dz);
             if (drift > 8) {
               myPos = { x: data.x, z: data.z };
               posCorrection = null;
-            } else if (drift > 1.2) {
-              posCorrection = { dx: data.x - myPos.x, dz: data.z - myPos.z };
+            } else if (drift > 0.35) {
+              posCorrection = { dx, dz };
             }
           }
           if (flying && data && data.ok && !data.dropped
               && Number.isFinite(data.flyY)
-              && Math.abs(data.flyY - myFlyY) > 2.5) {
-            flyCorrection = data.flyY - myFlyY;
+              && Math.abs(data.flyY - sentFlyY) > 1.0) {
+            flyCorrection = data.flyY - sentFlyY;
           }
         }).catch(() => {}).finally(() => { moveInFlight = false; });
       }
@@ -9081,8 +9114,10 @@ function animateFrame() {
     mg.position.y = GROUND_Y + Math.sin(t * 1.7 + mg.userData.phase) * 0.035;
     mg.rotation.y = Math.sin(t * 0.45 + mg.userData.phase) * 0.22;
   }
-  // 島装飾のアニメーション（風車・煙・花びら・電気など）
+  // 島装飾のアニメーション（風車・煙・花びら・電気など）。
+  // 遠い島のものは更新を省く（霧で見えない距離）
   for (const a of islandAnim) {
+    if (camFocus && Math.hypot(a.ox - camFocus.x, a.oz - camFocus.z) > 150) continue;
     if (a.kind === 'spin') a.obj.rotation.z -= dt * a.speed;
     else if (a.kind === 'bobspin') {
       a.obj.position.y = a.baseY + Math.sin(t * 1.6 + a.phase) * 0.35;
@@ -9108,17 +9143,17 @@ function animateFrame() {
   }
   const nearIsl = nearMerchantIsland();
   const nearNpc = nearIsl ? null : nearNpcDef();
-  if (nearIsl) $('talkbtn').textContent = `💬 ${nearIsl.merchant}と話す`;
-  else if (nearNpc) $('talkbtn').textContent = `💬 ${nearNpc.name}と話す`;
+  if (nearIsl) setBtnText('talkbtn', `💬 ${nearIsl.merchant}と話す`);
+  else if (nearNpc) setBtnText('talkbtn', `💬 ${nearNpc.name}と話す`);
   $('talkbtn').classList.toggle('show',
     (!!nearIsl || !!nearNpc) && myState === 'idle' && !charging);
   const dockIsl = nearDockIsland();
   if (onBoat()) {
     const bp = myBoatPos();
     const near = nearestCoastIsland(bp.x, bp.z);
-    $('boatbtn').textContent = near && near.dist <= BOAT_DOCK_DIST
+    setBtnText('boatbtn', near && near.dist <= BOAT_DOCK_DIST
       ? `⛵ ${near.island.name}に降りる`
-      : '⛵ 降りる（島の近くで）';
+      : '⛵ 降りる（島の近くで）');
     $('boatbtn').classList.toggle('show', !charging);
   } else {
     // 同乗ボタンは船着き場に限らず、他の人の船が近くにあればどこでも出す
@@ -9127,11 +9162,11 @@ function animateFrame() {
     if (nearBoats.length) {
       const first = nearBoats[0].av;
       const full = (first.boat.passengers || []).length >= BOAT_MAX_PASSENGERS;
-      $('boatbtn').textContent = dockIsl
+      setBtnText('boatbtn', dockIsl
         ? '⛵ 船に乗る／同乗'
-        : `⛵ ${first.name} の船に乗る${full ? '（満員）' : ''}`;
+        : `⛵ ${first.name} の船に乗る${full ? '（満員）' : ''}`);
     } else if (dockIsl) {
-      $('boatbtn').textContent = save.ownedBoats.length ? '⛵ 船を出す' : '⛵ 船着き場';
+      setBtnText('boatbtn', save.ownedBoats.length ? '⛵ 船を出す' : '⛵ 船着き場');
     }
     $('boatbtn').classList.toggle('show', (!!dockIsl || nearBoats.length > 0) && !charging);
   }
@@ -9140,21 +9175,21 @@ function animateFrame() {
   const inAbyss = joined && !spectator && inAbyssZone(myPos.x, myPos.z);
   const whirlNear = nearWhirlpool();
   const buoyNear = nearAbyssBuoy();
-  $('deepbtn').textContent = (inDeep || inAbyss) ? '🫧 浮上する'
-    : buoyNear ? '🌊 深海へ潜る' : '🌀 潜る';
+  setBtnText('deepbtn', (inDeep || inAbyss) ? '🫧 浮上する'
+    : buoyNear ? '🌊 深海へ潜る' : '🌀 潜る');
   $('deepbtn').classList.toggle('show',
     ((inDeep || inAbyss) && myState === 'idle' && !onBoat())
     || whirlNear || buoyNear);
-  $('altarbtn').textContent = '✨ 祭壇でエンチャント';
+  setBtnText('altarbtn', '✨ 祭壇でエンチャント');
   $('altarbtn').classList.toggle('show',
     inDeep && myState === 'idle' && !onBoat() && nearAltar() && !charging);
   // 魚をあげるボタン（手に持って近くの人がいるときだけ）
   const giveNear = (myHolding && joined && !spectator && !flying && myState === 'idle'
     && !onBoat() && !charging) ? nearestPlayer(4.5) : null;
   if (giveNear) {
-    $('givebtn').textContent = myHolding.stone
+    setBtnText('givebtn', myHolding.stone
       ? `🎁 ${giveNear.av.name}にエンチャント石をあげる`
-      : `🎁 ${giveNear.av.name}に${mutationLabel(myHolding.fish)}${myHolding.fish.name}をあげる`;
+      : `🎁 ${giveNear.av.name}に${mutationLabel(myHolding.fish)}${myHolding.fish.name}をあげる`);
   }
   $('givebtn').classList.toggle('show', !!giveNear);
   syncAutoBtn();
