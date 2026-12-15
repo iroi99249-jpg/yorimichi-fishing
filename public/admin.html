@@ -626,7 +626,7 @@ function renderInspector() {
     ${isPond && pondDefault ? '<p class="hint">既定テーブル使用中です。編集するには「ため池の魚」グループで既定をオフにしてください。</p>' : ''}`;
   } else if (sel.kind === 'shop') {
     const group = (key, label) => `<h4>${label}</h4><div class="shop-group">`
-      + S.catalog[key].map((item) => {
+      + S.catalog[key].filter((item) => item.id !== 'admin').map((item) => { // 管理者限定竿は品揃えに入れない
         const checked = d.shop && d.shop[key] && d.shop[key].includes(item.id);
         return `<label class="shop-item">
           <input type="checkbox" data-shop="${key}" value="${esc(item.id)}" ${checked ? 'checked' : ''}>

@@ -929,8 +929,8 @@ try {
       allFishNames.length === 139
       && new Set(allFishNames).size === allFishNames.length,
       JSON.stringify({ total: allFishNames.length }));
-    check('カタログ配信（竿12・餌10・船9）と島ごとの品揃え',
-      world0.catalog && world0.catalog.rods.length === 12
+    check('カタログ配信（竿13・餌10・船9）と島ごとの品揃え',
+      world0.catalog && world0.catalog.rods.length === 13
       && world0.catalog.baits.length === 10 && world0.catalog.boats.length === 9
       && world0.catalog.rods.some((r) => r.id === 'volcano' && r.price === 15000)
       && world0.catalog.rods.some((r) => r.id === 'ryu' && r.level === 28)
@@ -946,6 +946,10 @@ try {
       && world0.islands.find((i) => i.id === 'ryu').shop.boats.includes('ryuboat')
       && !world0.islands.find((i) => i.id === 'home').shop.boats.includes('jet'),
       JSON.stringify(world0.catalog && world0.islands.map((i) => [i.id, i.shop])));
+    check('管理者限定竿はカタログにあるがどの島の品揃えにも入っていない',
+      world0.catalog.rods.some((r) => r.id === 'admin' && r.price === 0 && r.level === 1 && r.luck === 220)
+      && world0.islands.every((i) => !i.shop.rods.includes('admin')),
+      JSON.stringify(world0.catalog.rods.map((r) => r.id)));
     const subW = subscribe(wp, WALLET_BASE);
     await subW.waitFor((e) => e.event === 'snapshot');
     // 権限なし（一般セッションのみ・秘密なし）は追加拒否

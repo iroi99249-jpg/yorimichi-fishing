@@ -1017,6 +1017,9 @@ const RODS = {
   ice:      { name: '氷の竿',       price: 22000, level: 16, luck: 140, lure: 70, control: 44, resilience: 56, maxKg: 2000, color: '#9fd8f2', emissive: '#2a6b9a', desc: '氷の結晶が瞬く雪原島の竿' },
   sakura:   { name: '桜の竿',       price: 34000, level: 20, luck: 165, lure: 78, control: 48, resilience: 64, maxKg: 3000, color: '#ff8fb8', emissive: '#9a2a5a', desc: '桜色に光るしなやかな竿' },
   ryu:      { name: '竜の竿',       price: 60000, level: 28, luck: 200, lure: 90, control: 55, resilience: 75, maxKg: 5000, color: '#2fbf8f', emissive: '#0a5e42', desc: '竜の力を宿す最強の竿' },
+  // 管理者限定竿：どの島のショップ品揃えにも入れない（購入不可）。
+  // 管理者で入室したクライアントへ自動で所有付与される
+  admin:    { name: '👑 運営の竿',   price: 0,     level: 1,  luck: 220, lure: 95, control: 60, resilience: 85, maxKg: 9999, color: '#ffd700', emissive: '#8a6b08', desc: '運営だけが持てる王冠の竿。釣り上げると演出付き' },
 };
 // 餌カタログ（1個あたりの価格。購入は5個単位）
 const BAITS = {
