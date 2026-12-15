@@ -781,7 +781,7 @@ const $ = (id) => document.getElementById(id);
 // 起動時に GET /api/world で取得し、プレイ中の追加・削除はSSEの
 // worldイベントで受け取って、その場で島を出現・消去する（再読み込み不要）。
 // FALLBACK_WORLD は取得失敗時の組み込み定義（サーバーの組み込み島と同一）。
-const FALLBACK_WORLD = [{"id":"home","name":"よりみち島","icon":"🏝","ox":0,"oz":0,"requiredLevel":1,"merchant":"商人まる","merchantColor":"#2f7d6b","merchantHat":"#ffd166","desc":"はじまりの島。木の竿・竹の竿が買える","shop":{"rods":["wood","bamboo"],"baits":["worm","shrimp"],"boats":["woodboat"]},"theme":{"sand":"#e8d9a0","grass":"#69b96b","path":"#d9c9a3","pierWood":"#9a6b42","pierDark":"#77522f","leaves":["#4e9e57","#5da85f","#74c476"],"leafEmissive":"#000000","lamp":"#ffe9a8","stallRoofs":["#55d6f5","#ff8fa3"],"stallLabels":["魚買取・釣り具","たい焼き"],"flowers":["#ff8fa3","#ffd166","#ffffff","#b197fc"],"rock":"#9aa5ad","glow":false},"fish":[{"name":"長靴","value":5,"weight":8,"minCm":20,"maxCm":30,"rarity":"コモン","weightCoef":8,"color":"#3f6b4f","model":"boot"},{"name":"コハダ","value":12,"weight":10,"minCm":8,"maxCm":15,"rarity":"コモン","weightCoef":12,"color":"#c8d4dc","model":"fish"},{"name":"イワシ","value":15,"weight":22,"minCm":10,"maxCm":20,"rarity":"コモン","weightCoef":14,"color":"#b8c9d4","model":"fish"},{"name":"アジ","value":20,"weight":20,"minCm":15,"maxCm":30,"rarity":"コモン","weightCoef":14,"color":"#8fb6c9","model":"fish"},{"name":"サバ","value":25,"weight":16,"minCm":20,"maxCm":40,"rarity":"アンコモン","weightCoef":15,"color":"#4d7fa8","model":"fish"},{"name":"サンマ","value":32,"weight":8,"minCm":25,"maxCm":35,"rarity":"アンコモン","weightCoef":12,"color":"#7d94a8","model":"long"},{"name":"イカ","value":40,"weight":10,"minCm":20,"maxCm":45,"rarity":"アンコモン","weightCoef":10,"color":"#f2c4ce","model":"squid"},{"name":"カニ","value":60,"weight":8,"minCm":10,"maxCm":25,"rarity":"アンコモン","weightCoef":45,"color":"#e0503c","model":"crab"},{"name":"フグ","value":70,"weight":6,"minCm":20,"maxCm":40,"rarity":"レア","weightCoef":13,"color":"#f2d16b","model":"round"},{"name":"スズキ","value":75,"weight":4,"minCm":40,"maxCm":70,"rarity":"レア","weightCoef":15,"color":"#9ab8c4","model":"fish"},{"name":"タイ","value":90,"weight":5,"minCm":30,"maxCm":60,"rarity":"レア","weightCoef":16,"color":"#f28ba8","model":"fish"},{"name":"ヒラメ","value":100,"weight":3,"minCm":40,"maxCm":80,"rarity":"レア","weightCoef":16,"color":"#c9b18a","model":"flat"},{"name":"タコ","value":120,"weight":1.5,"minCm":30,"maxCm":70,"rarity":"エピック","weightCoef":16,"color":"#d96a8a","model":"octopus"},{"name":"ブリ","value":180,"weight":1.2,"minCm":60,"maxCm":100,"rarity":"エピック","weightCoef":16,"color":"#5a8ab0","model":"fish"},{"name":"マグロ","value":350,"weight":0.4,"minCm":100,"maxCm":200,"rarity":"レジェンダリー","weightCoef":16,"color":"#2c5f8a","model":"fish"},{"name":"金の魚","value":1000,"weight":0.08,"minCm":20,"maxCm":30,"rarity":"ミシック","weightCoef":14,"color":"#ffc93c","model":"fish"},{"name":"伝説のクマ魚","value":5000,"weight":0.02,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#9a6b42","model":"bear"}],"pondFish":[{"name":"フナ","value":14,"weight":24,"minCm":10,"maxCm":25,"rarity":"コモン","weightCoef":15,"color":"#a89a6b","model":"fish"},{"name":"コイ","value":25,"weight":18,"minCm":25,"maxCm":60,"rarity":"アンコモン","weightCoef":16,"color":"#8a7a5a","model":"fish"},{"name":"ナマズ","value":38,"weight":10,"minCm":30,"maxCm":70,"rarity":"レア","weightCoef":13,"color":"#5a6b5a","model":"long"},{"name":"ブラックバス","value":61,"weight":6,"minCm":25,"maxCm":55,"rarity":"レア","weightCoef":15,"color":"#4a7a4a","model":"fish"},{"name":"ライギョ","value":99,"weight":2.5,"minCm":40,"maxCm":90,"rarity":"エピック","weightCoef":12,"color":"#6b7a4a","model":"long"},{"name":"錦鯉","value":330,"weight":0.6,"minCm":40,"maxCm":80,"rarity":"ミシック","weightCoef":16,"color":"#f28c5a","model":"fish"}]},{"id":"yunagi","name":"夕凪島","icon":"🌇","ox":80,"oz":0,"requiredLevel":3,"merchant":"商人ゆう","merchantColor":"#b3543f","merchantHat":"#ffd166","desc":"夕焼け色の島。カーボン竿・夕凪の竿・水色の竿と高めの魚（Lv3〜）","shop":{"rods":["carbon","yunagi","sky"],"baits":["worm","shrimp","ami"],"boats":["woodboat","motor"]},"theme":{"sand":"#f2c894","grass":"#7fb069","path":"#e8b98a","pierWood":"#a9744f","pierDark":"#7d4f30","leaves":["#e8875a","#f2a65a","#d96c4f"],"leafEmissive":"#000000","lamp":"#ffc98a","stallRoofs":["#f28c5a","#d96a8a"],"stallLabels":["魚買取・釣り具","夕焼け団子"],"flowers":["#ffb26b","#ff8fa3","#fff3b0","#f28c5a"],"rock":"#a89890","glow":false},"fish":[{"name":"カサゴ","value":30,"weight":22,"minCm":15,"maxCm":30,"rarity":"アンコモン","weightCoef":15,"color":"#c95a4a","model":"fish"},{"name":"メバル","value":38,"weight":19,"minCm":15,"maxCm":28,"rarity":"アンコモン","weightCoef":14,"color":"#8a6b4a","model":"fish"},{"name":"ホウボウ","value":45,"weight":10,"minCm":20,"maxCm":35,"rarity":"アンコモン","weightCoef":14,"color":"#c96a5a","model":"fish"},{"name":"アカハタ","value":55,"weight":14,"minCm":25,"maxCm":45,"rarity":"レア","weightCoef":16,"color":"#e0704a","model":"fish"},{"name":"シマアジ","value":85,"weight":10,"minCm":25,"maxCm":50,"rarity":"レア","weightCoef":15,"color":"#a8c8d8","model":"fish"},{"name":"イサキ","value":95,"weight":5,"minCm":25,"maxCm":45,"rarity":"レア","weightCoef":15,"color":"#b8a86a","model":"fish"},{"name":"アオリイカ","value":120,"weight":7,"minCm":25,"maxCm":50,"rarity":"エピック","weightCoef":10,"color":"#f2e3c2","model":"squid"},{"name":"カンパチ","value":170,"weight":4.5,"minCm":50,"maxCm":90,"rarity":"エピック","weightCoef":16,"color":"#7fa8b8","model":"fish"},{"name":"キンメダイ","value":260,"weight":2,"minCm":30,"maxCm":50,"rarity":"レジェンダリー","weightCoef":15,"color":"#e0503c","model":"fish"},{"name":"クエ","value":320,"weight":1,"minCm":60,"maxCm":120,"rarity":"レジェンダリー","weightCoef":18,"color":"#6b7a5a","model":"fish"},{"name":"夕凪タイ","value":600,"weight":0.5,"minCm":40,"maxCm":70,"rarity":"ミシック","weightCoef":16,"color":"#f28c5a","model":"fish"}],"pondFish":[{"name":"アユ","value":33,"weight":22,"minCm":15,"maxCm":30,"rarity":"アンコモン","weightCoef":11,"color":"#b8c8a8","model":"fish"},{"name":"ヘラブナ","value":47,"weight":16,"minCm":20,"maxCm":40,"rarity":"レア","weightCoef":15,"color":"#9aa86b","model":"fish"},{"name":"夕凪コイ","value":72,"weight":11,"minCm":30,"maxCm":70,"rarity":"エピック","weightCoef":16,"color":"#c98a5a","model":"fish"},{"name":"ラージバス","value":121,"weight":5,"minCm":35,"maxCm":65,"rarity":"エピック","weightCoef":15,"color":"#3a6b4a","model":"fish"},{"name":"夕凪錦鯉","value":495,"weight":0.5,"minCm":45,"maxCm":85,"rarity":"ミシック","weightCoef":16,"color":"#f2a65a","model":"fish"}]},{"id":"hoshikuzu","name":"星屑島","icon":"✨","ox":-55,"oz":-75,"requiredLevel":6,"merchant":"商人ほし","merchantColor":"#3a3f7d","merchantHat":"#9fe8ff","desc":"夜っぽい深海の島。伝説のクマ竿・星屑の竿と深海の魚（Lv6〜）","shop":{"rods":["kuma","stardust"],"baits":["squid","plankton"],"boats":["motor","staryacht"]},"theme":{"sand":"#8d99c4","grass":"#2e4a6b","path":"#5a6b9a","pierWood":"#5a4a6b","pierDark":"#3d3350","leaves":["#2a6b8a","#3a5a9a","#6b4a9a"],"leafEmissive":"#14405e","lamp":"#9fe8ff","stallRoofs":["#6b4a9a","#2a8ab8"],"stallLabels":["魚買取・釣り具","星屑飴"],"flowers":["#9fe8ff","#b197fc","#ffffff","#74c0fc"],"rock":"#6b7a9a","glow":true},"fish":[{"name":"メンダコ","value":40,"weight":20,"minCm":15,"maxCm":25,"rarity":"アンコモン","weightCoef":10,"color":"#f2a65a","model":"octopus"},{"name":"ハダカイワシ","value":50,"weight":10,"minCm":10,"maxCm":20,"rarity":"アンコモン","weightCoef":12,"color":"#8ab8d8","model":"fish"},{"name":"アンコウ","value":60,"weight":16,"minCm":40,"maxCm":80,"rarity":"レア","weightCoef":18,"color":"#6b5a7d","model":"angler"},{"name":"デメニギス","value":95,"weight":12,"minCm":15,"maxCm":25,"rarity":"エピック","weightCoef":12,"color":"#9fe8ff","model":"fish"},{"name":"チョウチンアンコウ","value":140,"weight":5,"minCm":30,"maxCm":60,"rarity":"エピック","weightCoef":16,"color":"#7d5a8a","model":"angler"},{"name":"リュウグウノツカイ","value":170,"weight":7,"minCm":150,"maxCm":300,"rarity":"エピック","weightCoef":5,"color":"#d8dee8","model":"long"},{"name":"ダイオウイカ","value":300,"weight":4,"minCm":200,"maxCm":350,"rarity":"レジェンダリー","weightCoef":6,"color":"#b3546b","model":"squid"},{"name":"ミツクリザメ","value":420,"weight":1.2,"minCm":150,"maxCm":250,"rarity":"ミシック","weightCoef":10,"color":"#c4a8b8","model":"fish"},{"name":"シーラカンス","value":480,"weight":2,"minCm":120,"maxCm":180,"rarity":"ミシック","weightCoef":16,"color":"#3a5a7d","model":"fish"},{"name":"星屑クマ魚","value":3500,"weight":0.15,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#6b5a9a","model":"bear"}],"pondFish":[{"name":"星屑フナ","value":38,"weight":22,"minCm":12,"maxCm":28,"rarity":"アンコモン","weightCoef":15,"color":"#8ab8d8","model":"fish"},{"name":"ヨシノボリ","value":52,"weight":15,"minCm":5,"maxCm":12,"rarity":"レア","weightCoef":14,"color":"#7d9ab8","model":"fish"},{"name":"星屑コイ","value":99,"weight":10,"minCm":35,"maxCm":80,"rarity":"エピック","weightCoef":16,"color":"#6b8ab8","model":"fish"},{"name":"銀ナマズ","value":176,"weight":4,"minCm":40,"maxCm":90,"rarity":"レジェンダリー","weightCoef":13,"color":"#c8d4dc","model":"long"},{"name":"星屑錦鯉","value":990,"weight":0.4,"minCm":50,"maxCm":90,"rarity":"ミシック","weightCoef":16,"color":"#9fe8ff","model":"fish"}]},{"id":"sango","name":"珊瑚島","icon":"🪸","ox":85,"oz":-90,"requiredLevel":8,"merchant":"商人らら","merchantColor":"#e05a7d","merchantHat":"#ffffff","desc":"珊瑚礁の南国島。珊瑚の竿と高値の熱帯魚が釣れる（Lv8〜）","shop":{"rods":["sky","coral","kuma"],"baits":["shrimp","squid","coralshrimp"],"boats":["motor","coralcat","jet"]},"theme":{"sand":"#f7e3b0","grass":"#3fae8a","path":"#f2d8a0","pierWood":"#b08355","pierDark":"#8a6238","leaves":["#2fbf8f","#ff8fa3","#3fae8a"],"leafEmissive":"#000000","lamp":"#ffe9a8","stallRoofs":["#ff8fa3","#55d6f5"],"stallLabels":["魚買取・釣り具","珊瑚ソーダ"],"flowers":["#ff8fa3","#ffb26b","#ffffff","#f783ac"],"rock":"#d98a9a","glow":false},"fish":[{"name":"ルリスズメダイ","value":60,"weight":20,"minCm":5,"maxCm":12,"rarity":"アンコモン","weightCoef":14,"color":"#3a7bd8","model":"fish"},{"name":"クマノミ","value":75,"weight":16,"minCm":6,"maxCm":12,"rarity":"レア","weightCoef":14,"color":"#f28c3a","model":"fish"},{"name":"ナンヨウハギ","value":120,"weight":12,"minCm":15,"maxCm":30,"rarity":"レア","weightCoef":14,"color":"#2a5ad8","model":"fish"},{"name":"ハタタテダイ","value":165,"weight":9,"minCm":15,"maxCm":25,"rarity":"エピック","weightCoef":12,"color":"#f2f2f2","model":"flat"},{"name":"ブダイ","value":215,"weight":6,"minCm":30,"maxCm":50,"rarity":"エピック","weightCoef":16,"color":"#3ab8a0","model":"fish"},{"name":"ロウニンアジ","value":320,"weight":3.5,"minCm":60,"maxCm":110,"rarity":"レジェンダリー","weightCoef":16,"color":"#8ab8c4","model":"fish"},{"name":"ナポレオンフィッシュ","value":620,"weight":1.5,"minCm":80,"maxCm":150,"rarity":"ミシック","weightCoef":18,"color":"#5ab87a","model":"fish"},{"name":"珊瑚クマ魚","value":7000,"weight":0.1,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#e05a7d","model":"bear"}],"pondFish":[{"name":"珊瑚フナ","value":50,"weight":22,"minCm":12,"maxCm":28,"rarity":"アンコモン","weightCoef":15,"color":"#f2a8b8","model":"fish"},{"name":"グッピー","value":72,"weight":15,"minCm":3,"maxCm":6,"rarity":"レア","weightCoef":14,"color":"#ff8fa3","model":"fish"},{"name":"南国コイ","value":121,"weight":10,"minCm":35,"maxCm":80,"rarity":"エピック","weightCoef":16,"color":"#e08a7d","model":"fish"},{"name":"珊瑚バス","value":231,"weight":4,"minCm":40,"maxCm":75,"rarity":"レジェンダリー","weightCoef":15,"color":"#3ab8a0","model":"fish"},{"name":"珊瑚錦鯉","value":1430,"weight":0.35,"minCm":50,"maxCm":95,"rarity":"ミシック","weightCoef":16,"color":"#ff8fa3","model":"fish"}]},{"id":"kazan","name":"火山島","icon":"🌋","ox":-95,"oz":55,"requiredLevel":12,"merchant":"商人ほむら","merchantColor":"#b83a2f","merchantHat":"#ffd166","desc":"溶岩の島。火山の竿と伝説級の深海魚が眠る（Lv12〜）","shop":{"rods":["kuma","volcano"],"baits":["squid","lavaworm"],"boats":["jet","lavajet"]},"theme":{"sand":"#6b5a52","grass":"#4a3a34","path":"#8a6a52","pierWood":"#5a4232","pierDark":"#3d2c20","leaves":["#b84a2f","#e0703a","#8a3a2f"],"leafEmissive":"#3d1408","lamp":"#ffa94d","stallRoofs":["#e0503c","#3d3350"],"stallLabels":["魚買取・釣り具","溶岩焼き芋"],"flowers":["#ffa94d","#e0503c","#ffd166","#ff8fa3"],"rock":"#4a3a34","glow":true},"fish":[{"name":"火山エビ","value":80,"weight":20,"minCm":10,"maxCm":20,"rarity":"アンコモン","weightCoef":20,"color":"#e0703a","model":"crab"},{"name":"アカマンボウ","value":120,"weight":15,"minCm":50,"maxCm":90,"rarity":"レア","weightCoef":14,"color":"#c94a4a","model":"round"},{"name":"バラムツ","value":180,"weight":11,"minCm":80,"maxCm":140,"rarity":"エピック","weightCoef":12,"color":"#5a4a6b","model":"long"},{"name":"オニキンメ","value":260,"weight":8,"minCm":40,"maxCm":70,"rarity":"エピック","weightCoef":16,"color":"#d83a3a","model":"fish"},{"name":"ヨロイザメ","value":380,"weight":5,"minCm":80,"maxCm":130,"rarity":"レジェンダリー","weightCoef":12,"color":"#7d6b5a","model":"fish"},{"name":"ラブカ","value":650,"weight":2.5,"minCm":120,"maxCm":200,"rarity":"ミシック","weightCoef":10,"color":"#8a6b7d","model":"long"},{"name":"メガマウス","value":1200,"weight":0.8,"minCm":300,"maxCm":500,"rarity":"ミシック","weightCoef":14,"color":"#6b7d8a","model":"fish"},{"name":"火山クマ魚","value":12000,"weight":0.08,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#b83a2f","model":"bear"}],"pondFish":[{"name":"温泉フナ","value":77,"weight":22,"minCm":15,"maxCm":32,"rarity":"レア","weightCoef":15,"color":"#d8a86b","model":"fish"},{"name":"溶岩コイ","value":209,"weight":11,"minCm":40,"maxCm":90,"rarity":"エピック","weightCoef":16,"color":"#b85a3a","model":"fish"},{"name":"火山ナマズ","value":385,"weight":4.5,"minCm":50,"maxCm":110,"rarity":"レジェンダリー","weightCoef":13,"color":"#7d4a3a","model":"long"},{"name":"火山錦鯉","value":2475,"weight":0.3,"minCm":55,"maxCm":100,"rarity":"シークレット","weightCoef":16,"color":"#e0503c","model":"fish"}]}];
+const FALLBACK_WORLD = [{"id":"home","name":"よりみち島","icon":"🏝","ox":0,"oz":0,"requiredLevel":1,"merchant":"商人まる","merchantColor":"#2f7d6b","merchantHat":"#ffd166","desc":"はじまりの島。木の竿・竹の竿が買える","shop":{"rods":["wood","bamboo"],"baits":["worm","shrimp"],"boats":["woodboat"]},"theme":{"sand":"#e8d9a0","grass":"#69b96b","path":"#d9c9a3","pierWood":"#9a6b42","pierDark":"#77522f","leaves":["#4e9e57","#5da85f","#74c476"],"leafEmissive":"#000000","lamp":"#ffe9a8","stallRoofs":["#55d6f5","#ff8fa3"],"stallLabels":["魚買取・釣り具","たい焼き"],"flowers":["#ff8fa3","#ffd166","#ffffff","#b197fc"],"rock":"#9aa5ad","glow":false},"fish":[{"name":"長靴","value":5,"weight":8,"minCm":20,"maxCm":30,"rarity":"コモン","weightCoef":8,"color":"#3f6b4f","model":"boot"},{"name":"コハダ","value":12,"weight":10,"minCm":8,"maxCm":15,"rarity":"コモン","weightCoef":12,"color":"#c8d4dc","model":"fish"},{"name":"イワシ","value":15,"weight":22,"minCm":10,"maxCm":20,"rarity":"コモン","weightCoef":14,"color":"#b8c9d4","model":"fish"},{"name":"アジ","value":20,"weight":20,"minCm":15,"maxCm":30,"rarity":"コモン","weightCoef":14,"color":"#8fb6c9","model":"fish"},{"name":"サバ","value":25,"weight":16,"minCm":20,"maxCm":40,"rarity":"アンコモン","weightCoef":15,"color":"#4d7fa8","model":"fish"},{"name":"サンマ","value":32,"weight":8,"minCm":25,"maxCm":35,"rarity":"アンコモン","weightCoef":12,"color":"#7d94a8","model":"long"},{"name":"イカ","value":40,"weight":10,"minCm":20,"maxCm":45,"rarity":"アンコモン","weightCoef":10,"color":"#f2c4ce","model":"squid"},{"name":"カニ","value":60,"weight":8,"minCm":10,"maxCm":25,"rarity":"アンコモン","weightCoef":45,"color":"#e0503c","model":"crab"},{"name":"フグ","value":70,"weight":6,"minCm":20,"maxCm":40,"rarity":"レア","weightCoef":13,"color":"#f2d16b","model":"round"},{"name":"スズキ","value":75,"weight":4,"minCm":40,"maxCm":70,"rarity":"レア","weightCoef":15,"color":"#9ab8c4","model":"fish"},{"name":"タイ","value":90,"weight":5,"minCm":30,"maxCm":60,"rarity":"レア","weightCoef":16,"color":"#f28ba8","model":"fish"},{"name":"ヒラメ","value":100,"weight":3,"minCm":40,"maxCm":80,"rarity":"レア","weightCoef":16,"color":"#c9b18a","model":"flat"},{"name":"タコ","value":120,"weight":1.5,"minCm":30,"maxCm":70,"rarity":"エピック","weightCoef":16,"color":"#d96a8a","model":"octopus"},{"name":"ブリ","value":180,"weight":1.2,"minCm":60,"maxCm":100,"rarity":"エピック","weightCoef":16,"color":"#5a8ab0","model":"fish"},{"name":"マグロ","value":350,"weight":0.4,"minCm":100,"maxCm":200,"rarity":"レジェンダリー","weightCoef":16,"color":"#2c5f8a","model":"fish"},{"name":"金の魚","value":1000,"weight":0.08,"minCm":20,"maxCm":30,"rarity":"ミシック","weightCoef":14,"color":"#ffc93c","model":"fish"},{"name":"伝説のクマ魚","value":5000,"weight":0.02,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#9a6b42","model":"bear"}],"pondFish":[{"name":"フナ","value":14,"weight":24,"minCm":10,"maxCm":25,"rarity":"コモン","weightCoef":15,"color":"#a89a6b","model":"fish"},{"name":"コイ","value":25,"weight":18,"minCm":25,"maxCm":60,"rarity":"アンコモン","weightCoef":16,"color":"#8a7a5a","model":"fish"},{"name":"ナマズ","value":38,"weight":10,"minCm":30,"maxCm":70,"rarity":"レア","weightCoef":13,"color":"#5a6b5a","model":"long"},{"name":"ブラックバス","value":61,"weight":6,"minCm":25,"maxCm":55,"rarity":"レア","weightCoef":15,"color":"#4a7a4a","model":"fish"},{"name":"ライギョ","value":99,"weight":2.5,"minCm":40,"maxCm":90,"rarity":"エピック","weightCoef":12,"color":"#6b7a4a","model":"long"},{"name":"錦鯉","value":330,"weight":0.6,"minCm":40,"maxCm":80,"rarity":"ミシック","weightCoef":16,"color":"#f28c5a","model":"fish"}]},{"id":"yunagi","name":"夕凪島","icon":"🌇","ox":130,"oz":0,"requiredLevel":3,"merchant":"商人ゆう","merchantColor":"#b3543f","merchantHat":"#ffd166","desc":"夕焼け色の島。カーボン竿・夕凪の竿・水色の竿と高めの魚（Lv3〜）","shop":{"rods":["carbon","yunagi","sky"],"baits":["worm","shrimp","ami"],"boats":["woodboat","motor"]},"theme":{"sand":"#f2c894","grass":"#7fb069","path":"#e8b98a","pierWood":"#a9744f","pierDark":"#7d4f30","leaves":["#e8875a","#f2a65a","#d96c4f"],"leafEmissive":"#000000","lamp":"#ffc98a","stallRoofs":["#f28c5a","#d96a8a"],"stallLabels":["魚買取・釣り具","夕焼け団子"],"flowers":["#ffb26b","#ff8fa3","#fff3b0","#f28c5a"],"rock":"#a89890","glow":false},"fish":[{"name":"カサゴ","value":30,"weight":22,"minCm":15,"maxCm":30,"rarity":"アンコモン","weightCoef":15,"color":"#c95a4a","model":"fish"},{"name":"メバル","value":38,"weight":19,"minCm":15,"maxCm":28,"rarity":"アンコモン","weightCoef":14,"color":"#8a6b4a","model":"fish"},{"name":"ホウボウ","value":45,"weight":10,"minCm":20,"maxCm":35,"rarity":"アンコモン","weightCoef":14,"color":"#c96a5a","model":"fish"},{"name":"アカハタ","value":55,"weight":14,"minCm":25,"maxCm":45,"rarity":"レア","weightCoef":16,"color":"#e0704a","model":"fish"},{"name":"シマアジ","value":85,"weight":10,"minCm":25,"maxCm":50,"rarity":"レア","weightCoef":15,"color":"#a8c8d8","model":"fish"},{"name":"イサキ","value":95,"weight":5,"minCm":25,"maxCm":45,"rarity":"レア","weightCoef":15,"color":"#b8a86a","model":"fish"},{"name":"アオリイカ","value":120,"weight":7,"minCm":25,"maxCm":50,"rarity":"エピック","weightCoef":10,"color":"#f2e3c2","model":"squid"},{"name":"カンパチ","value":170,"weight":4.5,"minCm":50,"maxCm":90,"rarity":"エピック","weightCoef":16,"color":"#7fa8b8","model":"fish"},{"name":"キンメダイ","value":260,"weight":2,"minCm":30,"maxCm":50,"rarity":"レジェンダリー","weightCoef":15,"color":"#e0503c","model":"fish"},{"name":"クエ","value":320,"weight":1,"minCm":60,"maxCm":120,"rarity":"レジェンダリー","weightCoef":18,"color":"#6b7a5a","model":"fish"},{"name":"夕凪タイ","value":600,"weight":0.5,"minCm":40,"maxCm":70,"rarity":"ミシック","weightCoef":16,"color":"#f28c5a","model":"fish"}],"pondFish":[{"name":"アユ","value":33,"weight":22,"minCm":15,"maxCm":30,"rarity":"アンコモン","weightCoef":11,"color":"#b8c8a8","model":"fish"},{"name":"ヘラブナ","value":47,"weight":16,"minCm":20,"maxCm":40,"rarity":"レア","weightCoef":15,"color":"#9aa86b","model":"fish"},{"name":"夕凪コイ","value":72,"weight":11,"minCm":30,"maxCm":70,"rarity":"エピック","weightCoef":16,"color":"#c98a5a","model":"fish"},{"name":"ラージバス","value":121,"weight":5,"minCm":35,"maxCm":65,"rarity":"エピック","weightCoef":15,"color":"#3a6b4a","model":"fish"},{"name":"夕凪錦鯉","value":495,"weight":0.5,"minCm":45,"maxCm":85,"rarity":"ミシック","weightCoef":16,"color":"#f2a65a","model":"fish"}]},{"id":"hoshikuzu","name":"星屑島","icon":"✨","ox":-90,"oz":-120,"requiredLevel":6,"merchant":"商人ほし","merchantColor":"#3a3f7d","merchantHat":"#9fe8ff","desc":"夜っぽい深海の島。伝説のクマ竿・星屑の竿と深海の魚（Lv6〜）","shop":{"rods":["kuma","stardust"],"baits":["squid","plankton"],"boats":["motor","staryacht"]},"theme":{"sand":"#8d99c4","grass":"#2e4a6b","path":"#5a6b9a","pierWood":"#5a4a6b","pierDark":"#3d3350","leaves":["#2a6b8a","#3a5a9a","#6b4a9a"],"leafEmissive":"#14405e","lamp":"#9fe8ff","stallRoofs":["#6b4a9a","#2a8ab8"],"stallLabels":["魚買取・釣り具","星屑飴"],"flowers":["#9fe8ff","#b197fc","#ffffff","#74c0fc"],"rock":"#6b7a9a","glow":true},"fish":[{"name":"メンダコ","value":40,"weight":20,"minCm":15,"maxCm":25,"rarity":"アンコモン","weightCoef":10,"color":"#f2a65a","model":"octopus"},{"name":"ハダカイワシ","value":50,"weight":10,"minCm":10,"maxCm":20,"rarity":"アンコモン","weightCoef":12,"color":"#8ab8d8","model":"fish"},{"name":"アンコウ","value":60,"weight":16,"minCm":40,"maxCm":80,"rarity":"レア","weightCoef":18,"color":"#6b5a7d","model":"angler"},{"name":"デメニギス","value":95,"weight":12,"minCm":15,"maxCm":25,"rarity":"エピック","weightCoef":12,"color":"#9fe8ff","model":"fish"},{"name":"チョウチンアンコウ","value":140,"weight":5,"minCm":30,"maxCm":60,"rarity":"エピック","weightCoef":16,"color":"#7d5a8a","model":"angler"},{"name":"リュウグウノツカイ","value":170,"weight":7,"minCm":150,"maxCm":300,"rarity":"エピック","weightCoef":5,"color":"#d8dee8","model":"long"},{"name":"ダイオウイカ","value":300,"weight":4,"minCm":200,"maxCm":350,"rarity":"レジェンダリー","weightCoef":6,"color":"#b3546b","model":"squid"},{"name":"ミツクリザメ","value":420,"weight":1.2,"minCm":150,"maxCm":250,"rarity":"ミシック","weightCoef":10,"color":"#c4a8b8","model":"fish"},{"name":"シーラカンス","value":480,"weight":2,"minCm":120,"maxCm":180,"rarity":"ミシック","weightCoef":16,"color":"#3a5a7d","model":"fish"},{"name":"星屑クマ魚","value":3500,"weight":0.15,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#6b5a9a","model":"bear"}],"pondFish":[{"name":"星屑フナ","value":38,"weight":22,"minCm":12,"maxCm":28,"rarity":"アンコモン","weightCoef":15,"color":"#8ab8d8","model":"fish"},{"name":"ヨシノボリ","value":52,"weight":15,"minCm":5,"maxCm":12,"rarity":"レア","weightCoef":14,"color":"#7d9ab8","model":"fish"},{"name":"星屑コイ","value":99,"weight":10,"minCm":35,"maxCm":80,"rarity":"エピック","weightCoef":16,"color":"#6b8ab8","model":"fish"},{"name":"銀ナマズ","value":176,"weight":4,"minCm":40,"maxCm":90,"rarity":"レジェンダリー","weightCoef":13,"color":"#c8d4dc","model":"long"},{"name":"星屑錦鯉","value":990,"weight":0.4,"minCm":50,"maxCm":90,"rarity":"ミシック","weightCoef":16,"color":"#9fe8ff","model":"fish"}]},{"id":"sango","name":"珊瑚島","icon":"🪸","ox":140,"oz":-145,"requiredLevel":8,"merchant":"商人らら","merchantColor":"#e05a7d","merchantHat":"#ffffff","desc":"珊瑚礁の南国島。珊瑚の竿と高値の熱帯魚が釣れる（Lv8〜）","shop":{"rods":["sky","coral","kuma"],"baits":["shrimp","squid","coralshrimp"],"boats":["motor","coralcat","jet"]},"theme":{"sand":"#f7e3b0","grass":"#3fae8a","path":"#f2d8a0","pierWood":"#b08355","pierDark":"#8a6238","leaves":["#2fbf8f","#ff8fa3","#3fae8a"],"leafEmissive":"#000000","lamp":"#ffe9a8","stallRoofs":["#ff8fa3","#55d6f5"],"stallLabels":["魚買取・釣り具","珊瑚ソーダ"],"flowers":["#ff8fa3","#ffb26b","#ffffff","#f783ac"],"rock":"#d98a9a","glow":false},"fish":[{"name":"ルリスズメダイ","value":60,"weight":20,"minCm":5,"maxCm":12,"rarity":"アンコモン","weightCoef":14,"color":"#3a7bd8","model":"fish"},{"name":"クマノミ","value":75,"weight":16,"minCm":6,"maxCm":12,"rarity":"レア","weightCoef":14,"color":"#f28c3a","model":"fish"},{"name":"ナンヨウハギ","value":120,"weight":12,"minCm":15,"maxCm":30,"rarity":"レア","weightCoef":14,"color":"#2a5ad8","model":"fish"},{"name":"ハタタテダイ","value":165,"weight":9,"minCm":15,"maxCm":25,"rarity":"エピック","weightCoef":12,"color":"#f2f2f2","model":"flat"},{"name":"ブダイ","value":215,"weight":6,"minCm":30,"maxCm":50,"rarity":"エピック","weightCoef":16,"color":"#3ab8a0","model":"fish"},{"name":"ロウニンアジ","value":320,"weight":3.5,"minCm":60,"maxCm":110,"rarity":"レジェンダリー","weightCoef":16,"color":"#8ab8c4","model":"fish"},{"name":"ナポレオンフィッシュ","value":620,"weight":1.5,"minCm":80,"maxCm":150,"rarity":"ミシック","weightCoef":18,"color":"#5ab87a","model":"fish"},{"name":"珊瑚クマ魚","value":7000,"weight":0.1,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#e05a7d","model":"bear"}],"pondFish":[{"name":"珊瑚フナ","value":50,"weight":22,"minCm":12,"maxCm":28,"rarity":"アンコモン","weightCoef":15,"color":"#f2a8b8","model":"fish"},{"name":"グッピー","value":72,"weight":15,"minCm":3,"maxCm":6,"rarity":"レア","weightCoef":14,"color":"#ff8fa3","model":"fish"},{"name":"南国コイ","value":121,"weight":10,"minCm":35,"maxCm":80,"rarity":"エピック","weightCoef":16,"color":"#e08a7d","model":"fish"},{"name":"珊瑚バス","value":231,"weight":4,"minCm":40,"maxCm":75,"rarity":"レジェンダリー","weightCoef":15,"color":"#3ab8a0","model":"fish"},{"name":"珊瑚錦鯉","value":1430,"weight":0.35,"minCm":50,"maxCm":95,"rarity":"ミシック","weightCoef":16,"color":"#ff8fa3","model":"fish"}]},{"id":"kazan","name":"火山島","icon":"🌋","ox":-155,"oz":90,"requiredLevel":12,"merchant":"商人ほむら","merchantColor":"#b83a2f","merchantHat":"#ffd166","desc":"溶岩の島。火山の竿と伝説級の深海魚が眠る（Lv12〜）","shop":{"rods":["kuma","volcano"],"baits":["squid","lavaworm"],"boats":["jet","lavajet"]},"theme":{"sand":"#6b5a52","grass":"#4a3a34","path":"#8a6a52","pierWood":"#5a4232","pierDark":"#3d2c20","leaves":["#b84a2f","#e0703a","#8a3a2f"],"leafEmissive":"#3d1408","lamp":"#ffa94d","stallRoofs":["#e0503c","#3d3350"],"stallLabels":["魚買取・釣り具","溶岩焼き芋"],"flowers":["#ffa94d","#e0503c","#ffd166","#ff8fa3"],"rock":"#4a3a34","glow":true},"fish":[{"name":"火山エビ","value":80,"weight":20,"minCm":10,"maxCm":20,"rarity":"アンコモン","weightCoef":20,"color":"#e0703a","model":"crab"},{"name":"アカマンボウ","value":120,"weight":15,"minCm":50,"maxCm":90,"rarity":"レア","weightCoef":14,"color":"#c94a4a","model":"round"},{"name":"バラムツ","value":180,"weight":11,"minCm":80,"maxCm":140,"rarity":"エピック","weightCoef":12,"color":"#5a4a6b","model":"long"},{"name":"オニキンメ","value":260,"weight":8,"minCm":40,"maxCm":70,"rarity":"エピック","weightCoef":16,"color":"#d83a3a","model":"fish"},{"name":"ヨロイザメ","value":380,"weight":5,"minCm":80,"maxCm":130,"rarity":"レジェンダリー","weightCoef":12,"color":"#7d6b5a","model":"fish"},{"name":"ラブカ","value":650,"weight":2.5,"minCm":120,"maxCm":200,"rarity":"ミシック","weightCoef":10,"color":"#8a6b7d","model":"long"},{"name":"メガマウス","value":1200,"weight":0.8,"minCm":300,"maxCm":500,"rarity":"ミシック","weightCoef":14,"color":"#6b7d8a","model":"fish"},{"name":"火山クマ魚","value":12000,"weight":0.08,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#b83a2f","model":"bear"}],"pondFish":[{"name":"温泉フナ","value":77,"weight":22,"minCm":15,"maxCm":32,"rarity":"レア","weightCoef":15,"color":"#d8a86b","model":"fish"},{"name":"溶岩コイ","value":209,"weight":11,"minCm":40,"maxCm":90,"rarity":"エピック","weightCoef":16,"color":"#b85a3a","model":"fish"},{"name":"火山ナマズ","value":385,"weight":4.5,"minCm":50,"maxCm":110,"rarity":"レジェンダリー","weightCoef":13,"color":"#7d4a3a","model":"long"},{"name":"火山錦鯉","value":2475,"weight":0.3,"minCm":55,"maxCm":100,"rarity":"シークレット","weightCoef":16,"color":"#e0503c","model":"fish"}]}];
 // 組み込み島の品揃え（サーバー定義が取れないときのフォールバック）
 const FALLBACK_SHOP = {
   home: { rods: ['wood', 'bamboo'], baits: ['worm', 'shrimp'], boats: ['woodboat'] },
@@ -930,12 +930,12 @@ let RODS = [
 const rodById = (id) => RODS.find((r) => r.id === id) || RODS[0];
 // 船カタログ（安い船は遅く、高い船は速い）
 let BOATS = [
-  { id: 'woodboat',  icon: '🛶', name: '木のボート',     price: 500,   level: 1,  speed: 4.2,  color: 0x9a6b42, accent: 0xf5f0e0, emissive: 0x000000, desc: 'のんびり帆走。隣の島まで約19秒' },
-  { id: 'motor',     icon: '🚤', name: 'モーターボート', price: 2000,  level: 1,  speed: 8,    color: 0xe0503c, accent: 0xf5f7f8, emissive: 0x000000, desc: 'エンジンでぐんぐん進む。隣の島まで約10秒' },
-  { id: 'coralcat',  icon: '⛵', name: '珊瑚カタマラン', price: 4000,  level: 8,  speed: 10.5, color: 0xff8fa3, accent: 0xffffff, emissive: 0x000000, desc: '双胴で安定した南国の船（珊瑚島限定）' },
-  { id: 'jet',       icon: '🛥', name: '水色ジェット',   price: 6000,  level: 1,  speed: 12.5, color: 0x55d6f5, accent: 0x0b2b38, emissive: 0x1a6b84, desc: '水色に光る高速艇。隣の島まで約6秒' },
-  { id: 'staryacht', icon: '⛵', name: '星屑ヨット',     price: 9000,  level: 6,  speed: 14,   color: 0x3a3f7d, accent: 0x9fe8ff, emissive: 0x2a5a9a, desc: '星屑に光る夜のヨット（星屑島限定）' },
-  { id: 'lavajet',   icon: '🚀', name: '溶岩ジェット',   price: 12000, level: 12, speed: 16,   color: 0xb83a2f, accent: 0xffd166, emissive: 0x7d1a08, desc: '溶岩色の最速艇（火山島限定）' },
+  { id: 'woodboat',  icon: '🛶', name: '木のボート',     price: 500,   level: 1,  speed: 5.6,  color: 0x9a6b42, accent: 0xf5f0e0, emissive: 0x000000, desc: 'のんびり帆走。隣の島まで約23秒' },
+  { id: 'motor',     icon: '🚤', name: 'モーターボート', price: 2000,  level: 1,  speed: 10.5,    color: 0xe0503c, accent: 0xf5f7f8, emissive: 0x000000, desc: 'エンジンでぐんぐん進む。隣の島まで約12秒' },
+  { id: 'coralcat',  icon: '⛵', name: '珊瑚カタマラン', price: 4000,  level: 8,  speed: 13.5, color: 0xff8fa3, accent: 0xffffff, emissive: 0x000000, desc: '双胴で安定した南国の船（珊瑚島限定）' },
+  { id: 'jet',       icon: '🛥', name: '水色ジェット',   price: 6000,  level: 1,  speed: 16.5, color: 0x55d6f5, accent: 0x0b2b38, emissive: 0x1a6b84, desc: '水色に光る高速艇。隣の島まで約8秒' },
+  { id: 'staryacht', icon: '⛵', name: '星屑ヨット',     price: 9000,  level: 6,  speed: 18,   color: 0x3a3f7d, accent: 0x9fe8ff, emissive: 0x2a5a9a, desc: '星屑に光る夜のヨット（星屑島限定）' },
+  { id: 'lavajet',   icon: '🚀', name: '溶岩ジェット',   price: 12000, level: 12, speed: 21,   color: 0xb83a2f, accent: 0xffd166, emissive: 0x7d1a08, desc: '溶岩色の最速艇（火山島限定）' },
 ];
 const boatById = (id) => BOATS.find((b) => b.id === id) || null;
 let BAITS = [
@@ -990,15 +990,15 @@ const STAMP_LIST = ['👍','🎣','🎉','😆','👏','🐟','✨','💦'];
 // 広場は x±30 / z5..42。中央の平地の外側に丘とため池（南西）がある。
 const PLAZA_LOCAL = { minX: -30, maxX: 30, minZ: 5, maxZ: 42 };
 const POND_LOCAL = { x: -19, z: 33, rx: 7.5, rz: 5 };
-const POND_WATER_Y = 1.02;
+const POND_WATER_Y = 1.16;
 const MAX_SLOPE = 0.5;
 let WALK_RECTS = [];
 // 地形の高さ（GROUND_Yからのオフセット。サーバーと同一ロジック）
 function terrainHeightLocal(lx, lz) {
   if (lz < PLAZA_LOCAL.minZ) return 0;
   const bumps = [
-    [24, 29, 2.8, 10], [-25, 13, 1.7, 8], [25, 13, 1.5, 8],
-    [0, 41, 2.0, 13], [14, 37, 1.8, 9], [-28, 41, 4.6, 4.5],
+    [24, 29, 5.0, 11], [-25, 13, 3.0, 9], [25, 13, 2.7, 9],
+    [0, 41, 3.6, 14], [14, 37, 3.2, 10], [-28, 41, 8.0, 5],
   ];
   let h = 0;
   for (const [cx, cz, bh, r] of bumps) {
@@ -1097,10 +1097,10 @@ const PLAYER_RADIUS = 0.38;
 const BOAT_RADIUS = 1.2;
 let LAND_RECTS = [];
 const SEA_OBSTACLES = [
-  { x: -34, z: -52, r: 11 }, // 無人島
-  { x: 30, z: -44, r: 4.5 }, // 灯台の岩場
+  { x: -55, z: -85, r: 11 }, // 無人島
+  { x: 62, z: -58, r: 4.5 }, // 灯台の岩場
 ];
-const SEA_BOUNDS = { minX: -230, maxX: 230, minZ: -270, maxZ: 190 };
+const SEA_BOUNDS = { minX: -360, maxX: 360, minZ: -420, maxZ: 300 };
 const BOAT_MAX_PASSENGERS = 3;
 const BOAT_BOARD_DIST = 9;
 const BOAT_DOCK_DIST = 10; // 下船できる島の海岸までの距離（サーバーと同一）
@@ -1961,7 +1961,7 @@ function onResize() {
 
 function buildSea() {
   // 3島と航路を覆う大きな海面
-  const geo = new THREE.PlaneGeometry(900, 700, 80, 60);
+  const geo = new THREE.PlaneGeometry(1300, 1000, 80, 60);
   seaBase = geo.attributes.position.array.slice();
   const mat = new THREE.MeshPhongMaterial({
     color: 0x1b8fb8, shininess: 140, specular: 0xbdf3ff,
@@ -1969,7 +1969,7 @@ function buildSea() {
   });
   seaMesh = new THREE.Mesh(geo, mat);
   seaMesh.rotation.x = -Math.PI / 2;
-  seaMesh.position.set(0, 0, -20);
+  seaMesh.position.set(0, 0, -40);
   seaMesh.receiveShadow = true;
   scene.add(seaMesh);
 }
@@ -2068,6 +2068,7 @@ function buildPlaza(isl, parent) {
     const cSand = new THREE.Color(th.sand);
     const cPath = new THREE.Color(th.path);
     const cRock = new THREE.Color(th.rock);
+    const cPondBed = new THREE.Color(0x2e5f5a);
     const tmp = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const lx = pos.getX(i);
@@ -2081,7 +2082,8 @@ function buildPlaza(isl, parent) {
       if (Math.abs(lx) < 2.2 && lz < 26) tmp.copy(cPath);
       else if (Math.abs(lz - 13.2) < 1.5 && Math.abs(lx) < 19) tmp.copy(cPath);
       if (e < 2.2) tmp.lerp(cSand, Math.min(1, (2.2 - e) / 1.2)); // 池の岸は砂地
-      if (h > 2.6) tmp.lerp(cRock, Math.min(1, (h - 2.6) / 1.6)); // 高い所は岩肌
+      if (e < 1.15) tmp.lerp(cPondBed, Math.min(1, (1.15 - e) / 0.5)); // 池底は湿った濃色
+      if (h > 4.5) tmp.lerp(cRock, Math.min(1, (h - 4.5) / 2.2)); // 高い所は岩肌
       if (Math.abs(lx) > 28.5 || lz > 40.5) tmp.lerp(cSand, 0.7); // 縁は砂地
       colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
     }
@@ -2094,16 +2096,26 @@ function buildPlaza(isl, parent) {
   }
   // ため池の水面・岸の石・葦・看板
   {
-    const water = new THREE.Mesh(new THREE.CircleGeometry(1, 40),
+    // 水面は地形（池底・岸）より上にはっきり水色で出す。
+    // 半透明だと砂色の岸に埋もれて見えにくかったため不透明＋両面描画。
+    const water = new THREE.Mesh(new THREE.CircleGeometry(1, 48),
       new THREE.MeshPhongMaterial({
-        color: 0x2a9db8, shininess: 160, specular: 0xbdf3ff,
-        transparent: true, opacity: 0.88,
+        color: 0x1fa8c9, emissive: 0x0a4a5e, shininess: 160,
+        specular: 0xbdf3ff, side: THREE.DoubleSide,
       }));
     water.rotation.x = -Math.PI / 2;
     water.scale.set(POND_LOCAL.rx, POND_LOCAL.rz, 1);
     water.position.set(POND_LOCAL.x, POND_WATER_Y, POND_LOCAL.z);
-    water.receiveShadow = true;
+    water.renderOrder = 2;
     g.add(water);
+    // 水際の白い泡の縁（岸との境目をはっきりさせる）
+    const rim = new THREE.Mesh(new THREE.RingGeometry(0.96, 1.04, 48),
+      new THREE.MeshBasicMaterial({ color: 0xe8fbff, side: THREE.DoubleSide }));
+    rim.rotation.x = -Math.PI / 2;
+    rim.scale.set(POND_LOCAL.rx, POND_LOCAL.rz, 1);
+    rim.position.set(POND_LOCAL.x, POND_WATER_Y + 0.015, POND_LOCAL.z);
+    rim.renderOrder = 3;
+    g.add(rim);
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2 + 0.2;
       const x = POND_LOCAL.x + Math.cos(a) * POND_LOCAL.rx * 1.08;
@@ -2176,7 +2188,7 @@ function buildPlaza(isl, parent) {
       27, GROUND_Y + terrainHeightLocal(27, 38) + 0.3, 38);
     rock.scale.y = 0.7;
     // 南西の岩山（急斜面で登れない）
-    const crag = add(new THREE.Mesh(new THREE.ConeGeometry(3.4, 3.2, 9),
+    const crag = add(new THREE.Mesh(new THREE.ConeGeometry(3.6, 5.2, 9),
       new THREE.MeshLambertMaterial({ color: th.rock, flatShading: true })),
       -28, GROUND_Y + terrainHeightLocal(-28, 41) + 0.4, 41);
     crag.rotation.y = 0.4;
@@ -2334,16 +2346,16 @@ function buildIslandAndLighthouse() {
   const sand = new THREE.MeshLambertMaterial({ color: 0xe8d9a0 });
   const green = new THREE.MeshLambertMaterial({ color: 0x5da85f });
   const island = new THREE.Mesh(new THREE.ConeGeometry(11, 4.5, 24), sand);
-  island.position.set(-34, 0.4, -52);
+  island.position.set(-55, 0.4, -85);
   scene.add(island);
   const hill = new THREE.Mesh(new THREE.ConeGeometry(7.5, 5, 24), green);
-  hill.position.set(-34, 2.6, -52);
+  hill.position.set(-55, 2.6, -85);
   scene.add(hill);
   for (let i = 0; i < 7; i++) {
     const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 4;
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 2.4, 6),
       new THREE.MeshLambertMaterial({ color: 0x77522f }));
-    trunk.position.set(-34 + Math.cos(a) * r, 4.6, -52 + Math.sin(a) * r * 0.7);
+    trunk.position.set(-55 + Math.cos(a) * r, 4.6, -85 + Math.sin(a) * r * 0.7);
     scene.add(trunk);
     const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.4, 8), green);
     leaves.position.copy(trunk.position); leaves.position.y += 2.2;
@@ -2352,23 +2364,23 @@ function buildIslandAndLighthouse() {
   // 灯台（右の岩場）
   const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(4.2, 0),
     new THREE.MeshLambertMaterial({ color: 0x8a939c, flatShading: true }));
-  rock.position.set(30, 0.2, -44); rock.scale.y = 0.55;
+  rock.position.set(62, 0.2, -58); rock.scale.y = 0.55;
   scene.add(rock);
   const white = new THREE.MeshLambertMaterial({ color: 0xf5f7f8 });
   const red = new THREE.MeshLambertMaterial({ color: 0xe0503c });
   let y = 1.6;
   for (let i = 0; i < 4; i++) {
     const seg = new THREE.Mesh(new THREE.CylinderGeometry(1.25 - i * 0.14, 1.4 - i * 0.14, 2.1, 14), i % 2 ? red : white);
-    seg.position.set(30, y + 1.05, -44);
+    seg.position.set(62, y + 1.05, -58);
     scene.add(seg);
     y += 2.1;
   }
   const lampRoom = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.1, 10),
     new THREE.MeshBasicMaterial({ color: 0xffe9a8 }));
-  lampRoom.position.set(30, y + 0.55, -44);
+  lampRoom.position.set(62, y + 0.55, -58);
   scene.add(lampRoom);
   const roof = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.0, 10), red);
-  roof.position.set(30, y + 1.6, -44);
+  roof.position.set(62, y + 1.6, -58);
   scene.add(roof);
 }
 
@@ -2383,7 +2395,7 @@ function buildClouds() {
       puff.scale.y = 0.55;
       cloud.add(puff);
     }
-    cloud.position.set(-130 + Math.random() * 270, 17 + Math.random() * 9, -140 + Math.random() * 150);
+    cloud.position.set(-220 + Math.random() * 440, 17 + Math.random() * 9, -240 + Math.random() * 260);
     scene.add(cloud);
     clouds.push(cloud);
   }
