@@ -1122,9 +1122,13 @@ function drawFish(luck = 0, islandId = 'home', waterKind = 'sea', opts = {}) {
       pool = pool.filter((f) => f.value === cheapest);
     }
   }
-  const luckMult = 1 + Math.max(0, luck) / 100;
-  // Luckは基本価格90以上の魚（レア以上）の出現重みに乗算
-  const weights = pool.map((f) => f.weight * (f.value >= 90 ? luckMult : 1));
+  // Luckはレアリティ別に効く（高レアほど倍率が大きい）。
+  // 例: Luck220でレア3.2倍・エピック約5倍・レジェンダリー約7.6倍・
+  // ミシック約10.9倍・シークレット約16.4倍。コモンは不変。
+  const LUCK_TIER_K = [0, 0.3, 1, 1.8, 3, 4.5, 7];
+  const luckBase = Math.max(0, luck) / 100;
+  const weights = pool.map((f) => f.weight
+    * (1 + luckBase * (LUCK_TIER_K[RARITY_TIER[f.rarity] ?? 0] || 0)));
   const totalW = weights.reduce((sum, w) => sum + w, 0);
   let r = Math.random() * totalW;
   let def = pool[0];
