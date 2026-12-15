@@ -1388,7 +1388,7 @@ try {
   // 沖では降りられない
   await sleep(1100);
   const leaveSea = await act(e, 'boat_leave');
-  check('船着き場から遠いと下船拒否', leaveSea.status === 409, JSON.stringify(leaveSea));
+  check('島の海岸から遠いと下船拒否', leaveSea.status === 409, JSON.stringify(leaveSea));
   // 運転手が切断したら同乗者は最寄りの船着き場へ戻る
   await act(d, 'leave');
   const rescuedEv = await subE.waitFor((ev) => ev.event === 'boat_left' && ev.data.reason === 'driver_gone');
@@ -1464,6 +1464,36 @@ try {
   check('夕凪島の魚だけが釣れる',
     yunagiCatch.data.caught === true && YUNAGI_FISH.includes(yunagiCatch.data.fish.name),
     JSON.stringify(yunagiCatch.data));
+
+  // 船着き場から遠い海岸（夕凪島の東側）でも降りられる
+  await walkTo(a, 93.5, 1.5);
+  await sleep(1100);
+  const launchCoast = await act(a, 'boat_launch', { boatId: 'woodboat' });
+  let coastBoat = { x: launchCoast.data.x, z: launchCoast.data.z };
+  for (const pt of [{ x: 104, z: -2.5 }, { x: 104, z: 18 }]) {
+    for (let i = 0; i < 60 && Math.hypot(pt.x - coastBoat.x, pt.z - coastBoat.z) > 0.3; i++) {
+      const dx = pt.x - coastBoat.x, dz = pt.z - coastBoat.z;
+      const dist = Math.hypot(dx, dz);
+      const step = Math.min(6, dist);
+      const mv = await act(a, 'boat_move', {
+        x: coastBoat.x + dx / dist * step, z: coastBoat.z + dz / dist * step,
+        rotY: Math.atan2(-dx, -dz), moving: true,
+      });
+      if (mv.data.dropped) { await sleep(60); i--; continue; }
+      coastBoat = { x: mv.data.x, z: mv.data.z };
+      await sleep(60);
+    }
+  }
+  await sleep(1100);
+  const leaveCoast = await act(a, 'boat_leave');
+  check('船着き場から遠い海岸でも下船でき、近い陸地に降りる',
+    launchCoast.data.ok === true && coastBoat.z > 15
+    && Math.hypot(coastBoat.x - 93.5, coastBoat.z - 1.5) > 9
+    && leaveCoast.data.ok === true && leaveCoast.data.island === 'yunagi'
+    && leaveCoast.data.x >= 80 - 18 && leaveCoast.data.x <= 80 + 18
+    && leaveCoast.data.z >= 5 && leaveCoast.data.z <= 24,
+    JSON.stringify({ coastBoat, leaveCoast: leaveCoast.data }));
+  pos.set(a.playerId, { x: leaveCoast.data.x, z: leaveCoast.data.z });
 
   // 夕凪島から星屑島へ操縦して移動
   await walkTo(a, 93.5, 1.5);

@@ -736,7 +736,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     3. 「！」が出たらすぐ合わせる（早すぎ・遅すぎは逃げられる）<br>
     4. <b>リールバー</b>：長押しで白バーが右、離すと左。魚アイコンに重ね続けると進捗が溜まり、外れると減る</p>
     <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
-    <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から船を出して<b>自分で操縦</b>できる。PCはW/S（前進・後退）とA/D（旋回）、矢印キーでもOK。スマホは左下スティック（上が前進、左右で旋回）。安い船は遅く、高い船は速い。島の陸地には乗り上げられないので、船着き場の近くまで寄せて「降りる」ボタンで下船してね。操縦中はコンパスに島のアイコンが出るよ。<b>他の人の船に同乗</b>もできる（船着き場の近くで「○○の船に乗る」。運転手＋3人まで）。船の上では釣りと買い物はできない。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜）。レベルが足りない島では全く釣れないけど、移動と商人の利用はできるよ。新しい島や魚がプレイ中に追加されることもある。</p>
+    <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から船を出して<b>自分で操縦</b>できる。PCはW/S（前進・後退）とA/D（旋回）、矢印キーでもOK。スマホは左下スティック（上が前進、左右で旋回）。安い船は遅く、高い船は速い。島の陸地には乗り上げられないので、島の近くまで寄せれば、船着き場じゃなくても「降りる」ボタンで下船できるよ。操縦中はコンパスに島のアイコンが出るよ。<b>他の人の船に同乗</b>もできる（船着き場の近くで「○○の船に乗る」。運転手＋3人まで）。船の上では釣りと買い物はできない。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜）。レベルが足りない島では全く釣れないけど、移動と商人の利用はできるよ。新しい島や魚がプレイ中に追加されることもある。</p>
     <p>桟橋と後ろの広場を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りができるのは桟橋の上だけ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。</p>
     <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。BGMと効果音の音量は右上の⚙から調整でき、島ごとにBGMの雰囲気が変わるよ。右上の🔊は全体ミュート。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
@@ -1013,7 +1013,7 @@ const SEA_OBSTACLES = [
 const SEA_BOUNDS = { minX: -230, maxX: 230, minZ: -270, maxZ: 190 };
 const BOAT_MAX_PASSENGERS = 3;
 const BOAT_BOARD_DIST = 9;
-const BOAT_DOCK_DIST = 9;
+const BOAT_DOCK_DIST = 10; // 下船できる島の海岸までの距離（サーバーと同一）
 const BOAT_SEATS = [{ x: -0.55, z: 0.95 }, { x: 0.55, z: 0.95 }, { x: 0, z: 1.75 }];
 function seatOffset(rotY, index) {
   const seat = BOAT_SEATS[Math.min(index, BOAT_SEATS.length - 1)];
@@ -1128,6 +1128,26 @@ function nearestDockIsland(x, z) {
     if (dist < bestD) { bestD = dist; best = isl; }
   }
   return best ? { island: best, dist: bestD } : null;
+}
+// 一番近い島の海岸までの距離（下船判定用。サーバーと同一ロジック）
+function nearestCoastIsland(x, z) {
+  let best = null, bestD = Infinity;
+  for (const r of LAND_RECTS) {
+    const dx = Math.max(r.minX - x, 0, x - r.maxX);
+    const dz = Math.max(r.minZ - z, 0, z - r.maxZ);
+    const dist = Math.hypot(dx, dz);
+    if (dist < bestD) { bestD = dist; best = islandById(r.island); }
+  }
+  return best ? { island: best, dist: bestD } : null;
+}
+// 自分が乗っている船の位置（同乗中は運転手の船。座席位置で判定しない）
+function myBoatPos() {
+  if (myBoat) return { x: myBoat.x, z: myBoat.z };
+  if (myRiding) {
+    const av = avatars.get(myRiding.driverId);
+    if (av && av.boat) return { x: av.boat.x, z: av.boat.z };
+  }
+  return myPos;
 }
 function angleLerp(a, b, k) {
   let d = (b - a) % (Math.PI * 2);
@@ -3320,7 +3340,7 @@ function updateChips() {
   if (myBoat) {
     $('objbody').textContent = '⛵ 船を操縦中（コンパスの島アイコンが目印）';
   } else if (myRiding) {
-    $('objbody').textContent = '⛵ 船に同乗中（船着き場の近くで降りられる）';
+    $('objbody').textContent = '⛵ 船に同乗中（島の近くで降りられる）';
   } else if (bagNow().length) {
     $('objbody').textContent = `魚を${isl.merchant}に売ろう（${bagNow().length}/${BAG_MAX}）`;
   } else if (save.level < isl.requiredLevel) {
@@ -3963,7 +3983,7 @@ async function launchBoat() {
     av.x = data.x; av.z = data.z; av.targetX = data.x; av.targetZ = data.z;
   }
   sfx.splash();
-  setHint('⛵ W/S（スティック上下）で前後、A/D（左右）で旋回。船着き場の近くで降りられるよ');
+  setHint('⛵ W/S（スティック上下）で前後、A/D（左右）で旋回。島の近くまで来たら降りられるよ');
   updateActionBtn();
   updateChips();
 }
@@ -3984,7 +4004,7 @@ async function boardBoat(driverId) {
   const av = avatars.get(me.playerId);
   if (av) { av.riding = data.driverId; av.x = data.x; av.z = data.z; }
   sfx.splash();
-  setHint('⛵ 同乗中。船着き場の近くで「降りる」ボタンから下船できるよ');
+  setHint('⛵ 同乗中。島の近くで「降りる」ボタンから下船できるよ');
   updateActionBtn();
   updateChips();
 }
@@ -3992,7 +4012,7 @@ async function leaveBoat() {
   if (!onBoat()) return;
   const { status, data } = await action('boat_leave');
   if (status !== 200 || !data.ok) {
-    setHint(data.error || '船着き場の近くで降りられるよ');
+    setHint(data.error || '島の近くまで来たら降りられるよ');
     return;
   }
   myBoat = null;
@@ -4843,10 +4863,11 @@ function animateFrame() {
   $('talkbtn').classList.toggle('show', !!nearIsl && myState === 'idle' && !charging);
   const dockIsl = nearDockIsland();
   if (onBoat()) {
-    const near = nearestDockIsland(myPos.x, myPos.z);
+    const bp = myBoatPos();
+    const near = nearestCoastIsland(bp.x, bp.z);
     $('boatbtn').textContent = near && near.dist <= BOAT_DOCK_DIST
-      ? `⛵ ${near.island.name}で降りる`
-      : '⛵ 降りる（船着き場の近くで）';
+      ? `⛵ ${near.island.name}に降りる`
+      : '⛵ 降りる（島の近くで）';
     $('boatbtn').classList.toggle('show', !charging);
   } else {
     if (dockIsl) {

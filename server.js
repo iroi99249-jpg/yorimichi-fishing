@@ -316,9 +316,49 @@ function nearestDockIsland(x, z) {
   }
   return best ? { island: best, dist: bestD } : null;
 }
+// 一番近い島の海岸までの距離（下船判定用。クライアントと同一ロジック）
+function rectDist(x, z, r) {
+  const dx = Math.max(r.minX - x, 0, x - r.maxX);
+  const dz = Math.max(r.minZ - z, 0, z - r.maxZ);
+  return Math.hypot(dx, dz);
+}
+function nearestCoastIsland(x, z) {
+  let best = null, bestD = Infinity;
+  for (const r of LAND_RECTS) {
+    const dist = rectDist(x, z, r);
+    if (dist < bestD) { bestD = dist; best = islandById(r.island); }
+  }
+  return best ? { island: best, dist: bestD } : null;
+}
+// 下船位置: 船に一番近い、その島の歩行範囲内の点（障害物の中は避ける）
+function landingPoint(island, bx, bz) {
+  const rects = WALK_RECTS.filter((r) => r.island === island.id);
+  let base = null, baseD = Infinity;
+  for (const r of rects) {
+    const cx = Math.max(r.minX, Math.min(r.maxX, bx));
+    const cz = Math.max(r.minZ, Math.min(r.maxZ, bz));
+    const d = Math.hypot(cx - bx, cz - bz);
+    if (d < baseD) { baseD = d; base = { x: cx, z: cz }; }
+  }
+  if (!base) return disembarkPoint(island);
+  let best = null, bestScore = Infinity;
+  for (let dx = -3; dx <= 3.001; dx += 0.5) {
+    for (let dz = -3; dz <= 3.001; dz += 0.5) {
+      const x = base.x + dx, z = base.z + dz;
+      // 端ぎりぎりではなく少し内側に降りる
+      if (!rects.some((r) => x >= r.minX + 0.7 && x <= r.maxX - 0.7
+        && z >= r.minZ + 0.7 && z <= r.maxZ - 0.7)) continue;
+      if (insideObstacle(x, z)) continue;
+      const score = Math.hypot(x - bx, z - bz) + Math.hypot(dx, dz) * 0.5;
+      if (score < bestScore) { bestScore = score; best = { x, z }; }
+    }
+  }
+  return best || disembarkPoint(island);
+}
 const BOAT_MAX_PASSENGERS = 3; // 運転手＋同乗3人まで
 const BOAT_BOARD_DIST = 9; // 同乗できる距離（船着き場から船へ）
-const BOAT_DOCK_DIST = 9; // 下船できる船着き場までの距離
+const BOAT_DOCK_DIST = 10; // 下船できる島の海岸（陸地矩形）までの距離。船着き場の一点だけだと
+// 海岸に着いても降りられないため、島の周りどこでも降りられるようにする
 // 同乗者の座席オフセット（船ローカル。船首=-z、運転手は原点）
 const BOAT_SEATS = [{ x: -0.55, z: 0.95 }, { x: 0.55, z: 0.95 }, { x: 0, z: 1.75 }];
 function seatPosition(boat, index) {
@@ -709,9 +749,10 @@ function syncPassengers(driver) {
     q.running = false;
   });
 }
-// 下船させる（船着き場の島へ）。運転手が降りたら同乗者も全員降りる
-function disembark(p, island) {
-  const spot = disembarkPoint(island);
+// 下船させる（船に一番近い陸地へ）。運転手が降りたら同乗者も全員降りる
+function disembark(p, island, bx, bz) {
+  const spot = (Number.isFinite(bx) && Number.isFinite(bz))
+    ? landingPoint(island, bx, bz) : disembarkPoint(island);
   if (p.boat) {
     const passengerIds = p.boat.passengers.slice();
     p.boat = null;
@@ -724,10 +765,9 @@ function disembark(p, island) {
       const q = players.get(pid);
       if (!q) continue;
       q.riding = null;
-      q.x = spot.x + (Math.random() * 1.6 - 0.8);
-      q.z = spot.z + 0.8;
-      const resolved = resolveWalkMove(spot, { x: q.x, z: q.z });
-      q.x = resolved.x; q.z = resolved.z;
+      const qSpot = landingPoint(island,
+        spot.x + (Math.random() * 1.6 - 0.8), spot.z + 0.8);
+      q.x = qSpot.x; q.z = qSpot.z;
       q.moving = false; q.running = false;
       q.lastMoveAt = Date.now();
       maybeSavePlayerPosition(q, true);
@@ -2769,7 +2809,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      // 下船（船着き場の近くのみ。運転手が降りたら同乗者も全員降りる）
+      // 下船（島の海岸の近くならどこでも。運転手が降りたら同乗者も全員降りる）
       if (type === 'boat_leave') {
         if (!p.boat && !p.riding) {
           return sendJson(res, 409, { ok: false, error: '船に乗っていない' });
@@ -2777,18 +2817,18 @@ const server = http.createServer(async (req, res) => {
         const driver = p.boat ? p : players.get(p.riding);
         const bx = driver && driver.boat ? driver.boat.x : p.x;
         const bz = driver && driver.boat ? driver.boat.z : p.z;
-        const near = nearestDockIsland(bx, bz);
+        const near = nearestCoastIsland(bx, bz);
         if (!near || near.dist > BOAT_DOCK_DIST) {
           return sendJson(res, 409, {
             ok: false,
-            error: '船着き場の近くで降りられるよ',
+            error: '島の近くまで来たら降りられるよ',
             nearestIsland: near ? near.island.id : null,
             nearestDist: near ? Math.round(near.dist) : null,
           });
         }
         if (!rateOk(p, 'boat_leave', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
         const island = near.island;
-        disembark(p, island);
+        disembark(p, island, bx, bz);
         return sendJson(res, 200, { ok: true, island: island.id, x: p.x, z: p.z });
       }
 
@@ -3000,7 +3040,7 @@ module.exports = {
   get FISH() { return allFishDefs(); },
   worldDef, validateIslandDef, validateFishDef, ensureWorldLoaded,
   inWalkArea, clampToWalkArea, islandAt, islandAtPier, islandById,
-  resolveWalkMove, insideObstacle, isSea, resolveBoatMove, nearestDockIsland,
+  resolveWalkMove, insideObstacle, isSea, resolveBoatMove, nearestDockIsland, nearestCoastIsland, landingPoint,
   get OBSTACLES() { return OBSTACLES; },
   authConfig, signSession, verifySession, validateSaveData,
   walletSell, walletBuy, walletInit, walletView, memoryStore, BAG_MAX,
