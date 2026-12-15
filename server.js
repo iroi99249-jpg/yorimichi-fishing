@@ -1155,7 +1155,7 @@ function makeFish(def, variant, size) {
   const sizeFactor = 0.7 + ((size - lo) / Math.max(1, hi - lo)) * 0.9;
   const price = Math.max(1, Math.round(def.value * sizeFactor * variant[1]));
   const weightKg = Math.max(0.01, Math.round(def.weightCoef * (size / 100) ** 3 * 1000) / 1000);
-  const xp = Math.round(5 + price / 20);
+  const xp = Math.round(8 + price / 10);
   return {
     name: def.name, value: def.value, size,
     sizeFactor: Math.round(sizeFactor * 100) / 100,
@@ -2710,7 +2710,7 @@ function adminAuth(req) {
 }
 
 // レベルアップに必要なXP（クライアントの xpNeed と同一式）
-function xpNeedForLevel(level) { return Math.round(100 * Math.pow(level, 1.3)); }
+function xpNeedForLevel(level) { return Math.round(70 * Math.pow(level, 1.08)); }
 
 // ---- ゲーム内管理者パネル（魚付与・次回釣果固定・レベル・コイン） ----
 // 使えるのは管理者のDiscordセッションのみ。島追加APIと違い共有秘密では

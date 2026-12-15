@@ -1725,7 +1725,7 @@ try {
   check('釣果にレアリティ/変異/重さ/XP',
     typeof f.rarity === 'string' && f.rarity.length > 0
     && typeof f.mutation === 'string' && f.mutationMult >= 1
-    && f.weightKg > 0 && f.xp === Math.round(5 + f.price / 20),
+    && f.weightKg > 0 && f.xp === Math.round(8 + f.price / 10),
     JSON.stringify(f));
 
   // 後から入った人にも全員の位置と向きが見える
