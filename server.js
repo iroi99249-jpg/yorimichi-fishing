@@ -924,6 +924,13 @@ function drawFish(luck = 0, islandId = 'home', waterKind = 'sea') {
   let rv = Math.random() * totalV;
   let variant = VARIANTS[0];
   for (const v of VARIANTS) { rv -= v[2]; if (rv <= 0) { variant = v; break; } }
+  return makeFish(def, variant, size);
+}
+// 定義・変異・サイズから釣果オブジェクトを作る（通常抽選と管理者パネルの
+// 魚付与／次回釣果固定で共通。価格・重さ・XPの計算式はここが正本）
+function makeFish(def, variant, size) {
+  const lo = def.minCm, hi = def.maxCm;
+  size = Math.max(lo, Math.min(hi, Math.floor(Number(size)) || hi));
   const sizeFactor = 0.7 + ((size - lo) / Math.max(1, hi - lo)) * 0.9;
   const price = Math.max(1, Math.round(def.value * sizeFactor * variant[1]));
   const weightKg = Math.max(0.01, Math.round(def.weightCoef * (size / 100) ** 3 * 1000) / 1000);
@@ -2310,6 +2317,48 @@ function adminAuth(req) {
   return coinSyncAuth(req) === 'ok';
 }
 
+// レベルアップに必要なXP（クライアントの xpNeed と同一式）
+function xpNeedForLevel(level) { return Math.round(100 * Math.pow(level, 1.3)); }
+
+// ---- ゲーム内管理者パネル（魚付与・次回釣果固定・レベル・コイン） ----
+// 使えるのは管理者のDiscordセッションのみ。島追加APIと違い共有秘密では
+// 使えない（自分のバッグ・残高・レベルを操作するため本人セッション必須）。
+function adminPanelUser(req) {
+  const cfg = authConfig();
+  const user = cfg.configured ? sessionUser(req) : null;
+  return (user && user.id === ADMIN_DISCORD_ID) ? user : null;
+}
+// 魚名から定義を探す（全島の海・ため池。魚名は全島で一意）
+function findFishDef(name) {
+  if (typeof name !== 'string' || !name) return null;
+  for (const isl of ISLANDS) {
+    const sea = isl.fish.find((f) => f.name === name);
+    if (sea) return { def: sea, island: isl, water: 'sea' };
+    const pond = (isl.pondFish || []).find((f) => f.name === name);
+    if (pond) return { def: pond, island: isl, water: 'pond' };
+  }
+  return null;
+}
+// パネル指定（魚名・変異名・サイズ）から釣果を作る。不正なら {error}
+function adminFishFromSpec(body) {
+  const hit = findFishDef(body && body.name);
+  if (!hit) return { error: 'その魚はないよ' };
+  const variantName = (body && typeof body.variant === 'string' && body.variant)
+    ? body.variant : 'なし';
+  const variant = VARIANTS.find((v) => v[0] === variantName);
+  if (!variant) return { error: 'その変異はないよ' };
+  const size = (body && Number.isFinite(Number(body.size)))
+    ? Number(body.size) : hit.def.maxCm;
+  return {
+    fish: makeFish(hit.def, variant, size),
+    spec: { name: hit.def.name, variant: variant[0], size: Math.max(hit.def.minCm, Math.min(hit.def.maxCm, Math.floor(size) || hit.def.maxCm)) },
+    island: hit.island, water: hit.water,
+  };
+}
+function adminPlayerOf(user) {
+  return [...players.values()].find((q) => q.discordId === user.id) || null;
+}
+
 // セーブJSONの検証（主要フィールドの型チェック程度）
 function validateSaveData(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
@@ -2722,6 +2771,124 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 413, { ok: false, error: '定義が大きすぎます' });
         }
         return sendJson(res, 500, { ok: false, error: 'ワールド定義の保存に失敗しました' });
+      }
+      return sendJson(res, 404, { ok: false, error: 'not found' });
+    }
+
+    // ---- ゲーム内管理者パネル（管理者セッションのみ） ----
+    if (url.pathname.startsWith('/api/admin/panel')) {
+      const user = adminPanelUser(req);
+      if (!user) {
+        return sendJson(res, 403, { ok: false, error: '管理者だけが使える' });
+      }
+      await ensureWorldLoaded();
+      const cfg = authConfig();
+      try {
+        if (req.method === 'GET' && url.pathname === '/api/admin/panel/state') {
+          const p = adminPlayerOf(user);
+          return sendJson(res, 200, {
+            ok: true,
+            joined: !!p,
+            level: p ? p.level : null,
+            pendingNextFish: (p && p.adminNextFish) || null,
+            variants: VARIANTS.map((v) => v[0]),
+          });
+        }
+        const body = await readBody(req);
+        // 好きな魚をバッグへ直接入れる（サーバーバッグ記録つきなので
+        // そのまま商人に売れる。図鑑記録はクライアント側で付ける）
+        if (req.method === 'POST' && url.pathname === '/api/admin/panel/grant-fish') {
+          const made = adminFishFromSpec(body || {});
+          if (made.error) return sendJson(res, 400, { ok: false, error: made.error });
+          const store = walletStore(cfg);
+          if (!store) return sendJson(res, 503, { ok: false, error: '財布が使えません' });
+          const count = Math.max(1, Math.min(10, Math.floor(Number(body.count)) || 1));
+          const granted = await withWalletLock(user.id, async () => {
+            const out = [];
+            for (let i = 0; i < count; i++) {
+              const rec = await store.addBag(user.id, { ...made.fish });
+              if (!rec) break; // バッグ満杯
+              out.push({ ...made.fish, bagId: rec.id, bagged: true });
+            }
+            return out;
+          });
+          if (!granted.length) {
+            return sendJson(res, 409, { ok: false, error: 'バッグが満杯だよ' });
+          }
+          const view = await walletView(store, user);
+          return sendJson(res, 200, {
+            ...view, granted, grantedCount: granted.length,
+            bagFull: granted.length < count,
+          });
+        }
+        // 次に釣れる魚を固定（実際にキャストして釣る体験用。1回で解除）
+        if (req.method === 'POST' && url.pathname === '/api/admin/panel/next-fish') {
+          const p = adminPlayerOf(user);
+          if (!p) return sendJson(res, 409, { ok: false, error: '入室してから使えるよ' });
+          if (body && body.clear === true) {
+            p.adminNextFish = null;
+            return sendJson(res, 200, { ok: true, pendingNextFish: null });
+          }
+          const made = adminFishFromSpec(body || {});
+          if (made.error) return sendJson(res, 400, { ok: false, error: made.error });
+          p.adminNextFish = made.spec;
+          return sendJson(res, 200, { ok: true, pendingNextFish: made.spec });
+        }
+        // レベル・XP設定（入室中プレイヤーへ即反映して島のレベル制限判定に
+        // 効かせる。セーブへの保存はクライアントのpersist→/api/saveが行う）
+        if (req.method === 'POST' && url.pathname === '/api/admin/panel/level') {
+          if (!Number.isFinite(Number(body && body.level))) {
+            return sendJson(res, 400, { ok: false, error: 'レベルが不正だよ' });
+          }
+          const level = validLevel(body.level);
+          const need = xpNeedForLevel(level);
+          let xp = Math.floor(Number(body.xp));
+          if (!Number.isFinite(xp)) xp = 0;
+          xp = Math.max(0, Math.min(need - 1, xp));
+          let joined = false;
+          for (const q of players.values()) {
+            if (q.discordId !== user.id) continue;
+            q.level = level;
+            joined = true;
+            broadcast('state', publicPlayer(q));
+          }
+          return sendJson(res, 200, { ok: true, level, xp, xpNeed: need, joined });
+        }
+        // コイン付与・没収（台帳経由でDiscordコインへ同期される）
+        if (req.method === 'POST' && url.pathname === '/api/admin/panel/coins') {
+          const delta = Math.floor(Number(body && body.delta));
+          if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > 10000000) {
+            return sendJson(res, 400, { ok: false, error: '金額が不正だよ（±1000万まで）' });
+          }
+          const store = walletStore(cfg);
+          if (!store) return sendJson(res, 503, { ok: false, error: '財布が使えません' });
+          const txId = validTxId(body.txId)
+            || ('admin:' + crypto.randomBytes(8).toString('hex'));
+          const out = await withWalletLock(user.id, async () => {
+            const dup = await storedTxResult(store, txId, user.id);
+            if (dup) return { status: 200, data: dup };
+            const before = await walletView(store, user);
+            if (before.balance + delta < 0) {
+              return {
+                status: 400,
+                data: { ok: false, error: '残高より多くは減らせないよ', balance: before.balance },
+              };
+            }
+            const result = {
+              ...before, balance: before.balance + delta,
+              pendingDelta: before.pendingDelta + delta, delta, txId,
+            };
+            await store.insertLedger({
+              tx_id: txId, discord_id: user.id, delta, kind: 'admin',
+              detail: '管理者パネル', created_at: Date.now(), synced_at: null,
+              result_json: JSON.stringify(result),
+            });
+            return { status: 200, data: result };
+          });
+          return sendJson(res, out.status, out.data);
+        }
+      } catch (_) {
+        return sendJson(res, 500, { ok: false, error: '管理者パネルの処理に失敗しました' });
       }
       return sendJson(res, 404, { ok: false, error: 'not found' });
     }
@@ -3321,7 +3488,13 @@ const server = http.createServer(async (req, res) => {
           Math.atan2(-(castTarget.x - p.x), -(castTarget.z - p.z))) * 1000) / 1000;
         p.moving = false;
         p.running = false;
-        p.fish = drawFish(luck, castIsland.id, castTarget.kind); // 秘匿抽選
+        // 管理者パネルで「次に釣れる魚」が固定されていたらそれを釣る
+        // （島・水面を問わず1回だけ。定義が消えていたら通常抽選に戻る）
+        const fixed = p.adminNextFish ? adminFishFromSpec(p.adminNextFish) : null;
+        p.adminNextFish = null;
+        p.fish = (fixed && fixed.fish)
+          ? fixed.fish
+          : drawFish(luck, castIsland.id, castTarget.kind); // 秘匿抽選
         p.state = 'waiting';
         p.shakeCount = 0;
         p.bobber = {

@@ -139,6 +139,9 @@ try {
     page.includes('id="booktabs"') && page.includes('id="booksummary"')
     && page.includes('id="booksearch"') && page.includes('bookgrid')
     && page.includes('data-bookfilter="found"'));
+  check('管理者パネル（🛠ボタン・魚/レベル/コイン操作）が配信される',
+    page.includes('id="adminbtn"') && page.includes('id="adminoverlay"')
+    && page.includes('次に釣れる魚に固定') && page.includes('/api/admin/panel/grant-fish'));
   check('幽霊アバター対策（heartbeat照合・ping無音検知・pagehide退室）が配信される',
     page.includes('sendHeartbeat') && page.includes("on('ping'")
     && page.includes('leftIds') && page.includes("addEventListener('pagehide'"));
@@ -1036,6 +1039,115 @@ try {
     check('管理画面で作った島を削除できる',
       adminDelete.status === 200 && worldAdminFinal.islands.length === 5);
     subW.close();
+
+    // ---- ゲーム内管理者パネル（魚付与・次回釣果固定・レベル・コイン） ----
+    const aFetch = async (pathname, opts = {}) => {
+      const res = await fetch(WALLET_BASE + pathname, {
+        ...opts,
+        headers: { 'Content-Type': 'application/json', ...adminHeaders, ...(opts.headers || {}) },
+      });
+      return { status: res.status, data: await res.json().catch(() => null) };
+    };
+    const panelNonAdmin = await wFetch('/api/admin/panel/grant-fish', {
+      method: 'POST', body: JSON.stringify({ name: 'アジ' }),
+    });
+    const panelGuest = await fetch(WALLET_BASE + '/api/admin/panel/level', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ level: 99 }),
+    });
+    const panelSecretOnly = await fetch(WALLET_BASE + '/api/admin/panel/coins', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...syncHeaders },
+      body: JSON.stringify({ delta: 1000 }),
+    });
+    check('管理者パネルは管理者以外・未ログイン・共有秘密だけでは使えない',
+      panelNonAdmin.status === 403 && panelGuest.status === 403 && panelSecretOnly.status === 403,
+      JSON.stringify([panelNonAdmin.status, panelGuest.status, panelSecretOnly.status]));
+    const aJoin = await aFetch('/api/join', { method: 'POST', body: JSON.stringify({}) });
+    const ap = aJoin.data;
+    check('管理者は入室応答で isAdmin が立つ', ap.isAdmin === true);
+    const aAct = async (type, extra = {}) => {
+      const res = await fetch(WALLET_BASE + '/api/action', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: ap.playerId, token: ap.token, type, ...extra }),
+      });
+      return { status: res.status, data: await res.json().catch(() => null) };
+    };
+    const grant = await aFetch('/api/admin/panel/grant-fish', {
+      method: 'POST',
+      body: JSON.stringify({ name: '伝説のクマ魚', variant: '虹色', size: 50, count: 2 }),
+    });
+    check('管理者パネルで好きな魚（変異・サイズ指定）をバッグに入れられる',
+      grant.status === 200 && grant.data.grantedCount === 2
+      && grant.data.granted[0].name === '伝説のクマ魚'
+      && grant.data.granted[0].variant === '虹色'
+      && grant.data.granted[0].price === 35000 // 固定サイズ魚はsizeFactor0.7（通常抽選と同一計算）
+      && grant.data.bag.length === 2,
+      JSON.stringify(grant.data && grant.data.granted));
+    const grantSell = await aFetch('/api/wallet/sell', {
+      method: 'POST',
+      body: JSON.stringify({ fishIds: grant.data.granted.map((f) => f.bagId), txId: 'test-admin-grant-sell' }),
+    });
+    check('付与した魚はサーバー記録つきでそのまま売れる',
+      grantSell.status === 200 && grantSell.data.soldTotal === 70000
+      && grantSell.data.balance === 70000 && grantSell.data.bag.length === 0,
+      JSON.stringify(grantSell.data));
+    const grantBad = await aFetch('/api/admin/panel/grant-fish', {
+      method: 'POST', body: JSON.stringify({ name: '存在しない魚' }),
+    });
+    check('存在しない魚の付与は400で拒否される', grantBad.status === 400);
+    const coinGrant = await aFetch('/api/admin/panel/coins', {
+      method: 'POST', body: JSON.stringify({ delta: 10000, txId: 'test-admin-coins' }),
+    });
+    const coinDup = await aFetch('/api/admin/panel/coins', {
+      method: 'POST', body: JSON.stringify({ delta: 10000, txId: 'test-admin-coins' }),
+    });
+    const coinMinus = await aFetch('/api/admin/panel/coins', {
+      method: 'POST', body: JSON.stringify({ delta: -999999 }),
+    });
+    check('コイン付与は台帳経由で残高に反映され、二重適用・残高超えの減算は防げる',
+      coinGrant.status === 200 && coinGrant.data.balance === 80000
+      && coinDup.data.balance === 80000 && coinMinus.status === 400,
+      JSON.stringify([coinGrant.data, coinMinus.data]));
+    const levelSet = await aFetch('/api/admin/panel/level', {
+      method: 'POST', body: JSON.stringify({ level: 12, xp: 999999 }),
+    });
+    const panelState = await aFetch('/api/admin/panel/state');
+    check('レベル・XPを設定でき（XPは上限に丸められ）入室中プレイヤーへ即反映される',
+      levelSet.status === 200 && levelSet.data.level === 12
+      && levelSet.data.xp === levelSet.data.xpNeed - 1
+      && panelState.data.level === 12,
+      JSON.stringify([levelSet.data, panelState.data]));
+    await aFetch('/api/admin/panel/level', {
+      method: 'POST', body: JSON.stringify({ level: 1, xp: 0 }),
+    });
+    const nextSet = await aFetch('/api/admin/panel/next-fish', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'アジ', variant: '虹色', size: 30 }),
+    });
+    let aPos = { x: ap.x, z: ap.z };
+    for (let i = 0; i < 60 && Math.hypot(0 - aPos.x, 1.5 - aPos.z) > 0.15; i++) {
+      const dx = 0 - aPos.x, dz = 1.5 - aPos.z;
+      const d = Math.hypot(dx, dz);
+      const step = Math.min(1.2, d);
+      const mv = await aAct('move', {
+        x: aPos.x + dx / d * step, z: aPos.z + dz / d * step, rotY: 0, moving: true,
+      });
+      aPos = { x: mv.data.x, z: mv.data.z };
+      await sleep(110);
+    }
+    const aCast = await aAct('cast', { rodId: 'wood', baitId: null, power: 50 });
+    await sleep((aCast.data.biteInMs || 0) + 60);
+    const aHook = await aAct('hook');
+    await sleep((aHook.data.minReelMs || 0) + 120);
+    const aReel = await aAct('reel_result', { success: true });
+    const panelState2 = await aFetch('/api/admin/panel/state');
+    check('次に釣れる魚を固定すると実際にその魚が釣れ、固定は1回で解除される',
+      nextSet.status === 200 && aCast.status === 200
+      && aReel.data.fish && aReel.data.fish.name === 'アジ'
+      && aReel.data.fish.variant === '虹色' && aReel.data.fish.price === 320
+      && panelState2.data.pendingNextFish === null,
+      JSON.stringify([aCast.data, aReel.data]));
+    await aAct('leave');
 
     // ---- 最後に辞めた場所から開始 ----
     // 現在地（島削除でよりみち島へ戻された位置）から広場の決めた場所へ移動

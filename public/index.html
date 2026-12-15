@@ -669,6 +669,23 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     background: rgba(255,143,163,0.15); color: #FFB3C1; font-weight: 800;
     padding: 10px 18px; border-radius: 999px; margin-top: 12px;
   }
+  /* 管理者パネル（管理者のみ表示。魚付与・次回釣果固定・レベル・コイン） */
+  #adminoverlay .panel.wide { width: min(640px, 97vw); max-width: min(640px, 97vw); }
+  #adminmsg { min-height: 22px; font-weight: 800; font-size: 14px; color: #FFD166; text-align: center; margin-bottom: 6px; }
+  .adminrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  .adminrow label { font-size: 13.5px; font-weight: 900; white-space: nowrap; }
+  .admininput {
+    font-size: 16px; font-family: inherit; font-weight: 700; color: #fff;
+    background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.28);
+    border-radius: 12px; padding: 10px 12px; min-width: 0;
+  }
+  .admininput option { color: #14202b; }
+  #adminfishsearch { flex: 1 1 100%; }
+  #adminfishlist { flex: 1 1 100%; width: 100%; }
+  .adminnum { width: 96px; }
+  .adminrow input[type="range"] { flex: 1 1 140px; accent-color: #55D6F5; height: 36px; }
+  .adminrow .shopbtn { flex: 1 1 auto; min-width: 0; }
+  .adminnote { font-size: 12.5px; font-weight: 700; opacity: .88; line-height: 1.55; margin: 2px 0 8px; }
   @media (max-width: 640px) {
     #topbar .title { display: none; }
     #chatlog { max-height: 58px; }
@@ -702,6 +719,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   </div>
   <div id="topright">
     <span class="chip" id="peoplechip">👥 0人</span>
+    <button class="iconbtn" id="adminbtn" title="管理者パネル" style="display:none">🛠</button>
     <button class="iconbtn" id="mutebtn" title="全体ミュート">🔊</button>
     <button class="iconbtn" id="settingsbtn" title="設定">⚙</button>
     <button class="iconbtn" id="helpbtn" title="遊び方">？</button>
@@ -906,6 +924,59 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   </div>
 </div>
 
+<div class="overlay hidden" id="adminoverlay">
+  <div class="panel glass wide">
+    <h2>🛠 管理者パネル</h2>
+    <div id="adminmsg"></div>
+    <div class="sectiontitle">🐟 好きな魚<span class="note">全島の海・ため池の魚から選べる。バッグ付与はサーバー記録つきでそのまま売れる。図鑑にも記録されるよ</span></div>
+    <div class="adminrow">
+      <input class="admininput" id="adminfishsearch" type="search" placeholder="🔍 魚の名前・島で検索" autocomplete="off">
+      <select class="admininput" id="adminfishlist" size="7" aria-label="魚を選ぶ"></select>
+    </div>
+    <div class="adminrow">
+      <label for="adminvariant">変異</label>
+      <select class="admininput" id="adminvariant">
+        <option value="なし">なし（1倍）</option>
+        <option value="良型">良型（1.5倍）</option>
+        <option value="大物">大物（2.5倍）</option>
+        <option value="発光">発光（3倍）</option>
+        <option value="黄金">黄金（5倍）</option>
+        <option value="虹色">虹色（10倍）</option>
+      </select>
+      <label for="adminsize">サイズ</label>
+      <input type="range" id="adminsize" min="1" max="100" step="1" aria-label="サイズ">
+      <span class="statchip" id="adminsizeval">-cm</span>
+      <label for="admincount">匹数</label>
+      <input class="admininput adminnum" id="admincount" type="number" min="1" max="10" step="1" value="1">
+    </div>
+    <div class="adminrow">
+      <button class="shopbtn" id="admingrantbtn">🎒 バッグに入れる</button>
+      <button class="shopbtn ghost" id="adminnextbtn">🎣 次に釣れる魚に固定</button>
+      <button class="shopbtn ghost" id="adminclearnextbtn">固定解除</button>
+    </div>
+    <p class="adminnote" id="adminpending">次に釣れる魚の固定：なし</p>
+    <div class="sectiontitle">⭐ レベル・XP<span class="note" id="adminlevelnow"></span></div>
+    <div class="adminrow">
+      <label for="adminlevel">レベル</label>
+      <input class="admininput adminnum" id="adminlevel" type="number" min="1" max="99" step="1">
+      <label for="adminxp">XP</label>
+      <input class="admininput adminnum" id="adminxp" type="number" min="0" step="1">
+      <span class="statchip" id="adminxpneed"></span>
+      <button class="shopbtn" id="adminlevelbtn">設定する</button>
+    </div>
+    <div class="sectiontitle">🪙 コイン<span class="note" id="admincoinsnow"></span></div>
+    <div class="adminrow">
+      <label for="admindelta">増減</label>
+      <input class="admininput adminnum" id="admindelta" type="number" step="1" placeholder="例: 10000">
+      <button class="shopbtn ghost" data-admincoin="1000">+1,000</button>
+      <button class="shopbtn ghost" data-admincoin="10000">+10,000</button>
+      <button class="shopbtn" id="admincoinsbtn">反映する</button>
+    </div>
+    <p class="adminnote">コインは台帳経由でDiscordコインへ同期されるよ。マイナスで減らすこともできる。</p>
+    <button class="bigbtn closebtn" data-close="adminoverlay">閉じる</button>
+  </div>
+</div>
+
 <script>
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -1023,6 +1094,7 @@ function applyWorld(world, opts = {}) {
     if (!$('sailoverlay').classList.contains('hidden')) renderSailPanel();
     if (!$('shopoverlay').classList.contains('hidden')) renderShop();
     if (!$('bookoverlay').classList.contains('hidden')) renderBook();
+    if (!$('adminoverlay').classList.contains('hidden')) renderAdminFish();
     updateChips();
     updateActionBtn();
   }
@@ -3472,6 +3544,7 @@ async function join(name) {
   if (camFocus) camFocus.set(myPos.x, GROUND_Y + 1.6, myPos.z);
   joined = true;
   kickedOut = false;
+  syncAdminBtn();
   spectator = false;
   $('spectatorbanner').classList.remove('show');
   connectEvents();
@@ -3484,6 +3557,7 @@ async function join(name) {
 function handleKicked(message) {
   kickedOut = true;
   joined = false;
+  syncAdminBtn();
   clearTimeout(reconnectTimer);
   clearInterval(heartbeatTimer);
   if (es) { es.close(); es = null; }
@@ -4120,6 +4194,185 @@ function updateCompass(now) {
 
 function openBook() { renderBook(); $('bookoverlay').classList.remove('hidden'); }
 function openHelp() { $('helpoverlay').classList.remove('hidden'); }
+
+// ---- 管理者パネル（管理者のみ。判定の正本はサーバー側） ----
+// ボタン自体を管理者以外には出さず、APIもサーバーが403で守る。
+let adminPendingNext = null;
+function syncAdminBtn() {
+  const btn = $('adminbtn');
+  if (btn) btn.style.display = (joined && me && me.isAdmin) ? '' : 'none';
+}
+function adminMsg(text) { $('adminmsg').textContent = text || ''; }
+function adminFishEntries() {
+  const out = [];
+  for (const isl of ISLANDS) {
+    for (const f of isl.fish) out.push({ def: f, label: `${isl.icon} ${isl.name}・海` });
+    for (const f of (isl.pondFish || [])) out.push({ def: f, label: `${isl.icon} ${isl.name}・ため池` });
+  }
+  return out;
+}
+function selectedAdminFishDef() {
+  const name = $('adminfishlist').value;
+  const hit = adminFishEntries().find((e) => e.def.name === name);
+  return hit ? hit.def : null;
+}
+function syncAdminSize() {
+  const def = selectedAdminFishDef();
+  const slider = $('adminsize');
+  if (!def) { $('adminsizeval').textContent = '-cm'; return; }
+  slider.min = def.minCm;
+  slider.max = def.maxCm;
+  if (slider.dataset.fish !== def.name) {
+    slider.dataset.fish = def.name;
+    slider.value = def.maxCm;
+  }
+  slider.value = Math.max(def.minCm, Math.min(def.maxCm, Number(slider.value) || def.maxCm));
+  $('adminsizeval').textContent = `${slider.value}cm（${def.minCm}〜${def.maxCm}）`;
+}
+function renderAdminFish() {
+  const list = $('adminfishlist');
+  if (!list) return;
+  const q = ($('adminfishsearch').value || '').trim();
+  const prev = list.value;
+  list.innerHTML = '';
+  for (const e of adminFishEntries()) {
+    const text = `${e.def.name}【${e.def.rarity}】基本${e.def.value}コイン（${e.label}）`;
+    if (q && !text.includes(q)) continue;
+    const opt = document.createElement('option');
+    opt.value = e.def.name;
+    opt.textContent = text;
+    list.appendChild(opt);
+  }
+  if (prev && [...list.options].some((o) => o.value === prev)) list.value = prev;
+  syncAdminSize();
+}
+function syncAdminTexts() {
+  $('adminlevelnow').textContent = `今 Lv${save.level}・XP ${save.xp}/${xpNeed(save.level)}`;
+  $('adminxpneed').textContent = `次のレベルまで ${xpNeed(Math.max(1, Math.min(99, Math.floor(Number($('adminlevel').value)) || save.level)))} XP`;
+  $('admincoinsnow').textContent = `今 🪙 ${coinsNow().toLocaleString()} コイン（バッグ ${bagNow().length}/${BAG_MAX}）`;
+  $('adminpending').textContent = adminPendingNext
+    ? `次に釣れる魚の固定：${adminPendingNext.variant !== 'なし' ? adminPendingNext.variant + 'の' : ''}${adminPendingNext.name}（${adminPendingNext.size}cm）— 次のキャストで釣れるよ`
+    : '次に釣れる魚の固定：なし';
+}
+async function adminApi(pathname, body) {
+  const res = await fetchWithTimeout(pathname, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  }, 10000);
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || !data.ok) {
+    throw new Error((data && data.error) || '失敗しました');
+  }
+  return data;
+}
+function adminFishSpec() {
+  const def = selectedAdminFishDef();
+  if (!def) return null;
+  return {
+    name: def.name,
+    variant: $('adminvariant').value,
+    size: Number($('adminsize').value) || def.maxCm,
+  };
+}
+async function openAdminPanel() {
+  if (!me || !me.isAdmin) return;
+  adminMsg('');
+  $('adminlevel').value = save.level;
+  $('adminxp').value = save.xp;
+  renderAdminFish();
+  syncAdminTexts();
+  $('adminoverlay').classList.remove('hidden');
+  try {
+    const res = await fetchWithTimeout('/api/admin/panel/state', null, 8000);
+    const data = await res.json().catch(() => null);
+    if (res.ok && data && data.ok) {
+      adminPendingNext = data.pendingNextFish || null;
+      syncAdminTexts();
+    }
+  } catch (_) { /* 固定状態が取れなくてもパネルは使える */ }
+}
+$('adminbtn').addEventListener('click', openAdminPanel);
+$('adminfishsearch').addEventListener('input', renderAdminFish);
+$('adminfishlist').addEventListener('change', syncAdminSize);
+$('adminsize').addEventListener('input', syncAdminSize);
+$('adminlevel').addEventListener('input', syncAdminTexts);
+$('admingrantbtn').addEventListener('click', async () => {
+  const spec = adminFishSpec();
+  if (!spec) { adminMsg('魚を選んでね'); return; }
+  try {
+    const data = await adminApi('/api/admin/panel/grant-fish', {
+      ...spec, count: Number($('admincount').value) || 1,
+    });
+    applyWallet(data);
+    // 図鑑へ記録（釣った扱い）
+    for (const fish of data.granted) {
+      const entry = save.book[fish.name] || { n: 0, max: 0 };
+      entry.n += 1;
+      entry.max = Math.max(entry.max, fish.size);
+      save.book[fish.name] = entry;
+      save.count += 1;
+    }
+    persist();
+    updateChips();
+    syncAdminTexts();
+    const f = data.granted[0];
+    adminMsg(`🎒 ${f.variant !== 'なし' ? f.variant + 'の' : ''}${f.name}（${f.size}cm・${f.price.toLocaleString()}コイン）×${data.grantedCount} をバッグに入れたよ`
+      + (data.bagFull ? '（バッグ満杯で一部だけ）' : ''));
+    sfx.catch();
+  } catch (err) { adminMsg(err.message); }
+});
+$('adminnextbtn').addEventListener('click', async () => {
+  const spec = adminFishSpec();
+  if (!spec) { adminMsg('魚を選んでね'); return; }
+  try {
+    const data = await adminApi('/api/admin/panel/next-fish', spec);
+    adminPendingNext = data.pendingNextFish;
+    syncAdminTexts();
+    adminMsg(`🎣 次のキャストで ${spec.name} が釣れるよ。パネルを閉じて投げてみて`);
+  } catch (err) { adminMsg(err.message); }
+});
+$('adminclearnextbtn').addEventListener('click', async () => {
+  try {
+    await adminApi('/api/admin/panel/next-fish', { clear: true });
+    adminPendingNext = null;
+    syncAdminTexts();
+    adminMsg('固定を解除したよ');
+  } catch (err) { adminMsg(err.message); }
+});
+$('adminlevelbtn').addEventListener('click', async () => {
+  try {
+    const data = await adminApi('/api/admin/panel/level', {
+      level: Number($('adminlevel').value),
+      xp: Number($('adminxp').value),
+    });
+    save.level = data.level;
+    save.xp = data.xp;
+    persist(); // クラウドセーブにも反映される
+    const av = me && avatars.get(me.playerId);
+    if (av) updateAvatarProfile(av, save.rodId, save.level);
+    action('profile', { rodId: save.rodId, level: save.level });
+    updateChips();
+    updateActionBtn();
+    syncAdminTexts();
+    adminMsg(`⭐ Lv${data.level}・XP ${data.xp}/${data.xpNeed} に設定したよ`);
+  } catch (err) { adminMsg(err.message); }
+});
+document.querySelectorAll('[data-admincoin]').forEach((b) => {
+  b.addEventListener('click', () => { $('admindelta').value = b.dataset.admincoin; });
+});
+$('admincoinsbtn').addEventListener('click', async () => {
+  try {
+    const data = await adminApi('/api/admin/panel/coins', {
+      delta: Number($('admindelta').value),
+      txId: newTxId('admin'),
+    });
+    applyWallet(data);
+    syncAdminTexts();
+    adminMsg(`🪙 ${data.delta > 0 ? '+' : ''}${data.delta.toLocaleString()} コイン反映したよ（残高 ${data.balance.toLocaleString()}）`);
+    sfx.buy();
+  } catch (err) { adminMsg(err.message); }
+});
 
 // ---- 本家風HUD（コンパス・タブ・チャット開閉・ホットバー）の配線 ----
 function bindHud() {
