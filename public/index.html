@@ -533,10 +533,44 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     box-shadow: 0 6px 20px rgba(85,214,245,0.5);
   }
   #boatbtn.show { display: block; }
+  /* 渦に潜る／浮上ボタン（船ボタンの上） */
+  #deepbtn {
+    position: fixed; left: calc(14px + env(safe-area-inset-left));
+    bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 24;
+    display: none; cursor: pointer; font-family: inherit;
+    background: #2a6b9a; color: #ffffff; font-size: 16px; font-weight: 900;
+    padding: 12px 22px; border-radius: 999px; border: 2px solid rgba(159,232,255,0.8);
+    box-shadow: 0 6px 20px rgba(42,107,154,0.55);
+  }
+  #deepbtn.show { display: block; }
+  /* 祭壇ボタン */
+  #altarbtn {
+    position: fixed; left: calc(14px + env(safe-area-inset-left));
+    bottom: calc(148px + env(safe-area-inset-bottom)); z-index: 24;
+    display: none; cursor: pointer; font-family: inherit;
+    background: #8a4dff; color: #ffffff; font-size: 16px; font-weight: 900;
+    padding: 12px 22px; border-radius: 999px; border: 2px solid rgba(255,255,255,0.75);
+    box-shadow: 0 6px 20px rgba(138,77,255,0.55);
+  }
+  #altarbtn.show { display: block; }
+  /* 魚をあげるボタン */
+  #givebtn {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(244px + env(safe-area-inset-bottom)); z-index: 24;
+    display: none; cursor: pointer; font-family: inherit;
+    background: #8CE99A; color: #0b2b1a; font-size: 16px; font-weight: 900;
+    padding: 12px 26px; border-radius: 999px; border: none;
+    box-shadow: 0 6px 20px rgba(140,233,154,0.5);
+    max-width: 92vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #givebtn.show { display: block; }
   @media (pointer: coarse) {
     #talkbtn { left: auto; right: calc(14px + env(safe-area-inset-right)); transform: none;
       bottom: calc(264px + env(safe-area-inset-bottom)); }
     #boatbtn { bottom: calc(256px + env(safe-area-inset-bottom)); padding: 11px 18px; }
+    #deepbtn { bottom: calc(316px + env(safe-area-inset-bottom)); padding: 11px 18px; }
+    #altarbtn { bottom: calc(376px + env(safe-area-inset-bottom)); padding: 11px 18px; }
+    #givebtn { bottom: calc(324px + env(safe-area-inset-bottom)); }
   }
   /* 行き先選択パネル */
   .saildest {
@@ -780,6 +814,9 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 <button id="shakebtn">Shake!</button>
 <button id="talkbtn">💬 商人まると話す</button>
 <button id="boatbtn">⛵ 船に乗る</button>
+<button id="deepbtn">🌀 潜る</button>
+<button id="altarbtn">✨ 祭壇</button>
+<button id="givebtn">🎁 あげる</button>
 <div id="levelup" class="glass"></div>
 
 <div id="result" class="glass">
@@ -871,6 +908,15 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   </div>
 </div>
 
+<div class="overlay hidden" id="enchantoverlay">
+  <div class="panel glass wide">
+    <h2>✨ エンチャント</h2>
+    <div id="enchantmsg"></div>
+    <div id="enchantcontent"></div>
+    <button class="bigbtn closebtn" data-close="enchantoverlay">閉じる</button>
+  </div>
+</div>
+
 <div class="overlay hidden" id="helpoverlay">
   <div class="panel glass">
     <h2>遊び方</h2>
@@ -878,8 +924,8 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     2. 待っている間に現れる<b>Shake!</b>ボタンを押すとアタリが早まる（SpaceでもOK）<br>
     3. 「！」が出たらすぐ合わせる（早すぎ・遅すぎは逃げられる）<br>
     4. <b>リールバー</b>：長押しで白バーが右、離すと左。魚アイコンに重ね続けると進捗が溜まり、外れると減る</p>
-    <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
-    <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から船を出して<b>自分で操縦</b>できる。PCはW/S（前進・後退）とA/D（旋回）、矢印キーでもOK。スマホは左下スティック（上が前進、左右で旋回）。安い船は遅く、高い船は速い。島の陸地には乗り上げられないので、島の近くまで寄せれば、船着き場じゃなくても海岸のどこからでも「降りる」ボタンで下船できるよ。島に柵は無く、海岸の砂地を歩いて一周できる（崖は滑り降りられるけど登れない場所もあるよ）。操縦中はコンパスに島のアイコンが出るよ。<b>他の人の船に同乗</b>もできる（船が近くに来たら海岸などどこでも「○○の船に乗る」。運転手＋3人まで）。船の上では釣りと買い物はできない。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜）。レベルが足りない島では全く釣れないけど、移動と商人の利用はできるよ。新しい島や魚がプレイ中に追加されることもある。</p>
+    <p>釣った魚はバッグ（40匹まで）に入る。バッグの魚は<b>手に持つ</b>ことができ、手に持った状態で他のプレイヤーに近づくと「あげる」ボタンが出て、その魚を相手のバッグへ渡せるよ（相手のバッグが満杯だと渡せない。もらった魚は図鑑にも記録される）。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
+    <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から船を出して<b>自分で操縦</b>できる。PCはW/S（前進・後退）とA/D（旋回）、矢印キーでもOK。スマホは左下スティック（上が前進、左右で旋回）。安い船は遅く、高い船は速い。島の陸地には乗り上げられないので、島の近くまで寄せれば、船着き場じゃなくても海岸のどこからでも「降りる」ボタンで下船できるよ。島に柵は無く、海岸の砂地を歩いて一周できる（崖は滑り降りられるけど登れない場所もあるよ）。操縦中はコンパスに島のアイコンが出るよ。<b>他の人の船に同乗</b>もできる（船が近くに来たら海岸などどこでも「○○の船に乗る」。運転手＋3人まで）。船の上では釣りと買い物はできない。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜、雪原島Lv15〜、桜島Lv18〜、きのこ島Lv22〜、雷島Lv26〜、竜島Lv30〜）。レベルが足りない島でも投げることはできるけど、リールゲージが全く増えずすぐ減って釣り上げられないよ（移動と商人の利用はできる）。新しい島や魚がプレイ中に追加されることもある。</p>
     <p>桟橋と後ろの大きな島（丘やため池があるよ）を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りは水がある場所ならどこでもできるよ（海でも南西のため池でも。池では淡水魚が釣れる）。急な斜面は登れないけど、滑り降りたり斜面沿いに歩いたりはできるよ。池の中には入れない。ハマって動けなくなったら、右上の⚙設定から「広場に戻る」で今いる島の広場へ戻れるよ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。</p>
     <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。BGMと効果音の音量は右上の⚙から調整でき、島ごとにBGMの雰囲気が変わるよ。右上の🔊は全体ミュート。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
@@ -984,7 +1030,7 @@ const $ = (id) => document.getElementById(id);
 // 起動時に GET /api/world で取得し、プレイ中の追加・削除はSSEの
 // worldイベントで受け取って、その場で島を出現・消去する（再読み込み不要）。
 // FALLBACK_WORLD は取得失敗時の組み込み定義（サーバーの組み込み島と同一）。
-const FALLBACK_WORLD = [{"id":"home","name":"よりみち島","icon":"🏝","ox":0,"oz":0,"requiredLevel":1,"merchant":"商人まる","merchantColor":"#2f7d6b","merchantHat":"#ffd166","desc":"はじまりの島。木の竿・竹の竿が買える","shop":{"rods":["wood","bamboo"],"baits":["worm","shrimp"],"boats":["woodboat"]},"theme":{"sand":"#e8d9a0","grass":"#69b96b","path":"#d9c9a3","pierWood":"#9a6b42","pierDark":"#77522f","leaves":["#4e9e57","#5da85f","#74c476"],"leafEmissive":"#000000","lamp":"#ffe9a8","stallRoofs":["#55d6f5","#ff8fa3"],"stallLabels":["魚買取・釣り具","たい焼き"],"flowers":["#ff8fa3","#ffd166","#ffffff","#b197fc"],"rock":"#9aa5ad","glow":false},"fish":[{"name":"長靴","value":5,"weight":8,"minCm":20,"maxCm":30,"rarity":"コモン","weightCoef":8,"color":"#3f6b4f","model":"boot"},{"name":"コハダ","value":12,"weight":10,"minCm":8,"maxCm":15,"rarity":"コモン","weightCoef":12,"color":"#c8d4dc","model":"fish"},{"name":"イワシ","value":15,"weight":22,"minCm":10,"maxCm":20,"rarity":"コモン","weightCoef":14,"color":"#b8c9d4","model":"fish"},{"name":"アジ","value":20,"weight":20,"minCm":15,"maxCm":30,"rarity":"コモン","weightCoef":14,"color":"#8fb6c9","model":"fish"},{"name":"サバ","value":25,"weight":16,"minCm":20,"maxCm":40,"rarity":"アンコモン","weightCoef":15,"color":"#4d7fa8","model":"fish"},{"name":"サンマ","value":32,"weight":8,"minCm":25,"maxCm":35,"rarity":"アンコモン","weightCoef":12,"color":"#7d94a8","model":"long"},{"name":"イカ","value":40,"weight":10,"minCm":20,"maxCm":45,"rarity":"アンコモン","weightCoef":10,"color":"#f2c4ce","model":"squid"},{"name":"カニ","value":60,"weight":8,"minCm":10,"maxCm":25,"rarity":"アンコモン","weightCoef":45,"color":"#e0503c","model":"crab"},{"name":"フグ","value":70,"weight":6,"minCm":20,"maxCm":40,"rarity":"レア","weightCoef":13,"color":"#f2d16b","model":"round"},{"name":"スズキ","value":75,"weight":4,"minCm":40,"maxCm":70,"rarity":"レア","weightCoef":15,"color":"#9ab8c4","model":"fish"},{"name":"タイ","value":90,"weight":5,"minCm":30,"maxCm":60,"rarity":"レア","weightCoef":16,"color":"#f28ba8","model":"fish"},{"name":"ヒラメ","value":100,"weight":3,"minCm":40,"maxCm":80,"rarity":"レア","weightCoef":16,"color":"#c9b18a","model":"flat"},{"name":"タコ","value":120,"weight":1.5,"minCm":30,"maxCm":70,"rarity":"エピック","weightCoef":16,"color":"#d96a8a","model":"octopus"},{"name":"ブリ","value":180,"weight":1.2,"minCm":60,"maxCm":100,"rarity":"エピック","weightCoef":16,"color":"#5a8ab0","model":"fish"},{"name":"マグロ","value":350,"weight":0.4,"minCm":100,"maxCm":200,"rarity":"レジェンダリー","weightCoef":16,"color":"#2c5f8a","model":"fish"},{"name":"金の魚","value":1000,"weight":0.08,"minCm":20,"maxCm":30,"rarity":"ミシック","weightCoef":14,"color":"#ffc93c","model":"fish"},{"name":"伝説のクマ魚","value":5000,"weight":0.02,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#9a6b42","model":"bear"}],"pondFish":[{"name":"フナ","value":14,"weight":24,"minCm":10,"maxCm":25,"rarity":"コモン","weightCoef":15,"color":"#a89a6b","model":"fish"},{"name":"コイ","value":25,"weight":18,"minCm":25,"maxCm":60,"rarity":"アンコモン","weightCoef":16,"color":"#8a7a5a","model":"fish"},{"name":"ナマズ","value":38,"weight":10,"minCm":30,"maxCm":70,"rarity":"レア","weightCoef":13,"color":"#5a6b5a","model":"long"},{"name":"ブラックバス","value":61,"weight":6,"minCm":25,"maxCm":55,"rarity":"レア","weightCoef":15,"color":"#4a7a4a","model":"fish"},{"name":"ライギョ","value":99,"weight":2.5,"minCm":40,"maxCm":90,"rarity":"エピック","weightCoef":12,"color":"#6b7a4a","model":"long"},{"name":"錦鯉","value":330,"weight":0.6,"minCm":40,"maxCm":80,"rarity":"ミシック","weightCoef":16,"color":"#f28c5a","model":"fish"}]},{"id":"yunagi","name":"夕凪島","icon":"🌇","ox":130,"oz":0,"requiredLevel":3,"merchant":"商人ゆう","merchantColor":"#b3543f","merchantHat":"#ffd166","desc":"夕焼け色の島。カーボン竿・夕凪の竿・水色の竿と高めの魚（Lv3〜）","shop":{"rods":["carbon","yunagi","sky"],"baits":["worm","shrimp","ami"],"boats":["woodboat","motor"]},"theme":{"sand":"#f2c894","grass":"#7fb069","path":"#e8b98a","pierWood":"#a9744f","pierDark":"#7d4f30","leaves":["#e8875a","#f2a65a","#d96c4f"],"leafEmissive":"#000000","lamp":"#ffc98a","stallRoofs":["#f28c5a","#d96a8a"],"stallLabels":["魚買取・釣り具","夕焼け団子"],"flowers":["#ffb26b","#ff8fa3","#fff3b0","#f28c5a"],"rock":"#a89890","glow":false},"fish":[{"name":"カサゴ","value":30,"weight":22,"minCm":15,"maxCm":30,"rarity":"アンコモン","weightCoef":15,"color":"#c95a4a","model":"fish"},{"name":"メバル","value":38,"weight":19,"minCm":15,"maxCm":28,"rarity":"アンコモン","weightCoef":14,"color":"#8a6b4a","model":"fish"},{"name":"ホウボウ","value":45,"weight":10,"minCm":20,"maxCm":35,"rarity":"アンコモン","weightCoef":14,"color":"#c96a5a","model":"fish"},{"name":"アカハタ","value":55,"weight":14,"minCm":25,"maxCm":45,"rarity":"レア","weightCoef":16,"color":"#e0704a","model":"fish"},{"name":"シマアジ","value":85,"weight":10,"minCm":25,"maxCm":50,"rarity":"レア","weightCoef":15,"color":"#a8c8d8","model":"fish"},{"name":"イサキ","value":95,"weight":5,"minCm":25,"maxCm":45,"rarity":"レア","weightCoef":15,"color":"#b8a86a","model":"fish"},{"name":"アオリイカ","value":120,"weight":7,"minCm":25,"maxCm":50,"rarity":"エピック","weightCoef":10,"color":"#f2e3c2","model":"squid"},{"name":"カンパチ","value":170,"weight":4.5,"minCm":50,"maxCm":90,"rarity":"エピック","weightCoef":16,"color":"#7fa8b8","model":"fish"},{"name":"キンメダイ","value":260,"weight":2,"minCm":30,"maxCm":50,"rarity":"レジェンダリー","weightCoef":15,"color":"#e0503c","model":"fish"},{"name":"クエ","value":320,"weight":1,"minCm":60,"maxCm":120,"rarity":"レジェンダリー","weightCoef":18,"color":"#6b7a5a","model":"fish"},{"name":"夕凪タイ","value":600,"weight":0.5,"minCm":40,"maxCm":70,"rarity":"ミシック","weightCoef":16,"color":"#f28c5a","model":"fish"}],"pondFish":[{"name":"アユ","value":33,"weight":22,"minCm":15,"maxCm":30,"rarity":"アンコモン","weightCoef":11,"color":"#b8c8a8","model":"fish"},{"name":"ヘラブナ","value":47,"weight":16,"minCm":20,"maxCm":40,"rarity":"レア","weightCoef":15,"color":"#9aa86b","model":"fish"},{"name":"夕凪コイ","value":72,"weight":11,"minCm":30,"maxCm":70,"rarity":"エピック","weightCoef":16,"color":"#c98a5a","model":"fish"},{"name":"ラージバス","value":121,"weight":5,"minCm":35,"maxCm":65,"rarity":"エピック","weightCoef":15,"color":"#3a6b4a","model":"fish"},{"name":"夕凪錦鯉","value":495,"weight":0.5,"minCm":45,"maxCm":85,"rarity":"ミシック","weightCoef":16,"color":"#f2a65a","model":"fish"}]},{"id":"hoshikuzu","name":"星屑島","icon":"✨","ox":-90,"oz":-120,"requiredLevel":6,"merchant":"商人ほし","merchantColor":"#3a3f7d","merchantHat":"#9fe8ff","desc":"夜っぽい深海の島。伝説のクマ竿・星屑の竿と深海の魚（Lv6〜）","shop":{"rods":["kuma","stardust"],"baits":["squid","plankton"],"boats":["motor","staryacht"]},"theme":{"sand":"#8d99c4","grass":"#2e4a6b","path":"#5a6b9a","pierWood":"#5a4a6b","pierDark":"#3d3350","leaves":["#2a6b8a","#3a5a9a","#6b4a9a"],"leafEmissive":"#14405e","lamp":"#9fe8ff","stallRoofs":["#6b4a9a","#2a8ab8"],"stallLabels":["魚買取・釣り具","星屑飴"],"flowers":["#9fe8ff","#b197fc","#ffffff","#74c0fc"],"rock":"#6b7a9a","glow":true},"fish":[{"name":"メンダコ","value":40,"weight":20,"minCm":15,"maxCm":25,"rarity":"アンコモン","weightCoef":10,"color":"#f2a65a","model":"octopus"},{"name":"ハダカイワシ","value":50,"weight":10,"minCm":10,"maxCm":20,"rarity":"アンコモン","weightCoef":12,"color":"#8ab8d8","model":"fish"},{"name":"アンコウ","value":60,"weight":16,"minCm":40,"maxCm":80,"rarity":"レア","weightCoef":18,"color":"#6b5a7d","model":"angler"},{"name":"デメニギス","value":95,"weight":12,"minCm":15,"maxCm":25,"rarity":"エピック","weightCoef":12,"color":"#9fe8ff","model":"fish"},{"name":"チョウチンアンコウ","value":140,"weight":5,"minCm":30,"maxCm":60,"rarity":"エピック","weightCoef":16,"color":"#7d5a8a","model":"angler"},{"name":"リュウグウノツカイ","value":170,"weight":7,"minCm":150,"maxCm":300,"rarity":"エピック","weightCoef":5,"color":"#d8dee8","model":"long"},{"name":"ダイオウイカ","value":300,"weight":4,"minCm":200,"maxCm":350,"rarity":"レジェンダリー","weightCoef":6,"color":"#b3546b","model":"squid"},{"name":"ミツクリザメ","value":420,"weight":1.2,"minCm":150,"maxCm":250,"rarity":"ミシック","weightCoef":10,"color":"#c4a8b8","model":"fish"},{"name":"シーラカンス","value":480,"weight":2,"minCm":120,"maxCm":180,"rarity":"ミシック","weightCoef":16,"color":"#3a5a7d","model":"fish"},{"name":"星屑クマ魚","value":3500,"weight":0.15,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#6b5a9a","model":"bear"}],"pondFish":[{"name":"星屑フナ","value":38,"weight":22,"minCm":12,"maxCm":28,"rarity":"アンコモン","weightCoef":15,"color":"#8ab8d8","model":"fish"},{"name":"ヨシノボリ","value":52,"weight":15,"minCm":5,"maxCm":12,"rarity":"レア","weightCoef":14,"color":"#7d9ab8","model":"fish"},{"name":"星屑コイ","value":99,"weight":10,"minCm":35,"maxCm":80,"rarity":"エピック","weightCoef":16,"color":"#6b8ab8","model":"fish"},{"name":"銀ナマズ","value":176,"weight":4,"minCm":40,"maxCm":90,"rarity":"レジェンダリー","weightCoef":13,"color":"#c8d4dc","model":"long"},{"name":"星屑錦鯉","value":990,"weight":0.4,"minCm":50,"maxCm":90,"rarity":"ミシック","weightCoef":16,"color":"#9fe8ff","model":"fish"}]},{"id":"sango","name":"珊瑚島","icon":"🪸","ox":140,"oz":-145,"requiredLevel":8,"merchant":"商人らら","merchantColor":"#e05a7d","merchantHat":"#ffffff","desc":"珊瑚礁の南国島。珊瑚の竿と高値の熱帯魚が釣れる（Lv8〜）","shop":{"rods":["sky","coral","kuma"],"baits":["shrimp","squid","coralshrimp"],"boats":["motor","coralcat","jet"]},"theme":{"sand":"#f7e3b0","grass":"#3fae8a","path":"#f2d8a0","pierWood":"#b08355","pierDark":"#8a6238","leaves":["#2fbf8f","#ff8fa3","#3fae8a"],"leafEmissive":"#000000","lamp":"#ffe9a8","stallRoofs":["#ff8fa3","#55d6f5"],"stallLabels":["魚買取・釣り具","珊瑚ソーダ"],"flowers":["#ff8fa3","#ffb26b","#ffffff","#f783ac"],"rock":"#d98a9a","glow":false},"fish":[{"name":"ルリスズメダイ","value":60,"weight":20,"minCm":5,"maxCm":12,"rarity":"アンコモン","weightCoef":14,"color":"#3a7bd8","model":"fish"},{"name":"クマノミ","value":75,"weight":16,"minCm":6,"maxCm":12,"rarity":"レア","weightCoef":14,"color":"#f28c3a","model":"fish"},{"name":"ナンヨウハギ","value":120,"weight":12,"minCm":15,"maxCm":30,"rarity":"レア","weightCoef":14,"color":"#2a5ad8","model":"fish"},{"name":"ハタタテダイ","value":165,"weight":9,"minCm":15,"maxCm":25,"rarity":"エピック","weightCoef":12,"color":"#f2f2f2","model":"flat"},{"name":"ブダイ","value":215,"weight":6,"minCm":30,"maxCm":50,"rarity":"エピック","weightCoef":16,"color":"#3ab8a0","model":"fish"},{"name":"ロウニンアジ","value":320,"weight":3.5,"minCm":60,"maxCm":110,"rarity":"レジェンダリー","weightCoef":16,"color":"#8ab8c4","model":"fish"},{"name":"ナポレオンフィッシュ","value":620,"weight":1.5,"minCm":80,"maxCm":150,"rarity":"ミシック","weightCoef":18,"color":"#5ab87a","model":"fish"},{"name":"珊瑚クマ魚","value":7000,"weight":0.1,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#e05a7d","model":"bear"}],"pondFish":[{"name":"珊瑚フナ","value":50,"weight":22,"minCm":12,"maxCm":28,"rarity":"アンコモン","weightCoef":15,"color":"#f2a8b8","model":"fish"},{"name":"グッピー","value":72,"weight":15,"minCm":3,"maxCm":6,"rarity":"レア","weightCoef":14,"color":"#ff8fa3","model":"fish"},{"name":"南国コイ","value":121,"weight":10,"minCm":35,"maxCm":80,"rarity":"エピック","weightCoef":16,"color":"#e08a7d","model":"fish"},{"name":"珊瑚バス","value":231,"weight":4,"minCm":40,"maxCm":75,"rarity":"レジェンダリー","weightCoef":15,"color":"#3ab8a0","model":"fish"},{"name":"珊瑚錦鯉","value":1430,"weight":0.35,"minCm":50,"maxCm":95,"rarity":"ミシック","weightCoef":16,"color":"#ff8fa3","model":"fish"}]},{"id":"kazan","name":"火山島","icon":"🌋","ox":-155,"oz":90,"requiredLevel":12,"merchant":"商人ほむら","merchantColor":"#b83a2f","merchantHat":"#ffd166","desc":"溶岩の島。火山の竿と伝説級の深海魚が眠る（Lv12〜）","shop":{"rods":["kuma","volcano"],"baits":["squid","lavaworm"],"boats":["jet","lavajet"]},"theme":{"sand":"#6b5a52","grass":"#4a3a34","path":"#8a6a52","pierWood":"#5a4232","pierDark":"#3d2c20","leaves":["#b84a2f","#e0703a","#8a3a2f"],"leafEmissive":"#3d1408","lamp":"#ffa94d","stallRoofs":["#e0503c","#3d3350"],"stallLabels":["魚買取・釣り具","溶岩焼き芋"],"flowers":["#ffa94d","#e0503c","#ffd166","#ff8fa3"],"rock":"#4a3a34","glow":true},"fish":[{"name":"火山エビ","value":80,"weight":20,"minCm":10,"maxCm":20,"rarity":"アンコモン","weightCoef":20,"color":"#e0703a","model":"crab"},{"name":"アカマンボウ","value":120,"weight":15,"minCm":50,"maxCm":90,"rarity":"レア","weightCoef":14,"color":"#c94a4a","model":"round"},{"name":"バラムツ","value":180,"weight":11,"minCm":80,"maxCm":140,"rarity":"エピック","weightCoef":12,"color":"#5a4a6b","model":"long"},{"name":"オニキンメ","value":260,"weight":8,"minCm":40,"maxCm":70,"rarity":"エピック","weightCoef":16,"color":"#d83a3a","model":"fish"},{"name":"ヨロイザメ","value":380,"weight":5,"minCm":80,"maxCm":130,"rarity":"レジェンダリー","weightCoef":12,"color":"#7d6b5a","model":"fish"},{"name":"ラブカ","value":650,"weight":2.5,"minCm":120,"maxCm":200,"rarity":"ミシック","weightCoef":10,"color":"#8a6b7d","model":"long"},{"name":"メガマウス","value":1200,"weight":0.8,"minCm":300,"maxCm":500,"rarity":"ミシック","weightCoef":14,"color":"#6b7d8a","model":"fish"},{"name":"火山クマ魚","value":12000,"weight":0.08,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#b83a2f","model":"bear"}],"pondFish":[{"name":"温泉フナ","value":77,"weight":22,"minCm":15,"maxCm":32,"rarity":"レア","weightCoef":15,"color":"#d8a86b","model":"fish"},{"name":"溶岩コイ","value":209,"weight":11,"minCm":40,"maxCm":90,"rarity":"エピック","weightCoef":16,"color":"#b85a3a","model":"fish"},{"name":"火山ナマズ","value":385,"weight":4.5,"minCm":50,"maxCm":110,"rarity":"レジェンダリー","weightCoef":13,"color":"#7d4a3a","model":"long"},{"name":"火山錦鯉","value":2475,"weight":0.3,"minCm":55,"maxCm":100,"rarity":"シークレット","weightCoef":16,"color":"#e0503c","model":"fish"}]}];
+const FALLBACK_WORLD = [{"id":"home","name":"よりみち島","icon":"🏝","ox":0,"oz":0,"requiredLevel":1,"merchant":"商人まる","merchantColor":"#2f7d6b","merchantHat":"#ffd166","desc":"はじまりの島。木の竿・竹の竿が買える","shop":{"rods":["wood","bamboo"],"baits":["worm","shrimp"],"boats":["woodboat"]},"theme":{"sand":"#e8d9a0","grass":"#69b96b","path":"#d9c9a3","pierWood":"#9a6b42","pierDark":"#77522f","leaves":["#4e9e57","#5da85f","#74c476"],"leafEmissive":"#000000","lamp":"#ffe9a8","stallRoofs":["#55d6f5","#ff8fa3"],"stallLabels":["魚買取・釣り具","たい焼き"],"flowers":["#ff8fa3","#ffd166","#ffffff","#b197fc"],"rock":"#9aa5ad","glow":false},"fish":[{"name":"長靴","value":5,"weight":8,"minCm":20,"maxCm":30,"rarity":"コモン","weightCoef":8,"color":"#3f6b4f","model":"boot"},{"name":"コハダ","value":12,"weight":10,"minCm":8,"maxCm":15,"rarity":"コモン","weightCoef":12,"color":"#c8d4dc","model":"fish"},{"name":"イワシ","value":15,"weight":22,"minCm":10,"maxCm":20,"rarity":"コモン","weightCoef":14,"color":"#b8c9d4","model":"fish"},{"name":"アジ","value":20,"weight":20,"minCm":15,"maxCm":30,"rarity":"コモン","weightCoef":14,"color":"#8fb6c9","model":"fish"},{"name":"サバ","value":25,"weight":16,"minCm":20,"maxCm":40,"rarity":"アンコモン","weightCoef":15,"color":"#4d7fa8","model":"fish"},{"name":"サンマ","value":32,"weight":8,"minCm":25,"maxCm":35,"rarity":"アンコモン","weightCoef":12,"color":"#7d94a8","model":"long"},{"name":"イカ","value":40,"weight":10,"minCm":20,"maxCm":45,"rarity":"アンコモン","weightCoef":10,"color":"#f2c4ce","model":"squid"},{"name":"カニ","value":60,"weight":8,"minCm":10,"maxCm":25,"rarity":"アンコモン","weightCoef":45,"color":"#e0503c","model":"crab"},{"name":"フグ","value":70,"weight":6,"minCm":20,"maxCm":40,"rarity":"レア","weightCoef":13,"color":"#f2d16b","model":"round"},{"name":"スズキ","value":75,"weight":4,"minCm":40,"maxCm":70,"rarity":"レア","weightCoef":15,"color":"#9ab8c4","model":"fish"},{"name":"タイ","value":90,"weight":5,"minCm":30,"maxCm":60,"rarity":"レア","weightCoef":16,"color":"#f28ba8","model":"fish"},{"name":"ヒラメ","value":100,"weight":3,"minCm":40,"maxCm":80,"rarity":"レア","weightCoef":16,"color":"#c9b18a","model":"flat"},{"name":"タコ","value":120,"weight":1.5,"minCm":30,"maxCm":70,"rarity":"エピック","weightCoef":16,"color":"#d96a8a","model":"octopus"},{"name":"ブリ","value":180,"weight":1.2,"minCm":60,"maxCm":100,"rarity":"エピック","weightCoef":16,"color":"#5a8ab0","model":"fish"},{"name":"マグロ","value":350,"weight":0.4,"minCm":100,"maxCm":200,"rarity":"レジェンダリー","weightCoef":16,"color":"#2c5f8a","model":"fish"},{"name":"金の魚","value":1000,"weight":0.08,"minCm":20,"maxCm":30,"rarity":"ミシック","weightCoef":14,"color":"#ffc93c","model":"fish"},{"name":"伝説のクマ魚","value":5000,"weight":0.02,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#9a6b42","model":"bear"}],"pondFish":[{"name":"フナ","value":14,"weight":24,"minCm":10,"maxCm":25,"rarity":"コモン","weightCoef":15,"color":"#a89a6b","model":"fish"},{"name":"コイ","value":25,"weight":18,"minCm":25,"maxCm":60,"rarity":"アンコモン","weightCoef":16,"color":"#8a7a5a","model":"fish"},{"name":"ナマズ","value":38,"weight":10,"minCm":30,"maxCm":70,"rarity":"レア","weightCoef":13,"color":"#5a6b5a","model":"long"},{"name":"ブラックバス","value":61,"weight":6,"minCm":25,"maxCm":55,"rarity":"レア","weightCoef":15,"color":"#4a7a4a","model":"fish"},{"name":"ライギョ","value":99,"weight":2.5,"minCm":40,"maxCm":90,"rarity":"エピック","weightCoef":12,"color":"#6b7a4a","model":"long"},{"name":"錦鯉","value":330,"weight":0.6,"minCm":40,"maxCm":80,"rarity":"ミシック","weightCoef":16,"color":"#f28c5a","model":"fish"}]},{"id":"yunagi","name":"夕凪島","icon":"🌇","ox":130,"oz":0,"requiredLevel":3,"merchant":"商人ゆう","merchantColor":"#b3543f","merchantHat":"#ffd166","desc":"夕焼け色の島。カーボン竿・夕凪の竿・水色の竿と高めの魚（Lv3〜）","shop":{"rods":["carbon","yunagi","sky"],"baits":["worm","shrimp","ami"],"boats":["woodboat","motor"]},"theme":{"sand":"#f2c894","grass":"#7fb069","path":"#e8b98a","pierWood":"#a9744f","pierDark":"#7d4f30","leaves":["#e8875a","#f2a65a","#d96c4f"],"leafEmissive":"#000000","lamp":"#ffc98a","stallRoofs":["#f28c5a","#d96a8a"],"stallLabels":["魚買取・釣り具","夕焼け団子"],"flowers":["#ffb26b","#ff8fa3","#fff3b0","#f28c5a"],"rock":"#a89890","glow":false},"fish":[{"name":"カサゴ","value":30,"weight":22,"minCm":15,"maxCm":30,"rarity":"アンコモン","weightCoef":15,"color":"#c95a4a","model":"fish"},{"name":"メバル","value":38,"weight":19,"minCm":15,"maxCm":28,"rarity":"アンコモン","weightCoef":14,"color":"#8a6b4a","model":"fish"},{"name":"ホウボウ","value":45,"weight":10,"minCm":20,"maxCm":35,"rarity":"アンコモン","weightCoef":14,"color":"#c96a5a","model":"fish"},{"name":"アカハタ","value":55,"weight":14,"minCm":25,"maxCm":45,"rarity":"レア","weightCoef":16,"color":"#e0704a","model":"fish"},{"name":"シマアジ","value":85,"weight":10,"minCm":25,"maxCm":50,"rarity":"レア","weightCoef":15,"color":"#a8c8d8","model":"fish"},{"name":"イサキ","value":95,"weight":5,"minCm":25,"maxCm":45,"rarity":"レア","weightCoef":15,"color":"#b8a86a","model":"fish"},{"name":"アオリイカ","value":120,"weight":7,"minCm":25,"maxCm":50,"rarity":"エピック","weightCoef":10,"color":"#f2e3c2","model":"squid"},{"name":"カンパチ","value":170,"weight":4.5,"minCm":50,"maxCm":90,"rarity":"エピック","weightCoef":16,"color":"#7fa8b8","model":"fish"},{"name":"キンメダイ","value":260,"weight":2,"minCm":30,"maxCm":50,"rarity":"レジェンダリー","weightCoef":15,"color":"#e0503c","model":"fish"},{"name":"クエ","value":320,"weight":1,"minCm":60,"maxCm":120,"rarity":"レジェンダリー","weightCoef":18,"color":"#6b7a5a","model":"fish"},{"name":"夕凪タイ","value":600,"weight":0.5,"minCm":40,"maxCm":70,"rarity":"ミシック","weightCoef":16,"color":"#f28c5a","model":"fish"}],"pondFish":[{"name":"アユ","value":33,"weight":22,"minCm":15,"maxCm":30,"rarity":"アンコモン","weightCoef":11,"color":"#b8c8a8","model":"fish"},{"name":"ヘラブナ","value":47,"weight":16,"minCm":20,"maxCm":40,"rarity":"レア","weightCoef":15,"color":"#9aa86b","model":"fish"},{"name":"夕凪コイ","value":72,"weight":11,"minCm":30,"maxCm":70,"rarity":"エピック","weightCoef":16,"color":"#c98a5a","model":"fish"},{"name":"ラージバス","value":121,"weight":5,"minCm":35,"maxCm":65,"rarity":"エピック","weightCoef":15,"color":"#3a6b4a","model":"fish"},{"name":"夕凪錦鯉","value":495,"weight":0.5,"minCm":45,"maxCm":85,"rarity":"ミシック","weightCoef":16,"color":"#f2a65a","model":"fish"}]},{"id":"hoshikuzu","name":"星屑島","icon":"✨","ox":-90,"oz":-120,"requiredLevel":6,"merchant":"商人ほし","merchantColor":"#3a3f7d","merchantHat":"#9fe8ff","desc":"夜っぽい深海の島。伝説のクマ竿・星屑の竿と深海の魚（Lv6〜）","shop":{"rods":["kuma","stardust"],"baits":["squid","plankton"],"boats":["motor","staryacht"]},"theme":{"sand":"#8d99c4","grass":"#2e4a6b","path":"#5a6b9a","pierWood":"#5a4a6b","pierDark":"#3d3350","leaves":["#2a6b8a","#3a5a9a","#6b4a9a"],"leafEmissive":"#14405e","lamp":"#9fe8ff","stallRoofs":["#6b4a9a","#2a8ab8"],"stallLabels":["魚買取・釣り具","星屑飴"],"flowers":["#9fe8ff","#b197fc","#ffffff","#74c0fc"],"rock":"#6b7a9a","glow":true},"fish":[{"name":"メンダコ","value":40,"weight":20,"minCm":15,"maxCm":25,"rarity":"アンコモン","weightCoef":10,"color":"#f2a65a","model":"octopus"},{"name":"ハダカイワシ","value":50,"weight":10,"minCm":10,"maxCm":20,"rarity":"アンコモン","weightCoef":12,"color":"#8ab8d8","model":"fish"},{"name":"アンコウ","value":60,"weight":16,"minCm":40,"maxCm":80,"rarity":"レア","weightCoef":18,"color":"#6b5a7d","model":"angler"},{"name":"デメニギス","value":95,"weight":12,"minCm":15,"maxCm":25,"rarity":"エピック","weightCoef":12,"color":"#9fe8ff","model":"fish"},{"name":"チョウチンアンコウ","value":140,"weight":5,"minCm":30,"maxCm":60,"rarity":"エピック","weightCoef":16,"color":"#7d5a8a","model":"angler"},{"name":"リュウグウノツカイ","value":170,"weight":7,"minCm":150,"maxCm":300,"rarity":"エピック","weightCoef":5,"color":"#d8dee8","model":"long"},{"name":"ダイオウイカ","value":300,"weight":4,"minCm":200,"maxCm":350,"rarity":"レジェンダリー","weightCoef":6,"color":"#b3546b","model":"squid"},{"name":"ミツクリザメ","value":420,"weight":1.2,"minCm":150,"maxCm":250,"rarity":"ミシック","weightCoef":10,"color":"#c4a8b8","model":"fish"},{"name":"シーラカンス","value":480,"weight":2,"minCm":120,"maxCm":180,"rarity":"ミシック","weightCoef":16,"color":"#3a5a7d","model":"fish"},{"name":"星屑クマ魚","value":3500,"weight":0.15,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#6b5a9a","model":"bear"}],"pondFish":[{"name":"星屑フナ","value":38,"weight":22,"minCm":12,"maxCm":28,"rarity":"アンコモン","weightCoef":15,"color":"#8ab8d8","model":"fish"},{"name":"ヨシノボリ","value":52,"weight":15,"minCm":5,"maxCm":12,"rarity":"レア","weightCoef":14,"color":"#7d9ab8","model":"fish"},{"name":"星屑コイ","value":99,"weight":10,"minCm":35,"maxCm":80,"rarity":"エピック","weightCoef":16,"color":"#6b8ab8","model":"fish"},{"name":"銀ナマズ","value":176,"weight":4,"minCm":40,"maxCm":90,"rarity":"レジェンダリー","weightCoef":13,"color":"#c8d4dc","model":"long"},{"name":"星屑錦鯉","value":990,"weight":0.4,"minCm":50,"maxCm":90,"rarity":"ミシック","weightCoef":16,"color":"#9fe8ff","model":"fish"}]},{"id":"sango","name":"珊瑚島","icon":"🪸","ox":140,"oz":-145,"requiredLevel":8,"merchant":"商人らら","merchantColor":"#e05a7d","merchantHat":"#ffffff","desc":"珊瑚礁の南国島。珊瑚の竿と高値の熱帯魚が釣れる（Lv8〜）","shop":{"rods":["sky","coral","kuma"],"baits":["shrimp","squid","coralshrimp"],"boats":["motor","coralcat","jet"]},"theme":{"sand":"#f7e3b0","grass":"#3fae8a","path":"#f2d8a0","pierWood":"#b08355","pierDark":"#8a6238","leaves":["#2fbf8f","#ff8fa3","#3fae8a"],"leafEmissive":"#000000","lamp":"#ffe9a8","stallRoofs":["#ff8fa3","#55d6f5"],"stallLabels":["魚買取・釣り具","珊瑚ソーダ"],"flowers":["#ff8fa3","#ffb26b","#ffffff","#f783ac"],"rock":"#d98a9a","glow":false},"fish":[{"name":"ルリスズメダイ","value":60,"weight":20,"minCm":5,"maxCm":12,"rarity":"アンコモン","weightCoef":14,"color":"#3a7bd8","model":"fish"},{"name":"クマノミ","value":75,"weight":16,"minCm":6,"maxCm":12,"rarity":"レア","weightCoef":14,"color":"#f28c3a","model":"fish"},{"name":"ナンヨウハギ","value":120,"weight":12,"minCm":15,"maxCm":30,"rarity":"レア","weightCoef":14,"color":"#2a5ad8","model":"fish"},{"name":"ハタタテダイ","value":165,"weight":9,"minCm":15,"maxCm":25,"rarity":"エピック","weightCoef":12,"color":"#f2f2f2","model":"flat"},{"name":"ブダイ","value":215,"weight":6,"minCm":30,"maxCm":50,"rarity":"エピック","weightCoef":16,"color":"#3ab8a0","model":"fish"},{"name":"ロウニンアジ","value":320,"weight":3.5,"minCm":60,"maxCm":110,"rarity":"レジェンダリー","weightCoef":16,"color":"#8ab8c4","model":"fish"},{"name":"ナポレオンフィッシュ","value":620,"weight":1.5,"minCm":80,"maxCm":150,"rarity":"ミシック","weightCoef":18,"color":"#5ab87a","model":"fish"},{"name":"珊瑚クマ魚","value":7000,"weight":0.1,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#e05a7d","model":"bear"}],"pondFish":[{"name":"珊瑚フナ","value":50,"weight":22,"minCm":12,"maxCm":28,"rarity":"アンコモン","weightCoef":15,"color":"#f2a8b8","model":"fish"},{"name":"グッピー","value":72,"weight":15,"minCm":3,"maxCm":6,"rarity":"レア","weightCoef":14,"color":"#ff8fa3","model":"fish"},{"name":"南国コイ","value":121,"weight":10,"minCm":35,"maxCm":80,"rarity":"エピック","weightCoef":16,"color":"#e08a7d","model":"fish"},{"name":"珊瑚バス","value":231,"weight":4,"minCm":40,"maxCm":75,"rarity":"レジェンダリー","weightCoef":15,"color":"#3ab8a0","model":"fish"},{"name":"珊瑚錦鯉","value":1430,"weight":0.35,"minCm":50,"maxCm":95,"rarity":"ミシック","weightCoef":16,"color":"#ff8fa3","model":"fish"}]},{"id":"kazan","name":"火山島","icon":"🌋","ox":-155,"oz":90,"requiredLevel":12,"merchant":"商人ほむら","merchantColor":"#b83a2f","merchantHat":"#ffd166","desc":"溶岩の島。火山の竿と伝説級の深海魚が眠る（Lv12〜）","shop":{"rods":["kuma","volcano"],"baits":["squid","lavaworm"],"boats":["jet","lavajet"]},"theme":{"sand":"#6b5a52","grass":"#4a3a34","path":"#8a6a52","pierWood":"#5a4232","pierDark":"#3d2c20","leaves":["#b84a2f","#e0703a","#8a3a2f"],"leafEmissive":"#3d1408","lamp":"#ffa94d","stallRoofs":["#e0503c","#3d3350"],"stallLabels":["魚買取・釣り具","溶岩焼き芋"],"flowers":["#ffa94d","#e0503c","#ffd166","#ff8fa3"],"rock":"#4a3a34","glow":true},"fish":[{"name":"火山エビ","value":80,"weight":20,"minCm":10,"maxCm":20,"rarity":"アンコモン","weightCoef":20,"color":"#e0703a","model":"crab"},{"name":"アカマンボウ","value":120,"weight":15,"minCm":50,"maxCm":90,"rarity":"レア","weightCoef":14,"color":"#c94a4a","model":"round"},{"name":"バラムツ","value":180,"weight":11,"minCm":80,"maxCm":140,"rarity":"エピック","weightCoef":12,"color":"#5a4a6b","model":"long"},{"name":"オニキンメ","value":260,"weight":8,"minCm":40,"maxCm":70,"rarity":"エピック","weightCoef":16,"color":"#d83a3a","model":"fish"},{"name":"ヨロイザメ","value":380,"weight":5,"minCm":80,"maxCm":130,"rarity":"レジェンダリー","weightCoef":12,"color":"#7d6b5a","model":"fish"},{"name":"ラブカ","value":650,"weight":2.5,"minCm":120,"maxCm":200,"rarity":"ミシック","weightCoef":10,"color":"#8a6b7d","model":"long"},{"name":"メガマウス","value":1200,"weight":0.8,"minCm":300,"maxCm":500,"rarity":"ミシック","weightCoef":14,"color":"#6b7d8a","model":"fish"},{"name":"火山クマ魚","value":12000,"weight":0.08,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#b83a2f","model":"bear"}],"pondFish":[{"name":"温泉フナ","value":77,"weight":22,"minCm":15,"maxCm":32,"rarity":"レア","weightCoef":15,"color":"#d8a86b","model":"fish"},{"name":"溶岩コイ","value":209,"weight":11,"minCm":40,"maxCm":90,"rarity":"エピック","weightCoef":16,"color":"#b85a3a","model":"fish"},{"name":"火山ナマズ","value":385,"weight":4.5,"minCm":50,"maxCm":110,"rarity":"レジェンダリー","weightCoef":13,"color":"#7d4a3a","model":"long"},{"name":"火山錦鯉","value":2475,"weight":0.3,"minCm":55,"maxCm":100,"rarity":"シークレット","weightCoef":16,"color":"#e0503c","model":"fish"}]},{"id":"yuki","name":"雪原島","icon":"❄️","ox":10,"oz":-215,"requiredLevel":15,"merchant":"商人ゆき","merchantColor":"#5a8ab8","merchantHat":"#ffffff","desc":"雪と氷の島。氷の竿と北の海の魚（Lv15〜）","shop":{"rods":["volcano","ice"],"baits":["lavaworm","yukimushi"],"boats":["lavajet","iceboat"]},"theme":{"sand":"#eef4f8","grass":"#cfe4ee","path":"#dfeaf2","pierWood":"#7d8a96","pierDark":"#5a6874","leaves":["#dceef8","#b8d8ea","#8ab8d8"],"leafEmissive":"#10283a","lamp":"#cfefff","stallRoofs":["#5a8ab8","#9fd8f2"],"stallLabels":["魚買取・釣り具","雪見だいふく"],"flowers":["#ffffff","#cfefff","#ffd6e8","#9fd8f2"],"rock":"#aebfc9","glow":true},"fish":[{"name":"ホッケ","value":110,"weight":20,"minCm":25,"maxCm":45,"rarity":"レア","weightCoef":14,"color":"#7d94a8","model":"fish"},{"name":"ニシン","value":160,"weight":15,"minCm":20,"maxCm":35,"rarity":"レア","weightCoef":13,"color":"#a8c4d8","model":"fish"},{"name":"タラ","value":240,"weight":11,"minCm":40,"maxCm":80,"rarity":"エピック","weightCoef":15,"color":"#8a9a7d","model":"fish"},{"name":"カレイ","value":340,"weight":8,"minCm":30,"maxCm":60,"rarity":"エピック","weightCoef":15,"color":"#b8a888","model":"flat"},{"name":"ホタテ","value":500,"weight":5,"minCm":10,"maxCm":20,"rarity":"レジェンダリー","weightCoef":40,"color":"#f2e3c2","model":"crab"},{"name":"ズワイガニ","value":850,"weight":2.5,"minCm":20,"maxCm":40,"rarity":"ミシック","weightCoef":30,"color":"#e0703a","model":"crab"},{"name":"オヒョウ","value":1600,"weight":0.8,"minCm":100,"maxCm":200,"rarity":"ミシック","weightCoef":16,"color":"#6b7d6b","model":"flat"},{"name":"雪クマ魚","value":18000,"weight":0.08,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#eef4f8","model":"bear"}],"pondFish":[{"name":"雪フナ","value":100,"weight":22,"minCm":15,"maxCm":32,"rarity":"レア","weightCoef":15,"color":"#cfe4ee","model":"fish"},{"name":"氷コイ","value":280,"weight":11,"minCm":40,"maxCm":90,"rarity":"エピック","weightCoef":16,"color":"#9fd8f2","model":"fish"},{"name":"雪ナマズ","value":520,"weight":4.5,"minCm":50,"maxCm":110,"rarity":"レジェンダリー","weightCoef":13,"color":"#7da8c4","model":"long"},{"name":"雪錦鯉","value":3400,"weight":0.3,"minCm":55,"maxCm":100,"rarity":"シークレット","weightCoef":16,"color":"#eef4f8","model":"fish"}]},{"id":"sakura","name":"桜島","icon":"🌸","ox":270,"oz":-40,"requiredLevel":18,"merchant":"商人さくら","merchantColor":"#d86a9a","merchantHat":"#ffe3ee","desc":"桜色の島。桜の竿と高級魚（Lv18〜）","shop":{"rods":["ice","sakura"],"baits":["yukimushi","sakuraebi"],"boats":["iceboat"]},"theme":{"sand":"#f7e8d8","grass":"#8fce7a","path":"#f2dcc8","pierWood":"#a97d5a","pierDark":"#7d5a3d","leaves":["#ffb7d5","#ff8fb8","#ffd6e8"],"leafEmissive":"#3a1024","lamp":"#ffd6e8","stallRoofs":["#ff8fb8","#ffd166"],"stallLabels":["魚買取・釣り具","桜餅"],"flowers":["#ffb7d5","#ffffff","#ff8fb8","#ffd166"],"rock":"#b8a0a8","glow":false},"fish":[{"name":"サクラマス","value":140,"weight":20,"minCm":30,"maxCm":60,"rarity":"レア","weightCoef":14,"color":"#f2b8c9","model":"fish"},{"name":"アマダイ","value":200,"weight":15,"minCm":25,"maxCm":50,"rarity":"エピック","weightCoef":15,"color":"#e8a8a0","model":"fish"},{"name":"イトヨリ","value":300,"weight":11,"minCm":25,"maxCm":45,"rarity":"エピック","weightCoef":13,"color":"#f2c98a","model":"fish"},{"name":"マダイ","value":430,"weight":8,"minCm":30,"maxCm":70,"rarity":"レジェンダリー","weightCoef":16,"color":"#e86a7d","model":"fish"},{"name":"ノドグロ","value":640,"weight":5,"minCm":25,"maxCm":45,"rarity":"レジェンダリー","weightCoef":15,"color":"#8a4a5a","model":"fish"},{"name":"アラ","value":1100,"weight":2.5,"minCm":60,"maxCm":110,"rarity":"ミシック","weightCoef":17,"color":"#a87d5a","model":"fish"},{"name":"イシダイ","value":2100,"weight":0.8,"minCm":40,"maxCm":80,"rarity":"ミシック","weightCoef":16,"color":"#5a6b7d","model":"fish"},{"name":"桜クマ魚","value":26000,"weight":0.08,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#ff8fb8","model":"bear"}],"pondFish":[{"name":"桜フナ","value":130,"weight":22,"minCm":15,"maxCm":32,"rarity":"レア","weightCoef":15,"color":"#ffb7d5","model":"fish"},{"name":"桜コイ","value":360,"weight":11,"minCm":40,"maxCm":90,"rarity":"エピック","weightCoef":16,"color":"#ff8fb8","model":"fish"},{"name":"桜バス","value":680,"weight":4.5,"minCm":45,"maxCm":90,"rarity":"レジェンダリー","weightCoef":15,"color":"#d86a9a","model":"fish"},{"name":"桜錦鯉","value":4500,"weight":0.3,"minCm":55,"maxCm":100,"rarity":"シークレット","weightCoef":16,"color":"#ffb7d5","model":"fish"}]},{"id":"kinoko","name":"きのこ島","icon":"🍄","ox":250,"oz":135,"requiredLevel":22,"merchant":"商人きのこ","merchantColor":"#a8543a","merchantHat":"#f2e3c2","desc":"きのこだらけの島。深海の高級魚と雷艇（Lv22〜）","shop":{"rods":["sakura"],"baits":["sakuraebi"],"boats":["iceboat","raiboat"]},"theme":{"sand":"#e8d3a8","grass":"#6fae5a","path":"#d8c298","pierWood":"#8a6238","pierDark":"#65461f","leaves":["#c95a3a","#e8875a","#7fb069"],"leafEmissive":"#000000","lamp":"#ffe9a8","stallRoofs":["#c95a3a","#f2e3c2"],"stallLabels":["魚買取・釣り具","きのこ汁"],"flowers":["#e8875a","#ffd166","#ffffff","#c95a3a"],"rock":"#9a8a7a","glow":false},"fish":[{"name":"ムツ","value":180,"weight":20,"minCm":30,"maxCm":60,"rarity":"エピック","weightCoef":15,"color":"#6b5a7d","model":"fish"},{"name":"キンキ","value":260,"weight":15,"minCm":20,"maxCm":40,"rarity":"エピック","weightCoef":15,"color":"#e0503c","model":"fish"},{"name":"メヌケ","value":390,"weight":11,"minCm":30,"maxCm":60,"rarity":"レジェンダリー","weightCoef":16,"color":"#c94a4a","model":"fish"},{"name":"アブラボウズ","value":560,"weight":8,"minCm":80,"maxCm":140,"rarity":"レジェンダリー","weightCoef":14,"color":"#7d6b8a","model":"fish"},{"name":"ミナミマグロ","value":840,"weight":5,"minCm":100,"maxCm":180,"rarity":"ミシック","weightCoef":16,"color":"#2c4a7d","model":"fish"},{"name":"クロマグロ","value":1450,"weight":2.5,"minCm":150,"maxCm":250,"rarity":"ミシック","weightCoef":16,"color":"#1f3a5e","model":"fish"},{"name":"オオカミウオ","value":2800,"weight":0.8,"minCm":80,"maxCm":140,"rarity":"ミシック","weightCoef":17,"color":"#6b7d5a","model":"fish"},{"name":"きのこクマ魚","value":38000,"weight":0.08,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#c95a3a","model":"bear"}],"pondFish":[{"name":"きのこフナ","value":170,"weight":22,"minCm":15,"maxCm":32,"rarity":"エピック","weightCoef":15,"color":"#e8c9a8","model":"fish"},{"name":"きのこコイ","value":470,"weight":11,"minCm":40,"maxCm":90,"rarity":"エピック","weightCoef":16,"color":"#c95a3a","model":"fish"},{"name":"きのこナマズ","value":900,"weight":4.5,"minCm":50,"maxCm":110,"rarity":"レジェンダリー","weightCoef":13,"color":"#8a6238","model":"long"},{"name":"きのこ錦鯉","value":6000,"weight":0.3,"minCm":55,"maxCm":100,"rarity":"シークレット","weightCoef":16,"color":"#e8875a","model":"fish"}]},{"id":"rai","name":"雷島","icon":"⚡","ox":-40,"oz":215,"requiredLevel":26,"merchant":"商人らい","merchantColor":"#4a4a8a","merchantHat":"#ffd166","desc":"雷鳴の島。電気を帯びた魚と竜の竿（Lv26〜）","shop":{"rods":["sakura","ryu"],"baits":["sakuraebi","ryubait"],"boats":["raiboat"]},"theme":{"sand":"#8a8a9a","grass":"#3d4a6b","path":"#6b6b7d","pierWood":"#4a4258","pierDark":"#332c40","leaves":["#3a5a8a","#5a7db8","#ffd166"],"leafEmissive":"#2a2408","lamp":"#ffe95a","stallRoofs":["#ffd166","#3a3f7d"],"stallLabels":["魚買取・釣り具","雷おこし"],"flowers":["#ffd166","#ffffff","#9fe8ff","#ffe95a"],"rock":"#5a5a6b","glow":true},"fish":[{"name":"デンキウナギ","value":230,"weight":20,"minCm":100,"maxCm":200,"rarity":"エピック","weightCoef":8,"color":"#d8c94a","model":"long"},{"name":"シビレエイ","value":340,"weight":15,"minCm":40,"maxCm":80,"rarity":"エピック","weightCoef":14,"color":"#8a7d5a","model":"flat"},{"name":"デンキナマズ","value":510,"weight":11,"minCm":40,"maxCm":80,"rarity":"レジェンダリー","weightCoef":13,"color":"#6b6b4a","model":"long"},{"name":"イタチザメ","value":730,"weight":8,"minCm":200,"maxCm":350,"rarity":"レジェンダリー","weightCoef":12,"color":"#7d8a96","model":"fish"},{"name":"ジンベエザメ","value":1100,"weight":5,"minCm":400,"maxCm":700,"rarity":"ミシック","weightCoef":14,"color":"#5a7d9a","model":"fish"},{"name":"ホホジロザメ","value":1900,"weight":2.5,"minCm":300,"maxCm":500,"rarity":"ミシック","weightCoef":13,"color":"#9ab0bc","model":"fish"},{"name":"シロワニ","value":3700,"weight":0.8,"minCm":200,"maxCm":320,"rarity":"ミシック","weightCoef":12,"color":"#a89a8a","model":"fish"},{"name":"雷クマ魚","value":55000,"weight":0.08,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#ffd166","model":"bear"}],"pondFish":[{"name":"雷フナ","value":220,"weight":22,"minCm":15,"maxCm":32,"rarity":"エピック","weightCoef":15,"color":"#ffe95a","model":"fish"},{"name":"雷コイ","value":620,"weight":11,"minCm":40,"maxCm":90,"rarity":"レジェンダリー","weightCoef":16,"color":"#ffd166","model":"fish"},{"name":"雷バス","value":1200,"weight":4.5,"minCm":45,"maxCm":90,"rarity":"レジェンダリー","weightCoef":15,"color":"#8a8ad8","model":"fish"},{"name":"雷錦鯉","value":8000,"weight":0.3,"minCm":55,"maxCm":100,"rarity":"シークレット","weightCoef":16,"color":"#ffe95a","model":"fish"}]},{"id":"ryu","name":"竜島","icon":"🐉","ox":-285,"oz":-60,"requiredLevel":30,"merchant":"商人りゅう","merchantColor":"#2f7d5a","merchantHat":"#ffd166","desc":"竜の棲む最果ての島。伝説級の魚と竜船（Lv30〜）","shop":{"rods":["ryu"],"baits":["ryubait"],"boats":["raiboat","ryuboat"]},"theme":{"sand":"#d8cfa8","grass":"#2f8a6b","path":"#c9bc96","pierWood":"#6b4a32","pierDark":"#4a3220","leaves":["#2fbf8f","#1f8a6b","#ffd166"],"leafEmissive":"#0a2e22","lamp":"#a8ffd8","stallRoofs":["#2f8a6b","#ffd166"],"stallLabels":["魚買取・釣り具","竜の団子"],"flowers":["#a8ffd8","#ffd166","#ffffff","#ff8fa3"],"rock":"#5a6b62","glow":true},"fish":[{"name":"タツノオトシゴ","value":300,"weight":20,"minCm":10,"maxCm":20,"rarity":"エピック","weightCoef":10,"color":"#d8b85a","model":"fish"},{"name":"ウミヘビ","value":450,"weight":15,"minCm":80,"maxCm":150,"rarity":"レジェンダリー","weightCoef":8,"color":"#7d9a5a","model":"long"},{"name":"ダイオウグソクムシ","value":670,"weight":11,"minCm":30,"maxCm":50,"rarity":"レジェンダリー","weightCoef":25,"color":"#9a8a7d","model":"crab"},{"name":"フリソデウオ","value":960,"weight":8,"minCm":60,"maxCm":110,"rarity":"ミシック","weightCoef":10,"color":"#8ab8d8","model":"long"},{"name":"ユメナマコ","value":1450,"weight":5,"minCm":20,"maxCm":40,"rarity":"ミシック","weightCoef":20,"color":"#c98ab8","model":"round"},{"name":"ヨロイイソギンチャクエビ","value":2500,"weight":2.5,"minCm":5,"maxCm":10,"rarity":"ミシック","weightCoef":15,"color":"#f2e3c2","model":"crab"},{"name":"リュウグウクマ魚","value":5000,"weight":0.8,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#2fbf8f","model":"bear"},{"name":"竜クマ魚","value":80000,"weight":0.08,"minCm":50,"maxCm":50,"rarity":"シークレット","weightCoef":20,"color":"#1f8a6b","model":"bear"}],"pondFish":[{"name":"竜フナ","value":290,"weight":22,"minCm":15,"maxCm":32,"rarity":"エピック","weightCoef":15,"color":"#a8ffd8","model":"fish"},{"name":"竜コイ","value":820,"weight":11,"minCm":40,"maxCm":90,"rarity":"レジェンダリー","weightCoef":16,"color":"#2fbf8f","model":"fish"},{"name":"竜ナマズ","value":1600,"weight":4.5,"minCm":50,"maxCm":110,"rarity":"ミシック","weightCoef":13,"color":"#1f8a6b","model":"long"},{"name":"竜錦鯉","value":11000,"weight":0.3,"minCm":55,"maxCm":100,"rarity":"シークレット","weightCoef":16,"color":"#2fbf8f","model":"fish"}]}];
 // 組み込み島の品揃え（サーバー定義が取れないときのフォールバック）
 const FALLBACK_SHOP = {
   home: { rods: ['wood', 'bamboo'], baits: ['worm', 'shrimp'], boats: ['woodboat'] },
@@ -992,6 +1038,11 @@ const FALLBACK_SHOP = {
   hoshikuzu: { rods: ['kuma', 'stardust'], baits: ['squid', 'plankton'], boats: ['motor', 'staryacht'] },
   sango: { rods: ['sky', 'coral', 'kuma'], baits: ['shrimp', 'squid', 'coralshrimp'], boats: ['motor', 'coralcat', 'jet'] },
   kazan: { rods: ['kuma', 'volcano'], baits: ['squid', 'lavaworm'], boats: ['jet', 'lavajet'] },
+  yuki: { rods: ['volcano', 'ice'], baits: ['lavaworm', 'yukimushi'], boats: ['lavajet', 'iceboat'] },
+  sakura: { rods: ['ice', 'sakura'], baits: ['yukimushi', 'sakuraebi'], boats: ['iceboat'] },
+  kinoko: { rods: ['sakura'], baits: ['sakuraebi'], boats: ['iceboat', 'raiboat'] },
+  rai: { rods: ['sakura', 'ryu'], baits: ['sakuraebi', 'ryubait'], boats: ['raiboat'] },
+  ryu: { rods: ['ryu'], baits: ['ryubait'], boats: ['raiboat', 'ryuboat'] },
 };
 let ISLANDS = [];
 let worldVersion = 0;
@@ -1129,7 +1180,10 @@ let RODS = [
   { id: 'coral',    name: '珊瑚の竿',     price: 3500,  level: 8,  luck: 60,  lure: 40, control: 24, resilience: 28, maxKg: 250,  color: 0xff8fa3, emissive: 0x7d2440, desc: '珊瑚色に光る南国の竿。粘り強い' },
   { id: 'kuma',     name: '伝説のクマ竿', price: 5000,  level: 10, luck: 80,  lure: 50, control: 28, resilience: 35, maxKg: 999,  color: 0xffc93c, emissive: 0x8a5a00, desc: '金色に輝く伝説の一本' },
   { id: 'stardust', name: '星屑の竿',     price: 8000,  level: 11, luck: 95,  lure: 55, control: 34, resilience: 42, maxKg: 600,  color: 0x9fe8ff, emissive: 0x2a5a9a, desc: '星屑をまとって瞬く深海の竿' },
-  { id: 'volcano',  name: '火山の竿',     price: 15000, level: 14, luck: 120, lure: 65, control: 40, resilience: 50, maxKg: 1500, color: 0xe0503c, emissive: 0x7d1a08, desc: '溶岩の熱を宿す最強の竿' },
+  { id: 'volcano',  name: '火山の竿',     price: 15000, level: 14, luck: 120, lure: 65, control: 40, resilience: 50, maxKg: 1500, color: 0xe0503c, emissive: 0x7d1a08, desc: '溶岩の熱を宿す竿' },
+  { id: 'ice',      name: '氷の竿',       price: 22000, level: 16, luck: 140, lure: 70, control: 44, resilience: 56, maxKg: 2000, color: 0x9fd8f2, emissive: 0x2a6b9a, desc: '氷の結晶が瞬く雪原島の竿' },
+  { id: 'sakura',   name: '桜の竿',       price: 34000, level: 20, luck: 165, lure: 78, control: 48, resilience: 64, maxKg: 3000, color: 0xff8fb8, emissive: 0x9a2a5a, desc: '桜色に光るしなやかな竿' },
+  { id: 'ryu',      name: '竜の竿',       price: 60000, level: 28, luck: 200, lure: 90, control: 55, resilience: 75, maxKg: 5000, color: 0x2fbf8f, emissive: 0x0a5e42, desc: '竜の力を宿す最強の竿' },
 ];
 const rodById = (id) => RODS.find((r) => r.id === id) || RODS[0];
 // 船カタログ（安い船は遅く、高い船は速い）
@@ -1139,7 +1193,10 @@ let BOATS = [
   { id: 'coralcat',  icon: '⛵', name: '珊瑚カタマラン', price: 4000,  level: 8,  speed: 13.5, color: 0xff8fa3, accent: 0xffffff, emissive: 0x000000, desc: '双胴で安定した南国の船（珊瑚島限定）' },
   { id: 'jet',       icon: '🛥', name: '水色ジェット',   price: 6000,  level: 1,  speed: 16.5, color: 0x55d6f5, accent: 0x0b2b38, emissive: 0x1a6b84, desc: '水色に光る高速艇。隣の島まで約8秒' },
   { id: 'staryacht', icon: '⛵', name: '星屑ヨット',     price: 9000,  level: 6,  speed: 18,   color: 0x3a3f7d, accent: 0x9fe8ff, emissive: 0x2a5a9a, desc: '星屑に光る夜のヨット（星屑島限定）' },
-  { id: 'lavajet',   icon: '🚀', name: '溶岩ジェット',   price: 12000, level: 12, speed: 21,   color: 0xb83a2f, accent: 0xffd166, emissive: 0x7d1a08, desc: '溶岩色の最速艇（火山島限定）' },
+  { id: 'lavajet',   icon: '🚀', name: '溶岩ジェット',   price: 12000, level: 12, speed: 21,   color: 0xb83a2f, accent: 0xffd166, emissive: 0x7d1a08, desc: '溶岩色の高速艇（火山島限定）' },
+  { id: 'iceboat',   icon: '🧊', name: '氷船',           price: 16000, level: 15, speed: 23,   color: 0x9fd8f2, accent: 0xffffff, emissive: 0x2a6b9a, desc: '氷を割って進む雪原島の船' },
+  { id: 'raiboat',   icon: '⚡', name: '雷艇',           price: 24000, level: 22, speed: 26,   color: 0xffd166, accent: 0x3a3f7d, emissive: 0x8a6b00, desc: '雷のように速い艇（きのこ島・雷島限定）' },
+  { id: 'ryuboat',   icon: '🐉', name: '竜船',           price: 40000, level: 30, speed: 30,   color: 0x2f8a6b, accent: 0xffd166, emissive: 0x0a5e42, desc: '竜の加護を受けた最速の船（竜島限定）' },
 ];
 const boatById = (id) => BOATS.find((b) => b.id === id) || null;
 let BAITS = [
@@ -1150,6 +1207,9 @@ let BAITS = [
   { id: 'coralshrimp', icon: '🦐', name: 'サンゴエビ',       price: 50,  level: 8,  luck: 20, lure: 30, resilience: 5,  desc: 'Luck+20・Lure+30・粘り+5（珊瑚島限定）' },
   { id: 'plankton',    icon: '✨', name: '星屑プランクトン', price: 60, level: 6,  luck: 40, lure: 10, resilience: 10, desc: 'Luck+40・Lure+10・粘り+10（星屑島限定）' },
   { id: 'lavaworm',    icon: '🔥', name: '溶岩ミミズ',       price: 90, level: 12, luck: 55, lure: 15, resilience: 20, desc: 'Luck+55・Lure+15・粘り+20（火山島限定）' },
+  { id: 'yukimushi',   icon: '❄️', name: '雪虫',             price: 110, level: 15, luck: 65, lure: 20, resilience: 20, desc: 'Luck+65・Lure+20・粘り+20（雪原島限定）' },
+  { id: 'sakuraebi',   icon: '🦐', name: '桜エビ',           price: 140, level: 18, luck: 75, lure: 25, resilience: 25, desc: 'Luck+75・Lure+25・粘り+25（桜島限定）' },
+  { id: 'ryubait',     icon: '🐉', name: '竜鱗フレーク',     price: 220, level: 26, luck: 95, lure: 30, resilience: 35, desc: 'Luck+95・Lure+30・粘り+35（雷島・竜島限定）' },
 ];
 const baitById = (id) => BAITS.find((b) => b.id === id) || null;
 // サーバーカタログを適用（色は数値化）。壊れた定義ではフォールバック維持
@@ -1172,7 +1232,25 @@ function soldAtNames(kind, itemId) {
   return ISLANDS.filter((i) => i.shop && i.shop[key].includes(itemId)).map((i) => i.name);
 }
 const BAG_MAX = 40;
-const islandById = (id) => ISLANDS.find((i) => i.id === id) || ISLANDS[0];
+// 水中の隠しエリア（島一覧には入れない。告知・ヘルプ・図鑑・コンパスには出さない）
+const DEEP_ISLAND = normalizeIslandDef({
+  id: '__deep', name: '？？？', icon: '🫧', ox: 0, oz: 400, requiredLevel: 1,
+  merchant: '', desc: '', shop: { rods: [], baits: [], boats: [] },
+  theme: {
+    sand: '#c9bd96', grass: '#1f6b7d', path: '#b8ac84', pierWood: '#4a5a6b', pierDark: '#33424f',
+    leaves: ['#2fbf8f', '#ff8fa3', '#3a9ad8'], leafEmissive: '#0a3a4a', lamp: '#9fe8ff',
+    stallRoofs: ['#2a6b9a', '#2a6b9a'], stallLabels: ['', ''],
+    flowers: ['#ff8fa3', '#9fe8ff', '#ffffff', '#b197fc'], rock: '#4a5a6b', glow: true,
+  },
+  fish: [], pondFish: [],
+});
+const WHIRLPOOL = { x: -330, z: -385, r: 4.5 }; // 潜れる渦（遠い海域の隅。サーバーと同一）
+const DEEP_ALTAR = { x: 0, z: 400 };
+const inDeepZone = (x, z) => x >= DEEP_ISLAND.ox - 34 && x <= DEEP_ISLAND.ox + 34
+  && z >= DEEP_ISLAND.oz - 24 && z <= DEEP_ISLAND.oz + 24;
+const islandById = (id) => (id === DEEP_ISLAND.id
+  ? DEEP_ISLAND
+  : ISLANDS.find((i) => i.id === id) || ISLANDS[0]);
 const MERCHANT_LOCAL = { x: -11, z: 21.0, talkDist: 3.6 };
 const DOCK_LOCAL = { x: 13.5, z: 1.5 }; // 船着き場（桟橋東端）
 const BOAT_LOCAL = { x: 19.5, z: -2.5 }; // 船を出す位置（海上、桟橋東端の沖）
@@ -1262,6 +1340,7 @@ function inPond(x, z) {
 }
 // 水面の判定（サーバーと同一）: ため池か海か。陸地なら null
 function waterAt(x, z) {
+  if (inDeepZone(x, z)) return null; // 水中では釣れない
   const pond = pondEllipse(x, z);
   if (pond) return { kind: 'pond', island: pond.island, y: POND_WATER_Y };
   if (x < SEA_BOUNDS.minX || x > SEA_BOUNDS.maxX
@@ -1343,6 +1422,18 @@ function rebuildWalkData() {
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 17.2 - BOAT_RADIUS, maxX: isl.ox + 17.2 + BOAT_RADIUS, minZ: isl.oz - 1.4 - BOAT_RADIUS, maxZ: isl.oz + 5.4 + BOAT_RADIUS });
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 33.5 - BOAT_RADIUS, maxX: isl.ox + 33.5 + BOAT_RADIUS, minZ: isl.oz + 3.5 - BOAT_RADIUS, maxZ: isl.oz + 45.5 + BOAT_RADIUS });
   }
+  // 水中ゾーン（島一覧には無いが歩行範囲だけ共有する。サーバーと同一）
+  WALK_RECTS.push({
+    island: DEEP_ISLAND.id, pier: false,
+    minX: DEEP_ISLAND.ox - 34, maxX: DEEP_ISLAND.ox + 34,
+    minZ: DEEP_ISLAND.oz - 24, maxZ: DEEP_ISLAND.oz + 24,
+  });
+  OBSTACLES.push(
+    { x: DEEP_ALTAR.x, z: DEEP_ALTAR.z, r: 1.7 },
+    { x: -12, z: 392, r: 1.1 }, { x: 13, z: 394, r: 1.3 },
+    { x: -18, z: 408, r: 1.0 }, { x: 17, z: 410, r: 1.0 },
+    { x: -7, z: 418, r: 0.9 }, { x: 9, z: 419, r: 0.9 },
+  );
 }
 // 起動直後は組み込み定義で初期化し、bootでサーバー定義に置き換える
 applyWorld({ version: 0, islands: FALLBACK_WORLD }, { silent: true });
@@ -1588,6 +1679,7 @@ function defaultSave() {
     baitStock: {}, baitId: null,
     ownedBoats: [], boatId: null,
     bag: [], book: {}, updatedAt: 0,
+    stones: 0, enchants: {}, // エンチャント石・竿ごとのエンチャント
   };
 }
 // ローカル／サーバーどちらのセーブも同じ形に整える
@@ -1602,6 +1694,19 @@ function normalizeSave(raw) {
   if (!Array.isArray(d.ownedBoats)) d.ownedBoats = [];
   d.ownedBoats = d.ownedBoats.filter((id) => boatById(id));
   if (!d.ownedBoats.includes(d.boatId)) d.boatId = d.ownedBoats[0] || null;
+  if (!Number.isFinite(d.stones) || d.stones < 0) d.stones = 0;
+  d.stones = Math.floor(d.stones);
+  if (!d.enchants || typeof d.enchants !== 'object' || Array.isArray(d.enchants)) d.enchants = {};
+   for (const [rodId, e] of Object.entries(d.enchants)) {
+if (!e || typeof e!== 'object' || typeof e.id!== 'string') {
+delete d.enchants[rodId];
+continue;
+}
+d.enchants[rodId] = {
+id: e.id,
+tier: Math.max(1, Math.min(3, Math.floor(Number(e.tier)) || 1)),
+ };
+}
   if (!Array.isArray(d.bag)) d.bag = [];
   if (!d.book || typeof d.book !== 'object' || Array.isArray(d.book)) d.book = {};
   if (!Number.isFinite(d.updatedAt) || d.updatedAt < 0) d.updatedAt = 0;
@@ -1629,6 +1734,78 @@ function persist() {
   scheduleCloudSave();
 }
 writeLocalSave(); // 起動時はupdatedAtを進めない（同期判定を壊さないため）
+// 竿のエンチャント（石1個消費。毎回リセット方式で45種からランダムに1種、
+// 段階I〜III。竿ごとに個別保持。カタログはサーバーと同一）
+const ENCHANTS = [{"id": "luck1", "name": "幸運の糸", "rarity": "コモン", "effects": {"luck": 12}}, {"id": "luck2", "name": "大漁の糸", "rarity": "レア", "effects": {"luck": 22}}, {"id": "luck3", "name": "星屑の祝福", "rarity": "エピック", "effects": {"luck": 38}}, {"id": "lure1", "name": "早合わせ", "rarity": "コモン", "effects": {"lure": 14}}, {"id": "lure2", "name": "疾風の誘い", "rarity": "レア", "effects": {"lure": 26}}, {"id": "lure3", "name": "深海の呼び声", "rarity": "エピック", "effects": {"lure": 42}}, {"id": "control1", "name": "安定のグリップ", "rarity": "コモン", "effects": {"control": 8}}, {"id": "control2", "name": "職人の手", "rarity": "レア", "effects": {"control": 15}}, {"id": "control3", "name": "龍の指先", "rarity": "エピック", "effects": {"control": 24}}, {"id": "resil1", "name": "粘りの糸", "rarity": "コモン", "effects": {"resilience": 10}}, {"id": "resil2", "name": "不屈の糸", "rarity": "レア", "effects": {"resilience": 20}}, {"id": "resil3", "name": "岩盤の粘り", "rarity": "エピック", "effects": {"resilience": 34}}, {"id": "maxkg1", "name": "大物吊り", "rarity": "コモン", "effects": {"maxKgPct": 0.6}}, {"id": "maxkg2", "name": "巨魚吊り", "rarity": "レア", "effects": {"maxKgPct": 1.5}}, {"id": "maxkg3", "name": "竜吊り", "rarity": "レジェンダリー", "effects": {"maxKgPct": 3.5}}, {"id": "mut1", "name": "変異の雫", "rarity": "コモン", "effects": {"mutationMult": 1.6}}, {"id": "mut2", "name": "虹色の雫", "rarity": "レア", "effects": {"mutationMult": 2.6}}, {"id": "mut3", "name": "幻色の雫", "rarity": "エピック", "effects": {"mutationMult": 4.5}}, {"id": "xp1", "name": "学びの糸", "rarity": "コモン", "effects": {"xpMult": 1.3}}, {"id": "xp2", "name": "賢者の糸", "rarity": "レア", "effects": {"xpMult": 1.7}}, {"id": "xp3", "name": "悟りの糸", "rarity": "エピック", "effects": {"xpMult": 2.4}}, {"id": "stone1", "name": "石拾い", "rarity": "コモン", "effects": {"stoneMult": 2}}, {"id": "stone2", "name": "石探し", "rarity": "レア", "effects": {"stoneMult": 3.5}}, {"id": "stone3", "name": "石の磁石", "rarity": "エピック", "effects": {"stoneMult": 6}}, {"id": "price1", "name": "商人の糸", "rarity": "コモン", "effects": {"priceMult": 1.15}}, {"id": "price2", "name": "黄金の糸", "rarity": "レア", "effects": {"priceMult": 1.35}}, {"id": "price3", "name": "宝船の糸", "rarity": "エピック", "effects": {"priceMult": 1.7}}, {"id": "start1", "name": "先手必勝", "rarity": "レア", "effects": {"startProgress": 12}}, {"id": "gain1", "name": "巻き上げ上手", "rarity": "レア", "effects": {"gainMult": 1.25}}, {"id": "size1", "name": "魚群探知", "rarity": "レア", "effects": {"sizeBias": 0.8}}, {"id": "fishslow1", "name": "魚の眠気", "rarity": "コモン", "effects": {"fishSpeedMult": 0.85}}, {"id": "fishslow2", "name": "深海の子守唄", "rarity": "レア", "effects": {"fishSpeedMult": 0.7}}, {"id": "decay1", "name": "減衰耐性", "rarity": "コモン", "effects": {"decayMult": 0.8}}, {"id": "decay2", "name": "不滅の進捗", "rarity": "レア", "effects": {"decayMult": 0.62}}, {"id": "fatigue1", "name": "疲労促進", "rarity": "コモン", "effects": {"fatigueSec": 6}}, {"id": "fatigue2", "name": "疲れさせる糸", "rarity": "レア", "effects": {"fatigueSec": 12}}, {"id": "hook1", "name": "反応速度", "rarity": "コモン", "effects": {"hookWindowMs": 400}}, {"id": "hook2", "name": "神経研ぎ", "rarity": "レア", "effects": {"hookWindowMs": 900}}, {"id": "shake1", "name": "シェイク名人", "rarity": "コモン", "effects": {"shakeMult": 1.8}}, {"id": "shake2", "name": "渦巻きシェイク", "rarity": "レア", "effects": {"shakeMult": 3}}, {"id": "bait1", "name": "餌節約", "rarity": "コモン", "effects": {"baitSave": 0.3}}, {"id": "bait2", "name": "餌の錬金", "rarity": "レア", "effects": {"baitSave": 0.6}}, {"id": "heavy1", "name": "重量無効", "rarity": "エピック", "effects": {"heavyIgnore": 1}}, {"id": "twin1", "name": "双子の糸", "rarity": "レジェンダリー", "effects": {"luck": 15, "mutationMult": 1.8}}, {"id": "dragon1", "name": "竜神の祝福", "rarity": "ミシック", "effects": {"luck": 30, "lure": 25, "control": 15, "resilience": 20, "priceMult": 1.3, "xpMult": 1.5, "stoneMult": 3}}];
+const ENCHANT_RARITY_RANK = { 'コモン': 1, 'レア': 2, 'エピック': 3, 'レジェンダリー': 4, 'ミシック': 5 };
+const ENCHANT_RARITY_COLORS = {
+'コモン': '#9fb6c4', 'レア': '#55D6F5', 'エピック': '#B197FC',
+'レジェンダリー': '#FFD166', 'ミシック': '#FF8FA3',
+ };
+const enchantById = (id) => ENCHANTS.find((e) => e.id === id) || null;
+function enchantOf(rodId) {
+const raw = save.enchants[rodId];
+if (!raw ||!enchantById(raw.id)) return null;
+return { id: raw.id, tier: Math.max(1, Math.min(3, Math.floor(raw.tier) || 1)) };
+}
+function enchantEffectsOf(rodId) {
+const ref = enchantOf(rodId);
+if (!ref) return { };
+const def = enchantById(ref.id);
+const tm = [0, 1, 1.7, 2.5][ref.tier];
+const out = { };
+for (const [k, v] of Object.entries(def.effects)) {
+out[k] = k.endsWith('Mult')? 1 + (v - 1) * tm: v * tm;
+}
+if (out.baitSave) out.baitSave = Math.min(0.85, out.baitSave);
+return out;
+}
+function enchantGlowOf(rodId) {
+const ref = enchantOf(rodId);
+if (!ref) return 0;
+const def = enchantById(ref.id);
+return Math.min(10, (ENCHANT_RARITY_RANK[def.rarity] || 1) + ref.tier - 1);
+}
+const EFFECT_LABELS = {
+luck: (v) => `Luck+${Math.round(v)}`,
+lure: (v) => `Lure+${Math.round(v)}`,
+control: (v) => `バー幅のもと+${Math.round(v)}`,
+resilience: (v) => `粘り+${Math.round(v)}`,
+maxKgPct: (v) => `耐荷重+${Math.round(v * 100)}%`,
+mutationMult: (v) => `変異率×${v.toFixed(1)}`,
+xpMult: (v) => `XP×${v.toFixed(1)}`,
+stoneMult: (v) => `石ドロップ×${v.toFixed(1)}`,
+priceMult: (v) => `売却価格×${v.toFixed(2)}`,
+startProgress: (v) => `リール開始進捗+${Math.round(Math.min(45, v))}`,
+gainMult: (v) => `進捗増加×${v.toFixed(2)}`,
+sizeBias: () => '大きい魚が出やすい',
+fishSpeedMult: (v) => `魚の速さ×${Math.max(0.45, v).toFixed(2)}`,
+decayMult: (v) => `進捗減少×${Math.max(0.35, v).toFixed(2)}`,
+fatigueSec: (v) => `魚が${Math.round(v)}秒早く疲れる`,
+hookWindowMs: (v) => `合わせ猶予+${(Math.min(2500, v) / 1000).toFixed(1)}秒`,
+shakeMult: (v) => `Shake効果×${v.toFixed(1)}`,
+baitSave: (v) => `餌を消費しない確率${Math.round(Math.min(0.85, v) * 100)}%`,
+heavyIgnore: () => '耐荷重オーバーの不利なし',
+ };
+function enchantEffectText(def, tier) {
+const tm = [0, 1, 1.7, 2.5][tier];
+return Object.entries(def.effects).map(([k, v]) => {
+const scaled = k.endsWith('Mult')? 1 + (v - 1) * tm: v * tm;
+return EFFECT_LABELS[k]? EFFECT_LABELS[k](scaled): k;
+}).join('・');
+}
+function enchantText(rodId) {
+const ref = enchantOf(rodId);
+if (!ref) return '';
+const def = enchantById(ref.id);
+return `✨${def.name} ${'I'.repeat(ref.tier)}（${enchantEffectText(def, ref.tier)}）`;
+}
+function enchantBadgeText(rodId) {
+const ref = enchantOf(rodId);
+if (!ref) return '';
+const def = enchantById(ref.id);
+return `✨${def.name} ${'I'.repeat(ref.tier)}`;
+}
 
 // ---- Discordログイン＋アカウント保存 ----
 // 認証設定済み環境ではログイン必須（名前はDiscord表示名で固定）。
@@ -1655,7 +1832,8 @@ function cloudSavedText(ts) {
 function hasLocalProgress() {
   return save.coins > 0 || save.count > 0 || save.level > 1
     || save.bag.length > 0 || save.ownedBoats.length > 0
-    || save.ownedRods.length > 1 || Object.keys(save.book).length > 0;
+    || save.ownedRods.length > 1 || Object.keys(save.book).length > 0
+    || save.stones > 0 || Object.keys(save.enchants).length > 0;
 }
 
 function scheduleCloudSave() {
@@ -1765,7 +1943,15 @@ async function refreshWallet() {
   try {
     const res = await fetchWithTimeout('/api/wallet', null, 8000);
     const data = await res.json().catch(() => null);
-    if (res.ok && data && data.ok) applyWallet(data);
+    if (res.ok && data && data.ok) {
+      applyWallet(data);
+      // 手に持っていた魚がバッグから消えていたら（売った等）手持ちを解除
+      if (myHolding && myHolding.fish.id
+          && !bagNow().some((f) => f.id === myHolding.fish.id)) {
+        myHolding = null;
+        action('unhold_fish');
+      }
+    }
   } catch (_) { /* 次回ポーリングで再試行 */ }
   finally { walletRefreshInFlight = false; }
 }
@@ -2217,6 +2403,7 @@ document.addEventListener('visibilitychange', () => {
 let THREE = null, renderer, scene, camera, clock, sunLight;
 const avatars = new Map(); // id -> avatar object
 let seaMesh, seaBase, clouds = [], ripples = [], splashes = [], jumpers = [];
+let whirlpoolGroup = null, deepCrystal = null, deepBubbles = [], deepLook = false;
 const merchantGroups = [];
 // 三人称カメラ: yaw=0で海向き（カメラはキャラの後ろ=+Z側）
 let camYaw = 0, camPitch = 0.42, camDist = 15;
@@ -2261,6 +2448,7 @@ async function initThree() {
   threeReady = true;
   for (const isl of ISLANDS) buildIslandGroup(isl);
   buildIslandAndLighthouse(); buildClouds();
+  buildWhirlpool(); buildDeepZone();
   onResize();
   window.addEventListener('resize', onResize);
   renderer.setAnimationLoop(animate);
@@ -2747,6 +2935,125 @@ function buildIslandAndLighthouse() {
   scene.add(roof);
 }
 
+// 海の渦（水中への入口。看板は出さない）
+function buildWhirlpool() {
+  const g = new THREE.Group();
+   const disc = new THREE.Mesh(new THREE.CircleGeometry(2.6, 28),
+new THREE.MeshBasicMaterial({ color: 0x06303f, transparent: true, opacity: 0.34, side: THREE.DoubleSide}));
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.14;
+  g.add(disc);
+   for (const [r, tube, op] of [[0.9, 0.07, 0.55], [1.7, 0.06, 0.42], [2.5, 0.05, 0.3]]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, 48),
+      new THREE.MeshBasicMaterial({ color: 0xeafcff, transparent: true, opacity: op }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.22;
+    ring.scale.set(1, 0.82, 1);
+    g.add(ring);
+  }
+  g.position.set(WHIRLPOOL.x, 0, WHIRLPOOL.z);
+  scene.add(g);
+  whirlpoolGroup = g;
+}
+// 水中ゾーン（砂の床・サンゴ・結晶・祭壇）
+function buildDeepZone() {
+  const g = new THREE.Group();
+  const mat = (c, e) => new THREE.MeshLambertMaterial({ color: c, emissive: e || 0x000000 });
+  // 床（地形の高さに沿わせる）
+  const baseGeo = new THREE.PlaneGeometry(68, 48, 48, 34);
+  baseGeo.rotateX(-Math.PI / 2);
+  const basePos = baseGeo.attributes.position;
+  for (let i = 0; i < basePos.count; i++) {
+    const lx = basePos.getX(i);
+    const lz = basePos.getZ(i);
+    basePos.setY(i, GROUND_Y - 0.02 + terrainHeightLocal(lx, lz));
+  }
+  const geo = baseGeo.toNonIndexed();
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const cSand = new THREE.Color(0xc9bd96);
+  const cTeal = new THREE.Color(0x2e7d8a);
+  const tmp = new THREE.Color();
+  for (let f = 0; f < pos.count; f += 3) {
+    const lx = (pos.getX(f) + pos.getX(f + 1) + pos.getX(f + 2)) / 3;
+    const lz = (pos.getZ(f) + pos.getZ(f + 1) + pos.getZ(f + 2)) / 3;
+    tmp.copy(Math.abs(lx) > 28 || Math.abs(lz) > 19 ? cTeal : cSand);
+    for (let k = 0; k < 3; k++) {
+      colors[(f + k) * 3] = tmp.r;
+      colors[(f + k) * 3 + 1] = tmp.g;
+      colors[(f + k) * 3 + 2] = tmp.b;
+    }
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const floor = new THREE.Mesh(geo,
+    new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
+  floor.receiveShadow = true;
+  g.add(floor);
+  const groundY = (lx, lz) => GROUND_Y + terrainHeightLocal(lx, lz);
+  // 祭壇（中央）
+  const altarBase = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.0, 0.7, 8), mat(0x4a5a6b));
+  altarBase.position.set(0, groundY(0, 0) + 0.35, 0);
+  altarBase.castShadow = true;
+  g.add(altarBase);
+  const altarTop = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.4, 0.5, 8), mat(0x6b7d8f));
+  altarTop.position.set(0, groundY(0, 0) + 0.95, 0);
+  g.add(altarTop);
+  deepCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0),
+    new THREE.MeshPhongMaterial({ color: 0xb197fc, emissive: 0x5a2ad8, shininess: 90, flatShading: true }));
+  deepCrystal.position.set(0, groundY(0, 0) + 2.1, 0);
+  g.add(deepCrystal);
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.25, 14, 16, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0x9fe8ff, transparent: true, opacity: 0.13,
+      side: THREE.DoubleSide, depthWrite: false,
+    }));
+  pillar.position.set(0, groundY(0, 0) + 7, 0);
+  g.add(pillar);
+  // サンゴ・結晶・岩（障害物と位置を合わせる）
+  const corals = [
+    [-12, -8, 0xff8fa3], [13, -6, 0xffa94d], [-18, 8, 0x2fbf8f],
+    [17, 10, 0xff8fa3], [-7, 18, 0xb197fc], [9, 19, 0x3a9ad8],
+  ];
+  for (const [lx, lz, color] of corals) {
+    for (let i = 0; i < 4; i++) {
+      const h = 0.9 + Math.random() * 1.3;
+      const branch = new THREE.Mesh(new THREE.ConeGeometry(0.22, h, 6), mat(color, 0x221133));
+      branch.position.set(lx + (Math.random() - 0.5) * 1.2,
+        groundY(lx, lz) + h / 2, lz + (Math.random() - 0.5) * 1.2);
+      branch.rotation.z = (Math.random() - 0.5) * 0.5;
+      branch.castShadow = true;
+      g.add(branch);
+    }
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 0),
+      mat(0x4a5a6b));
+    rock.position.set(lx, groundY(lx, lz) + 0.3, lz);
+    rock.scale.y = 0.6;
+    g.add(rock);
+  }
+  // 光る結晶
+  for (const [lx, lz] of [[-24, -14], [24, -12], [-26, 14], [25, 16], [0, -18]]) {
+    const cry = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0),
+      new THREE.MeshPhongMaterial({ color: 0x9fe8ff, emissive: 0x1a6b9a, shininess: 90, flatShading: true }));
+    cry.position.set(lx, groundY(lx, lz) + 0.8, lz);
+    cry.scale.y = 1.8;
+    g.add(cry);
+  }
+  // 泡
+  const bubbleMat = new THREE.MeshBasicMaterial({
+    color: 0xdff6ff, transparent: true, opacity: 0.5,
+  });
+  for (let i = 0; i < 42; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.07 + Math.random() * 0.13, 8, 6), bubbleMat);
+    b.position.set((Math.random() - 0.5) * 58, 1.4 + Math.random() * 8, (Math.random() - 0.5) * 40);
+    b.userData.speed = 0.5 + Math.random() * 0.9;
+    g.add(b);
+    deepBubbles.push(b);
+  }
+  g.position.set(DEEP_ISLAND.ox, 0, DEEP_ISLAND.oz);
+  scene.add(g);
+}
+
 function buildClouds() {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
   for (let i = 0; i < 9; i++) {
@@ -2790,15 +3097,24 @@ function textSprite(text, opts) {
 }
 
 // ---- アバター ----
-function applyRodLook(rodMat, rodId) {
+function applyRodLook(rodMat, rodId, enchantLevel) {
   const rod = rodById(rodId);
   rodMat.color.setHex(rod.color);
   rodMat.emissive.setHex(rod.emissive);
+  const lv = Math.max(0, Math.min(10, Math.floor(enchantLevel) || 0));
+  if (lv > 0) {
+    // エンチャント済みの竿は紫に発光する（段階が上がるほど強く）
+    const glow = new THREE.Color(0x8a4dff).multiplyScalar(0.22 + lv * 0.07);
+    rodMat.emissive.add(glow);
+  }
 }
-function updateAvatarProfile(av, rodId, level) {
-  if (rodId && rodId !== av.rodId) {
-    av.rodId = rodId;
-    applyRodLook(av.rodMat, rodId);
+function updateAvatarProfile(av, rodId, level, enchantLevel) {
+  const nextEnchant = enchantLevel === undefined
+    ? av.enchantLevel : Math.max(0, Math.min(10, Math.floor(enchantLevel) || 0));
+  if ((rodId && rodId !== av.rodId) || nextEnchant !== av.enchantLevel) {
+    if (rodId) av.rodId = rodId;
+    av.enchantLevel = nextEnchant;
+    applyRodLook(av.rodMat, av.rodId, av.enchantLevel);
   }
   if (level && level !== av.level) {
     av.level = level;
@@ -2808,6 +3124,31 @@ function updateAvatarProfile(av, rodId, level) {
     av.nameSpr = spr;
     av.group.add(spr);
   }
+}
+// 手に持った魚の表示（左手に魚モデルを付ける。他プレイヤーにも見える）
+function setAvatarHolding(av, holding) {
+  const key = holding
+    ? `${holding.name}|${holding.mutation || ''}|${holding.size}` : '';
+  if (av.heldKey === key) return;
+  av.heldKey = key;
+  if (av.heldGroup) {
+    av.armL.remove(av.heldGroup);
+    disposeObject(av.heldGroup);
+    av.heldGroup = null;
+  }
+  if (!holding) return;
+  const model = buildFishModel(holding);
+  // 手持ちサイズに圧縮（大物でもアバターより大きくならない）
+  const sc = Math.min(model.scale.x * 0.5, 0.62);
+  model.scale.set(sc, sc, sc);
+  // 常時点灯の光源は増やさない
+  const lights = [];
+  model.traverse((o) => { if (o.isPointLight) lights.push(o); });
+  for (const l of lights) l.parent && l.parent.remove(l);
+  model.position.set(0, -0.7, -0.22);
+  model.rotation.set(-0.75, 0.35, 0.15);
+  av.armL.add(model);
+  av.heldGroup = model;
 }
 function createAvatar(player) {
   const color = new THREE.Color(player.color);
@@ -2904,8 +3245,8 @@ function createAvatar(player) {
   shadow.visible = false;
   scene.add(shadow);
 
-  applyRodLook(rodMat, player.rodId);
-  return {
+  applyRodLook(rodMat, player.rodId, player.enchantLevel);
+  const avatarObj = {
     id: player.id, name: player.name, color: player.color,
     group, rodPivot, rodMat, nameSpr, bang, line, bobber, shadow,
     legL, legR, armL, armR,
@@ -2919,9 +3260,13 @@ function createAvatar(player) {
     stampSpr: null, stampUntil: 0, phase: Math.random() * 10,
     reelStart: 0,
     rodId: player.rodId || 'wood', level: player.level || 1,
+    enchantLevel: player.enchantLevel || 0,
+    holding: player.holding || null, heldGroup: null, heldKey: null,
     boatId: player.boatId || null, boat: player.boat || null, riding: player.riding || null,
     boatGroup: null, boatShownId: null,
   };
+  setAvatarHolding(avatarObj, player.holding || null);
+  return avatarObj;
 }
 
 // 船モデル（船種で色・形を変える。船首はローカル-Z）
@@ -3249,6 +3594,7 @@ const onBoat = () => !!(myBoat || myRiding);
 let myPos = { x: 0, z: 8.5 };
 let myRotY = 0, myTargetRotY = 0;
 let myMoving = false, myRunning = false;
+let myHolding = null; // 手に持っている魚 {fish}（バッグの魚への参照）
 let reel = null; // リールバー: {power, minReelMs, startedAt, progress, zonePos, zoneWidth, fishPos, fishVel, nextTurnAt, holding, heavy, resilience, done}
 let charging = null; // キャストパワー溜め中 {startedAt}
 let shakeTimer = null; // Shakeボタン出現タイマー
@@ -3379,6 +3725,7 @@ function myAv2BobberDir() {
 function canCastHere() {
   if (spectator) return false;
   if (onBoat()) return false;
+  if (inDeepZone(myPos.x, myPos.z)) return false; // 水中では釣れない
   if (!islandAt(myPos.x, myPos.z)) return false;
   // 向いている方向に水（海・ため池）が届くか。毎フレーム判定するのでキャッシュ
   const key = `${Math.round(myPos.x * 2)},${Math.round(myPos.z * 2)},${Math.round(myRotY * 8)}`;
@@ -3526,6 +3873,7 @@ $('returnplazabtn').addEventListener('click', returnToPlaza);
 async function join(name) {
   const { status, data } = await post('/api/join', {
     name, rodId: save.rodId, level: save.level, boatId: save.boatId,
+    enchantLevel: enchantGlowOf(save.rodId),
   });
   if (status !== 200 || !data.ok) {
     const err = new Error(data.error || '入室に失敗しました');
@@ -3628,7 +3976,7 @@ function connectEvents() {
       if (d.boatId !== undefined) av.boatId = d.boatId;
       if (d.boat !== undefined) av.boat = d.boat;
       if (d.riding !== undefined) av.riding = d.riding;
-      updateAvatarProfile(av, d.rodId, d.level);
+      updateAvatarProfile(av, d.rodId, d.level, d.enchantLevel);
     }
   });
   on('boat_launch', (d) => {
@@ -3661,6 +4009,25 @@ function connectEvents() {
     updateActionBtn();
     updateChips();
   });
+  // 運転手が渦に潜ったとき同乗者本人へ届く
+  on('dived', (d) => {
+    myBoat = null;
+    myRiding = null;
+    myMoving = false;
+    myRunning = false;
+    if (Number.isFinite(d.x)) myPos = { x: d.x, z: d.z };
+    myRotY = myTargetRotY = 0;
+    lastSentPos = { ...myPos };
+    if (camFocus) camFocus.set(myPos.x, GROUND_Y + 1.6, myPos.z);
+    const av = avatars.get(me.playerId);
+    if (av) {
+      av.boat = null; av.riding = null;
+      av.x = myPos.x; av.z = myPos.z; av.targetX = myPos.x; av.targetZ = myPos.z;
+    }
+    setHint('🫧 水中だ…！中央の祭壇が光ってる');
+    updateActionBtn();
+    updateChips();
+  });
   on('boat_passenger', (d) => {
     setHint(`🧑 ${d.name} が船に乗った（同乗${d.count}人）`);
     if (myBoat && !myBoat.passengers.includes(d.id)) myBoat.passengers.push(d.id);
@@ -3687,6 +4054,11 @@ function connectEvents() {
     if (p.boatId !== undefined) av.boatId = p.boatId;
     if (p.boat !== undefined) av.boat = p.boat;
     if (p.riding !== undefined) av.riding = p.riding;
+    if (p.holding !== undefined) {
+      av.holding = p.holding;
+      setAvatarHolding(av, p.holding);
+      if (p.id === me.playerId && !p.holding) myHolding = null;
+    }
     if (p.id !== me.playerId) {
       av.targetX = p.x; av.targetZ = p.z;
       if (Number.isFinite(p.rotY)) av.targetRotY = p.rotY;
@@ -3694,7 +4066,7 @@ function connectEvents() {
     } else if (myBoat && p.boat) {
       myBoat.passengers = p.boat.passengers || [];
     }
-    updateAvatarProfile(av, p.rodId, p.level);
+    updateAvatarProfile(av, p.rodId, p.level, p.enchantLevel);
     if (p.state === 'waiting' && prev !== 'waiting') startCastAnim(av);
     if (p.state === 'reeling') av.reelStart = performance.now();
     if (p.id === me.playerId) syncMyState(p.state);
@@ -3722,6 +4094,7 @@ function connectEvents() {
       const msgs = {
         early: '早合わせ！逃げられた…', late: '遅かった…逃げられた',
         break: '糸が切れた！', escaped: '逃げられた…', timeout: '逃げられた…',
+        underlevel: 'レベルが足りなくて釣り上げられなかった…',
       };
       hideShake();
       setHint(msgs[d.reason] || '逃げられた…');
@@ -3738,6 +4111,22 @@ function connectEvents() {
     if (d.id !== me.playerId) addFeed(catchFeedText(d), d.color); // 自分の釣果は結果カードで表示
     if (d.id === me.playerId) onMyCatch(d.fish);
     else sfx.splash();
+  });
+  on('fish_gift', (d) => {
+    const f = d.fish;
+    const entry = save.book[f.name] || { n: 0, max: 0 };
+    entry.n += 1; entry.max = Math.max(entry.max, f.size);
+    save.book[f.name] = entry;
+    if (!account.user) {
+      if (save.bag.length < BAG_MAX) save.bag.push(f);
+    }
+    persist();
+    refreshWallet();
+    updateChips();
+    action('profile', { bagCount: bagNow().length });
+    addFeed(`🎁 ${d.fromName} から${mutationLabel(f)}${f.name}をもらった！`, '#8CE99A');
+    setHint(`🎁 ${d.fromName} から${mutationLabel(f)}${f.name}（${f.size}cm）をもらった！バッグに入れたよ`);
+    sfx.catch();
   });
   on('chat', (d) => { addChatLine(d); if (d.id !== me.playerId) sfx.chat(); });
   // 島・魚のリアルタイム追加・削除（再読み込みなしで出現・消去）
@@ -3777,7 +4166,11 @@ function upsertPlayer(p) {
   if (p.boatId !== undefined) av.boatId = p.boatId;
   if (p.boat !== undefined) av.boat = p.boat;
   if (p.riding !== undefined) av.riding = p.riding;
-  updateAvatarProfile(av, p.rodId, p.level);
+  if (p.holding !== undefined) {
+    av.holding = p.holding;
+    setAvatarHolding(av, p.holding);
+  }
+  updateAvatarProfile(av, p.rodId, p.level, p.enchantLevel);
   if (p.id !== me.playerId) {
     av.targetX = p.x; av.targetZ = p.z ?? av.targetZ;
     if (Number.isFinite(p.rotY)) av.targetRotY = p.rotY;
@@ -3825,8 +4218,8 @@ function startCharge() {
   }
   const blocked = castLevelBlock();
   if (blocked) {
-    setHint(`🔒 ${blocked.name}ではLv${blocked.requiredLevel}から釣れるよ（今Lv${save.level}）`);
-    return;
+    // レベル不足でも投げられるが、ゲージが増えず実質釣れない
+    setHint(`⚠ ${blocked.name}はLv${blocked.requiredLevel}〜（今Lv${save.level}）。レベルが足りないと釣り上げられないよ`);
   }
   charging = { startedAt: performance.now() };
   $('powerwrap').classList.add('show');
@@ -3852,18 +4245,24 @@ async function doCast(power) {
   const baitId = (save.baitId && save.baitStock[save.baitId] > 0) ? save.baitId : null;
   setHint(power >= 75 ? '遠投！レア魚の気配…Shakeでアタリを早めよう'
     : '魚影が寄ってくるのを待って…Shakeでアタリを早めよう');
-  const { status, data } = await action('cast', {
-    rodId: save.rodId, baitId, power, level: save.level,
+   const { status, data} = await action('cast', {
+rodId: save.rodId, baitId, power, level: save.level,
+enchant: enchantOf(save.rodId), // {id,tier} or null（サーバーがカタログ検証）
     rotY: Math.round(myRotY * 1000) / 1000,
   });
   if (status !== 200 || !data.ok) {
     myState = 'idle';
     updateActionBtn();
-    setHint(data.error ? `🔒 ${data.error}` : '投げられなかった。もう一度どうぞ');
+    setHint(data.error || '投げられなかった。もう一度どうぞ');
     return;
   }
-  if (baitId) { // 餌を1個消費
-    save.baitStock[baitId] -= 1;
+  myHolding = null; // 釣り始めると手に持つのをやめる
+  if (data.underLevel) {
+    setHint(`⚠ レベルが足りない…ゲージが増えない（Lv${data.requiredLevel}〜／今Lv${data.level}）`);
+  }
+   const baitSaveChance = enchantEffectsOf(save.rodId).baitSave || 0;
+if (baitId && Math.random() >= baitSaveChance) { // 餌を1個消費（節約エンチャントで免除あり）
+save.baitStock[baitId] -= 1;
     if (save.baitStock[baitId] <= 0) save.baitId = null;
     persist();
     renderBaitIndicator();
@@ -3931,12 +4330,20 @@ async function doHook() {
       zonePos: 0.5, zoneVel: 0, zoneWidth,
       fishPos: 0.5, fishVel: (Math.random() < 0.5 ? -1 : 1) * tier.speed,
       nextTurnAt: performance.now() + tier.turnMin + Math.random() * (tier.turnMax - tier.turnMin),
-      holding: pressHeld, heavy: !!data.heavy,
-      resilience: data.resilience || 0, control: data.control || 0, done: false,
-    };
+       holding: pressHeld, heavy:!!data.heavy &&!data.heavyIgnore,
+resilience: data.resilience || 0, control: data.control || 0, done: false,
+underLevel:!!data.underLevel,
+gainMult: data.gainMult || 1, decayMult: data.decayMult || 1,
+fishSpeedMult: data.fishSpeedMult || 1, fatigueSec: data.fatigueSec || 0,
+ };
+reel.progress = Math.min(95, 35 + (data.startProgress || 0));
     $('reelwrap').classList.add('show');
-    $('heavywarn').textContent = reel.heavy ? '⚠ 重い！竿の耐荷重オーバー' : '';
-    setHint('長押し→白バー右、離す→左。魚🐟に重ねて！');
+    $('heavywarn').textContent = reel.underLevel
+      ? '⚠ レベルが足りない…ゲージが増えない'
+      : reel.heavy ? '⚠ 重い！竿の耐荷重オーバー' : '';
+    setHint(reel.underLevel
+      ? '⚠ レベルが足りないと釣り上げられない…'
+      : '長押し→白バー右、離す→左。魚🐟に重ねて！');
     updateActionBtn();
   } else {
     if (!wasBite || status !== 200) { /* escape待ち */ }
@@ -3997,6 +4404,10 @@ function onMyCatch(fish) {
     bagNote = '🎒 バッグが満杯で逃がした…（図鑑には記録）';
   }
   const leveled = gainXp(fish.xp || 5);
+  if (fish.enchantStone) {
+    save.stones += 1;
+    bagNote += `／✨ エンチャント石を手に入れた！（×${save.stones}）`;
+  }
   persist();
   updateChips();
   if (leveled) showLevelUp();
@@ -4026,7 +4437,7 @@ function showLevelUp() {
   sfx.levelup();
   setTimeout(() => el.classList.remove('show'), 2600);
   const av = avatars.get(me.playerId);
-  if (av) updateAvatarProfile(av, save.rodId, save.level);
+  if (av) updateAvatarProfile(av, save.rodId, save.level, enchantGlowOf(save.rodId));
   action('profile', { rodId: save.rodId, level: save.level });
   updateChips();
 }
@@ -4039,25 +4450,30 @@ function catchFeedText(d) {
 }
 
 // ---- UI ----
-const ROD_SHORT = { wood: '木の竿', bamboo: '竹の竿', carbon: 'カーボン', yunagi: '夕凪の竿', sky: '水色の竿', coral: '珊瑚の竿', kuma: 'クマ竿', stardust: '星屑の竿', volcano: '火山の竿' };
-const BAIT_SHORT = { worm: 'ミミズ', shrimp: 'エビ', ami: '夕凪アミ', squid: 'イカ', coralshrimp: 'サンゴエビ', plankton: 'プランクトン', lavaworm: '溶岩ミミズ' };
+const ROD_SHORT = { wood: '木の竿', bamboo: '竹の竿', carbon: 'カーボン', yunagi: '夕凪の竿', sky: '水色の竿', coral: '珊瑚の竿', kuma: 'クマ竿', stardust: '星屑の竿', volcano: '火山の竿', ice: '氷の竿', sakura: '桜の竿', ryu: '竜の竿' };
+const BAIT_SHORT = { worm: 'ミミズ', shrimp: 'エビ', ami: '夕凪アミ', squid: 'イカ', coralshrimp: 'サンゴエビ', plankton: 'プランクトン', lavaworm: '溶岩ミミズ', yukimushi: '雪虫', sakuraebi: '桜エビ', ryubait: '竜鱗' };
 function updateChips() {
   $('lvchip').firstChild.textContent = `レベル ${save.level}`;
   $('xpfill').style.width = Math.min(100, save.xp / xpNeed(save.level) * 100) + '%';
   $('coinchip').textContent = `🪙 ${coinsNow().toLocaleString()}`;
   $('bagbtn').textContent = `🎒 ${bagNow().length}/${BAG_MAX}`;
   // ホットバーと目標トラッカー
-  $('hotrodname').textContent = ROD_SHORT[save.rodId] || rodById(save.rodId).name;
+   $('hotrodname').textContent = (ROD_SHORT[save.rodId] || rodById(save.rodId).name)
++ (enchantOf(save.rodId)? ' ✨': '');
   $('hotbagname').textContent = bagNow().length ? `バッグ ${bagNow().length}` : 'バッグ';
   const isl = currentIsland();
   if (myBoat) {
     $('objbody').textContent = '⛵ 船を操縦中（コンパスの島アイコンが目印）';
   } else if (myRiding) {
     $('objbody').textContent = '⛵ 船に同乗中（島の近くで降りられる）';
+  } else if (isl.id === DEEP_ISLAND.id) {
+    $('objbody').textContent = '🫧 水中を探索中…';
   } else if (bagNow().length) {
     $('objbody').textContent = `魚を${isl.merchant}に売ろう（${bagNow().length}/${BAG_MAX}）`;
+  } else if (false) {
+    $('objbody').textContent = '🫧 水中を探索中…';
   } else if (save.level < isl.requiredLevel) {
-    $('objbody').textContent = `Lv${isl.requiredLevel}になると${isl.name}で釣れるよ（今Lv${save.level}）`;
+    $('objbody').textContent = `${isl.name}はLv${isl.requiredLevel}〜。レベル不足だと釣り上げられないよ（今Lv${save.level}）`;
   } else if (!save.ownedBoats.length && coinsNow() >= BOATS[0].price) {
     $('objbody').textContent = `船を買って別の島へ行こう（${isl.merchant}）`;
   } else if (isl.id !== 'home') {
@@ -4086,13 +4502,12 @@ function updateActionBtn() {
   const btn = $('actionbtn');
   btn.classList.remove('bite', 'reeling');
   lastCanCast = canCastHere();
-  const levelBlock = myState === 'idle' && !charging ? castLevelBlock() : null;
-  btn.disabled = onBoat() || !!levelBlock
+  // レベル不足でもボタンは有効（投げられるがゲージが増えない）
+  btn.disabled = onBoat()
     || (joined && myState === 'idle' && !lastCanCast && !charging);
   if (myBoat) btn.textContent = '⛵ 操縦中（W/S前後・A/D旋回）';
   else if (myRiding) btn.textContent = '⛵ 同乗中';
   else if (charging) btn.textContent = '離して投げる！';
-  else if (levelBlock) btn.textContent = `🔒 Lv${levelBlock.requiredLevel}から釣れるよ`;
   else if (myState === 'idle') btn.textContent = lastCanCast ? '🎣 長押しで投げる' : '水辺へ行こう';
   else if (myState === 'waiting') btn.textContent = '…待つ（Shake!）';
   else if (myState === 'bite') { btn.textContent = '！合わせる！'; btn.classList.add('bite'); }
@@ -4350,7 +4765,7 @@ $('adminlevelbtn').addEventListener('click', async () => {
     save.xp = data.xp;
     persist(); // クラウドセーブにも反映される
     const av = me && avatars.get(me.playerId);
-    if (av) updateAvatarProfile(av, save.rodId, save.level);
+    if (av) updateAvatarProfile(av, save.rodId, save.level, enchantGlowOf(save.rodId));
     action('profile', { rodId: save.rodId, level: save.level });
     updateChips();
     updateActionBtn();
@@ -4673,6 +5088,12 @@ function bindInput() {
     if (isl) openShop('sell', '', isl);
   });
   $('boatbtn').addEventListener('click', () => openSailPanel());
+  $('deepbtn').addEventListener('click', () => {
+    if (inDeepZone(myPos.x, myPos.z)) surfaceBoat();
+    else diveBoat();
+  });
+  $('altarbtn').addEventListener('click', () => openEnchant());
+  $('givebtn').addEventListener('click', () => giveFish());
   $('bagbtn').addEventListener('click', openBag);
   document.querySelectorAll('#shoptabs button').forEach((b) => {
     b.addEventListener('click', () => openShop(b.dataset.tab));
@@ -4905,6 +5326,8 @@ function nearMerchantIsland() {
 }
 function nearMerchant() { return !!nearMerchantIsland(); }
 function tryTalk() {
+  if (onBoat() && nearWhirlpool()) { diveBoat(); return; }
+  if (inDeepZone(myPos.x, myPos.z) && nearAltar()) { openEnchant(); return; }
   if (onBoat()) { leaveBoat(); return; }
   const isl = nearMerchantIsland();
   if (isl && myState === 'idle') { openShop('sell', '', isl); return; }
@@ -4995,7 +5418,7 @@ function renderSailPanel(msg) {
     grow.append(
       mkEl('span', 'name', `${isl.icon} ${isl.name}${isHere ? '（現在地）' : ''}`),
       mkEl('div', 'sub', isl.desc
-        + (save.level < isl.requiredLevel ? `（釣りはLv${isl.requiredLevel}から）` : '')),
+        + (save.level < isl.requiredLevel ? `（Lv${isl.requiredLevel}〜。不足だと釣り上げられない）` : '')),
     );
     row.append(mkEl('span', 'icon', isl.icon), grow,
       mkEl('span', 'eta', isHere ? '—' : `最速約${eta}秒`));
@@ -5010,6 +5433,7 @@ async function launchBoat() {
     return;
   }
   $('sailoverlay').classList.add('hidden');
+  myHolding = null;
   myBoat = {
     boatId: data.boatId, x: data.x, z: data.z, rotY: data.rotY,
     speed: 0, passengers: [],
@@ -5038,6 +5462,7 @@ async function boardBoat(driverId) {
     return;
   }
   $('sailoverlay').classList.add('hidden');
+  myHolding = null;
   myRiding = { driverId: data.driverId, boatId: data.boatId };
   myPos = { x: data.x, z: data.z };
   myRotY = myTargetRotY = data.rotY;
@@ -5075,6 +5500,192 @@ async function leaveBoat() {
   setHint(`${isl.icon} ${isl.name}に着いた！水辺で釣ろう（海・ため池）`);
   updateActionBtn();
   updateChips();
+}
+// ---- 水中（隠し要素） ----
+function nearWhirlpool() {
+  if (!joined || spectator || !onBoat() || myState !== 'idle') return false;
+  const bp = myBoatPos();
+  return Math.hypot(bp.x - WHIRLPOOL.x, bp.z - WHIRLPOOL.z) <= WHIRLPOOL.r;
+}
+function nearAltar() {
+  return Math.hypot(myPos.x - DEEP_ALTAR.x, myPos.z - DEEP_ALTAR.z) <= 5.5;
+}
+function applyTeleport(x, z, rotY) {
+  myPos = { x, z };
+  myRotY = myTargetRotY = rotY || 0;
+  myMoving = myRunning = false;
+  lastSentPos = { ...myPos };
+  if (camFocus) camFocus.set(x, GROUND_Y + 1.6, z);
+  const av = avatars.get(me.playerId);
+  if (av) {
+    av.x = x; av.z = z; av.targetX = x; av.targetZ = z;
+    av.rotY = av.targetRotY = myRotY;
+  }
+}
+async function diveBoat() {
+  if (!nearWhirlpool()) return;
+  const { status, data } = await action('dive');
+  if (status !== 200 || !data.ok) {
+    setHint(data.error || '潜れなかった。渦にもっと近づいてみて');
+    return;
+  }
+  myBoat = null;
+  myRiding = null;
+  const av = avatars.get(me.playerId);
+  if (av) { av.boat = null; av.riding = null; }
+  applyTeleport(data.x, data.z, data.rotY);
+  sfx.splash();
+  setHint('🫧 水中だ…！中央の祭壇が光ってる');
+  updateActionBtn();
+  updateChips();
+}
+async function surfaceBoat() {
+  if (!inDeepZone(myPos.x, myPos.z) || onBoat() || myState !== 'idle') return;
+  const { status, data } = await action('surface', { boatId: save.boatId });
+  if (status !== 200 || !data.ok) {
+    setHint(data.error || '浮上できなかった');
+    return;
+  }
+  $('enchantoverlay').classList.add('hidden');
+  if (data.boatId) {
+    myBoat = {
+      boatId: data.boatId, x: data.x, z: data.z, rotY: data.rotY,
+      speed: 0, passengers: [],
+    };
+    myRiding = null;
+    const av = avatars.get(me.playerId);
+    if (av) {
+      av.boat = { boatId: data.boatId, x: data.x, z: data.z, rotY: data.rotY, passengers: [] };
+      av.boatId = data.boatId;
+      av.riding = null;
+    }
+    applyTeleport(data.x, data.z, data.rotY);
+    setHint('🌀 海面に戻った！');
+  } else {
+    myBoat = null;
+    myRiding = null;
+    applyTeleport(data.x, data.z, data.rotY);
+    setHint('🏝 よりみち島の船着き場に戻った');
+  }
+  sfx.splash();
+  updateActionBtn();
+  updateChips();
+}
+function openEnchant(msg) {
+  if (!inDeepZone(myPos.x, myPos.z) || !nearAltar()) return;
+  renderEnchant(msg);
+  $('enchantoverlay').classList.remove('hidden');
+}
+function renderEnchant(msg) {
+  const box = $('enchantcontent');
+  box.innerHTML = '';
+  $('enchantmsg').textContent = msg || '';
+   box.appendChild(sectionTitle('✨ エンチャント石',
+`所持 ×${save.stones}。1回で石1個を消費し、45種からランダムに1種（段階I〜III）が付く。再エンチャントすると前のものは消えて置き換わるよ（竿ごとに個別）`));
+  if (!save.stones) {
+    box.appendChild(emptyCard('✨ エンチャント石を持っていないよ。\n釣りでまれに手に入るよ（どこで釣ってもOK）。'));
+  }
+  for (const rod of RODS) {
+    if (!save.ownedRods.includes(rod.id)) continue;
+     const e = enchantEffectsOf(rod.id);
+const nameNodes = [document.createTextNode(rod.name)];
+if (enchantOf(rod.id)) nameNodes.push(badge(enchantBadgeText(rod.id)));
+if (save.rodId === rod.id) nameNodes.push(badge('装備中'));
+box.appendChild(makeCard({
+icon: '🎣',
+equipped: save.rodId === rod.id,
+nameNodes,
+sub: enchantOf(rod.id)? enchantText(rod.id): 'まだエンチャントされていない',
+chips: [
+['Luck', rod.luck + Math.round(e.luck || 0)],
+['Lure', rod.lure + Math.round(e.lure || 0)],
+['バー幅', `${Math.round(Math.min(0.34, 0.255 + (rod.control + (e.control || 0)) * 0.002) * 100)}%`],
+['粘り', rod.resilience + Math.round(e.resilience || 0)],
+],
+action: {
+label: enchantOf(rod.id)? '✨ 石1個で付け替え': '✨ 石1個でエンチャント',
+disabled:!save.stones,
+cls: 'gold',
+reason:!save.stones? '石が足りない': null,
+onClick: () => doEnchant(rod),
+},
+}));
+  }
+}
+async function doEnchant(rod) {
+  if (!save.stones) return;
+   const { status, data} = await action('enchant', { rodId: rod.id});
+  if (status !== 200 || !data.ok) {
+    renderEnchant(data.error || 'エンチャントできなかった');
+    return;
+  }
+  save.stones -= 1;
+  save.enchants[rod.id] = data.enchant;
+  persist();
+  updateChips();
+   if (save.rodId === rod.id) {
+const av = avatars.get(me.playerId);
+if (av) updateAvatarProfile(av, rod.id, save.level, data.glow);
+action('profile', { rodId: rod.id, enchantLevel: data.glow});
+}
+sfx.levelup();
+renderEnchant(`✨${data.def.name} ${'I'.repeat(data.enchant.tier)} が${rod.name}に付いた！${enchantEffectText(enchantById(data.def.id), data.enchant.tier)}（石の残り×${save.stones}）`);
+}
+// ---- 魚を手に持つ／あげる ----
+function nearestPlayer(maxDist) {
+  let best = null;
+  for (const av of avatars.values()) {
+    if (av.id === (me && me.playerId) || av.boat || av.riding) continue;
+    if (av.state !== 'idle') continue;
+    const dist = Math.hypot(myPos.x - av.x, myPos.z - av.z);
+    if (dist <= maxDist && (!best || dist < best.dist)) best = { av, dist };
+  }
+  return best;
+}
+async function holdFish(fish) {
+  if (myState !== 'idle' || onBoat() || spectator) {
+    $('bagmsg').textContent = 'いまは手に持てないよ（釣り中・船の上は不可）';
+    return;
+  }
+  const { status, data } = await action('hold_fish', {
+    fishId: fish.id || null, fish,
+  });
+  if (status !== 200 || !data.ok) {
+    $('bagmsg').textContent = data.error || '手に持てなかった';
+    return;
+  }
+  myHolding = { fish };
+  renderBag();
+  $('bagmsg').textContent = `✋ ${mutationLabel(fish)}${fish.name}を手に持った！近くの人にあげられるよ`;
+}
+async function unholdFish() {
+  const { status, data } = await action('unhold_fish');
+  if (status === 200 && data.ok) {
+    myHolding = null;
+    renderBag();
+    $('bagmsg').textContent = '魚をバッグに戻したよ';
+  }
+}
+async function giveFish() {
+  if (!myHolding) return;
+  const near = nearestPlayer(4.5);
+  if (!near) { setHint('あげたい人の近くへ行こう'); return; }
+  const fish = myHolding.fish;
+  const { status, data } = await action('give_fish', { toId: near.av.id });
+  if (status !== 200 || !data.ok) {
+    setHint(data.error || 'あげられなかった');
+    return;
+  }
+  if (!account.user) {
+    const idx = save.bag.indexOf(fish);
+    if (idx >= 0) save.bag.splice(idx, 1);
+    persist();
+  }
+  myHolding = null;
+  refreshWallet();
+  updateChips();
+  sfx.catch();
+  setHint(`🎁 ${data.toName} に${mutationLabel(fish)}${fish.name}をあげた！`);
 }
 function mkEl(tag, cls, text) {
   const el = document.createElement(tag);
@@ -5245,6 +5856,8 @@ function renderShop() {
       const locked = !owned && save.level < rod.level;
       const short = !owned && !locked && coinsNow() < rod.price;
       const nameNodes = [document.createTextNode(rod.name)];
+       const rodEnchant = enchantEffectsOf(rod.id);
+if (enchantOf(rod.id)) nameNodes.push(badge(enchantBadgeText(rod.id)));
       if (equipped) nameNodes.push(badge('装備中'));
       else if (owned) nameNodes.push(badge('所有済み', 'owned'));
       else if (!soldHere) nameNodes.push(badge(`${soldAtNames('rod', rod.id).join('・')}で販売`, 'locked'));
@@ -5287,10 +5900,10 @@ function renderShop() {
         nameNodes,
         sub: rod.desc,
         chips: [
-          ['Luck', rod.luck],
-          ['Lure', rod.lure],
-          ['バー幅', `${Math.round(Math.min(0.34, 0.255 + rod.control * 0.002) * 100)}%`],
-          ['粘り', rod.resilience],
+          ['Luck', rod.luck + (rodEnchant.luck || 0)],
+          ['Lure', rod.lure + (rodEnchant.lure || 0)],
+          ['バー幅', `${Math.round(Math.min(0.34, 0.255 + (rod.control + (rodEnchant.control || 0)) * 0.002) * 100)}%`],
+          ['粘り', rod.resilience + (rodEnchant.resilience || 0)],
           ['耐荷重', `${rod.maxKg}kg`],
         ],
         action,
@@ -5405,8 +6018,11 @@ function equipRod(rod, msg) {
   save.rodId = rod.id;
   persist(); updateChips();
   const av = avatars.get(me.playerId);
-  if (av) updateAvatarProfile(av, rod.id, save.level);
-  action('profile', { rodId: rod.id, level: save.level, boatId: save.boatId });
+  if (av) updateAvatarProfile(av, rod.id, save.level, enchantGlowOf(rod.id));
+  action('profile', {
+    rodId: rod.id, level: save.level, boatId: save.boatId,
+    enchantLevel: enchantGlowOf(rod.id),
+  });
   openShop('rods', msg || `${rod.name}を装備した！`);
 }
 function selectBoat(boat, msg) {
@@ -5427,7 +6043,58 @@ function renderBag() {
   const nearIsl = nearMerchantIsland();
   $('bagmsg').textContent = nearIsl
     ? `${nearIsl.merchant}の近くにいるよ。下の魚はお店で売れる`
-    : `魚の売却は広場の${currentIsland().merchant}の近くでできるよ`;
+    : currentIsland().id === DEEP_ISLAND.id
+      ? '🫧 水中だよ。魚の売却は島の商人の近くでできる'
+      : `魚の売却は広場の${currentIsland().merchant}の近くでできるよ`;
+
+  // アイテム（エンチャント石。釣りでまれに入手、売却不可）
+  box.appendChild(sectionTitle('✨ アイテム', ''));
+  box.appendChild(makeCard({
+    icon: '✨',
+    nameNodes: [document.createTextNode('エンチャント石')],
+    sub: '竿のエンチャントに使う石。釣りでまれに手に入る（売却不可）',
+    chips: [['所持', `×${save.stones}`]],
+    action: null,
+  }));
+
+  // 竿（装備とエンチャント状態）
+  box.appendChild(sectionTitle('🎣 竿', '所有済みの竿はどこでも装備できるよ'));
+  for (const rod of RODS) {
+    if (!save.ownedRods.includes(rod.id)) continue;
+     const equipped = save.rodId === rod.id;
+const e = enchantEffectsOf(rod.id);
+const nameNodes = [document.createTextNode(rod.name)];
+if (enchantOf(rod.id)) nameNodes.push(badge(enchantBadgeText(rod.id)));
+if (equipped) nameNodes.push(badge('装備中'));
+box.appendChild(makeCard({
+icon: '🎣',
+equipped,
+nameNodes,
+sub: enchantOf(rod.id)? enchantText(rod.id): rod.desc,
+chips: [
+['Luck', rod.luck + Math.round(e.luck || 0)],
+['Lure', rod.lure + Math.round(e.lure || 0)],
+['粘り', rod.resilience + Math.round(e.resilience || 0)],
+],
+      action: equipped
+        ? { label: '装備中', disabled: true, cls: 'ghost' }
+        : {
+          label: '装備する',
+          onClick: () => {
+            save.rodId = rod.id;
+            persist(); updateChips();
+            const av = avatars.get(me.playerId);
+             if (av) updateAvatarProfile(av, rod.id, save.level, enchantGlowOf(rod.id));
+            action('profile', {
+              rodId: rod.id, level: save.level, boatId: save.boatId,
+              enchantLevel: enchantGlowOf(rod.id),
+            });
+            renderBag();
+            $('bagmsg').textContent = `${rod.name}を装備した！`;
+          },
+        },
+    }));
+  }
 
   // 餌セクション（装備はここから）
   box.appendChild(sectionTitle('🪱 餌', '装備する餌を選んでね（キャストごとに1個消費）'));
@@ -5472,15 +6139,19 @@ function renderBag() {
   const bag = bagNow();
   const total = bag.reduce((sum, f) => sum + f.price, 0);
   box.appendChild(sectionTitle(`🐟 魚 ${bag.length}/${BAG_MAX}`,
-    bag.length ? `全部売ると 🪙 ${total.toLocaleString()} コイン` : ''));
+    bag.length ? `全部売ると 🪙 ${total.toLocaleString()} コイン。✋手に持つと近くの人にあげられるよ` : ''));
   if (!bag.length) {
     box.appendChild(emptyCard('🎒 まだ魚がいないよ。\n水辺で釣ってみよう！'));
   } else {
     for (const f of bag) {
-      box.appendChild(fishCard(f, nearMerchant() ? {
-        label: 'お店で売る', cls: 'gold',
-        onClick: () => { $('bagoverlay').classList.add('hidden'); openShop('sell', '', nearMerchantIsland() || currentIsland()); },
-      } : null));
+      const held = !!(myHolding && myHolding.fish === f);
+      box.appendChild(fishCard(f, held ? {
+        label: '✋ 持つのをやめる', cls: 'ghost',
+        onClick: () => unholdFish(),
+      } : {
+        label: '✋ 手に持つ',
+        onClick: () => holdFish(f),
+      }));
     }
   }
 }
@@ -5499,7 +6170,7 @@ function updateReel(dt, now) {
     // 魚はバーの反対側へ逃げる向きに転換しやすい（放置で溜まらない）
     const fleeDir = reel.fishPos >= reel.zonePos ? 1 : -1;
     const dir = Math.random() < 0.8 ? fleeDir : (Math.random() < 0.5 ? -1 : 1);
-    reel.fishVel = dir * reel.tier.speed * (0.7 + Math.random() * 0.6) * (reel.heavy ? 1.1 : 1);
+     reel.fishVel = dir * reel.tier.speed * (reel.fishSpeedMult || 1) * (0.7 + Math.random() * 0.6) * (reel.heavy? 1.1: 1);
     reel.nextTurnAt = now + reel.tier.turnMin + Math.random() * (reel.tier.turnMax - reel.tier.turnMin);
     const av = avatars.get(me.playerId);
     if (av && av.bobberTarget && Math.random() < 0.6) {
@@ -5520,12 +6191,17 @@ function updateReel(dt, now) {
   const overlapping = Math.abs(reel.fishPos - reel.zonePos) <= half;
   const elapsed = now - reel.startedAt;
   // 進捗が高いほど減りやすい。18秒を超えると魚が疲れて減りが弱まる
-  const gain = 24 * (reel.heavy ? 0.8 : 1);
-  const fatigue = elapsed > 18000 ? Math.max(0.7, 1 - (elapsed / 1000 - 18) * 0.02) : 1;
-  const decay = reel.tier.decay * (0.6 + reel.progress / 80) * fatigue
-    * (1 - Math.min(0.18, reel.resilience * 0.004)) * (reel.heavy ? 1.35 : 1);
+   const gain = 24 * (reel.heavy? 0.8: 1) * (reel.gainMult || 1);
+const fatigueStart = Math.max(2000, 18000 - (reel.fatigueSec || 0) * 1000);
+const fatigue = elapsed > fatigueStart
+? Math.max(0.7, 1 - (elapsed / 1000 - fatigueStart / 1000) * 0.02): 1;
+const decay = reel.tier.decay * (0.6 + reel.progress / 80) * fatigue
+* (1 - Math.min(0.18, reel.resilience * 0.004)) * (reel.heavy? 1.35: 1)
+* (reel.decayMult || 1);
   // 開始直後0.6秒は進捗が減らない（合わせのタップ直後でも不利にならない）
-  if (overlapping) reel.progress += gain * dt;
+  // レベル不足の島ではゲージが全く増えず、すぐ減る（実質釣れない）
+  if (reel.underLevel) reel.progress -= 34 * dt;
+  else if (overlapping) reel.progress += gain * dt;
   else if (elapsed >= 600) reel.progress -= decay * dt;
   if (reel.progress >= 100 && elapsed < reel.minReelMs) reel.progress = 97;
   reel.progress = Math.max(0, Math.min(100, reel.progress));
@@ -5536,8 +6212,10 @@ function updateReel(dt, now) {
     ? 'rgba(140,233,154,0.9)' : 'rgba(255,255,255,0.85)';
   $('reelfish').style.left = (reel.fishPos * 100) + '%';
   const rs = $('reelstate');
-  rs.textContent = overlapping ? '重なってる！' : '魚を追って';
-  rs.style.color = overlapping ? '#8CE99A' : '#FFD166';
+  rs.textContent = reel.underLevel ? '⚠ レベル不足…'
+    : overlapping ? '重なってる！' : '魚を追って';
+  rs.style.color = reel.underLevel ? '#FF8787'
+    : overlapping ? '#8CE99A' : '#FFD166';
   if (reel.progress >= 100) { finishReel(true); return; }
   if (reel.progress <= 0) { finishReel(false, 'escaped'); return; }
 }
@@ -5574,6 +6252,33 @@ function animateFrame() {
   for (const cloud of clouds) {
     cloud.position.x += dt * 0.55;
     if (cloud.position.x > 150) cloud.position.x = -140;
+  }
+  if (whirlpoolGroup) {
+    whirlpoolGroup.rotation.y += dt * 1.9;
+    if (joined && onBoat() && nearWhirlpool() && Math.random() < dt * 3) {
+      spawnRipple(WHIRLPOOL.x, WHIRLPOOL.z, true);
+    }
+  }
+  if (deepCrystal) {
+    deepCrystal.rotation.y += dt * 1.4;
+    deepCrystal.position.y = GROUND_Y + 2.1 + Math.sin(t * 1.8) * 0.16;
+  }
+  for (const b of deepBubbles) {
+    b.position.y += dt * b.userData.speed;
+    if (b.position.y > 10) b.position.y = 1.4;
+  }
+  // 水中に入っている間は背景・霧を深い青にする
+  const deepHere = joined && (spectator
+    ? inDeepZone(specPos.x, specPos.z)
+    : inDeepZone(myPos.x, myPos.z));
+  if (deepHere !== deepLook) {
+    deepLook = deepHere;
+    if (scene) {
+      scene.background.setHex(deepHere ? 0x06283d : 0x9fdcf2);
+      scene.fog.color.setHex(deepHere ? 0x06283d : 0x9fdcf2);
+      scene.fog.near = deepHere ? 16 : 65;
+      scene.fog.far = deepHere ? 90 : 210;
+    }
   }
 
   // 船の操縦（運転手）: W/S・スティック上下で前後、A/D・左右で旋回。
@@ -5750,6 +6455,8 @@ function animateFrame() {
           rotY: Math.round(myRotY * 1000) / 1000,
           moving: myMoving, running: myRunning,
           rodId: save.rodId, level: save.level, boatId: save.boatId,
+          enchantLevel: enchantGlowOf(save.rodId),
+          bagCount: bagNow().length,
         }).then(({ data }) => {
           // サーバーの当たり判定で押し戻されていたら位置を合わせる
           if (!onBoat() && data && data.ok && Number.isFinite(data.x)
@@ -5785,7 +6492,10 @@ function animateFrame() {
     const swing = Math.sin(av.walkPhase) * 0.62 * av.speedSm;
     av.legL.rotation.x = swing;
     av.legR.rotation.x = -swing;
-    av.armL.rotation.x = -swing * 0.8;
+    // 魚を手に持っている間は左腕を前に構える（振り回さない）
+    av.armL.rotation.x = av.holding
+      ? av.armL.rotation.x + (0.9 - av.armL.rotation.x) * Math.min(1, dt * 8)
+      : -swing * 0.8;
     // 右腕は竿を持つ。歩行中は少しだけ振り、釣り中は前に構える
     const fishingPose = av.state !== 'idle';
     const armRTargetX = fishingPose ? 1.15 : 1.0 + swing * 0.15;
@@ -5948,6 +6658,23 @@ function animateFrame() {
     }
     $('boatbtn').classList.toggle('show', (!!dockIsl || nearBoats.length > 0) && !charging);
   }
+  // 潜る／浮上・祭壇ボタン（隠し要素。条件を満たすときだけ出す）
+  const inDeep = joined && !spectator && inDeepZone(myPos.x, myPos.z);
+  const whirlNear = nearWhirlpool();
+  $('deepbtn').textContent = inDeep ? '🫧 浮上する' : '🌀 潜る';
+  $('deepbtn').classList.toggle('show',
+    (inDeep && myState === 'idle' && !onBoat()) || whirlNear);
+  $('altarbtn').textContent = '✨ 祭壇でエンチャント';
+  $('altarbtn').classList.toggle('show',
+    inDeep && myState === 'idle' && !onBoat() && nearAltar() && !charging);
+  // 魚をあげるボタン（手に持って近くの人がいるときだけ）
+  const giveNear = (myHolding && joined && !spectator && myState === 'idle'
+    && !onBoat() && !charging) ? nearestPlayer(4.5) : null;
+  if (giveNear) {
+    $('givebtn').textContent =
+      `🎁 ${giveNear.av.name}に${mutationLabel(myHolding.fish)}${myHolding.fish.name}をあげる`;
+  }
+  $('givebtn').classList.toggle('show', !!giveNear);
 
   if (spectator && joined) {
     // 管理者スペクテーター：自由飛行カメラ（アバターは他者から不可視）
@@ -5975,9 +6702,9 @@ function animateFrame() {
         specPos.y += my * v;
         specPos.z += mz * v;
       }
-      specPos.x = Math.max(-220, Math.min(220, specPos.x));
+      specPos.x = Math.max(-340, Math.min(340, specPos.x));
       specPos.y = Math.max(0.6, Math.min(140, specPos.y));
-      specPos.z = Math.max(-260, Math.min(180, specPos.z));
+      specPos.z = Math.max(-420, Math.min(460, specPos.z));
     }
     camYaw = specYaw; // コンパスを飛行方向に合わせる
     camera.position.set(specPos.x, specPos.y, specPos.z);

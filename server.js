@@ -153,6 +153,116 @@ const BUILTIN_ISLANDS = [
       fishDef('火山クマ魚', 12000, 0.08, 50, 50, 'シークレット', 20, '#b83a2f', 'bear'),
     ],
   },
+  {
+    id: 'yuki', name: '雪原島', icon: '❄️', ox: 10, oz: -215, requiredLevel: 15,
+    merchant: '商人ゆき', merchantColor: '#5a8ab8', merchantHat: '#ffffff',
+    desc: '雪と氷の島。氷の竿と北の海の魚（Lv15〜）',
+    shop: { rods: ['volcano', 'ice'], baits: ['lavaworm', 'yukimushi'], boats: ['lavajet', 'iceboat'] },
+    theme: {
+      sand: '#eef4f8', grass: '#cfe4ee', path: '#dfeaf2', pierWood: '#7d8a96', pierDark: '#5a6874',
+      leaves: ['#dceef8', '#b8d8ea', '#8ab8d8'], leafEmissive: '#10283a',
+      lamp: '#cfefff', stallRoofs: ['#5a8ab8', '#9fd8f2'], stallLabels: ['魚買取・釣り具', '雪見だいふく'],
+      flowers: ['#ffffff', '#cfefff', '#ffd6e8', '#9fd8f2'], rock: '#aebfc9', glow: true,
+    },
+    fish: [
+      fishDef('ホッケ', 110, 20, 25, 45, 'レア', 14, '#7d94a8'),
+      fishDef('ニシン', 160, 15, 20, 35, 'レア', 13, '#a8c4d8'),
+      fishDef('タラ', 240, 11, 40, 80, 'エピック', 15, '#8a9a7d'),
+      fishDef('カレイ', 340, 8, 30, 60, 'エピック', 15, '#b8a888', 'flat'),
+      fishDef('ホタテ', 500, 5, 10, 20, 'レジェンダリー', 40, '#f2e3c2', 'crab'),
+      fishDef('ズワイガニ', 850, 2.5, 20, 40, 'ミシック', 30, '#e0703a', 'crab'),
+      fishDef('オヒョウ', 1600, 0.8, 100, 200, 'ミシック', 16, '#6b7d6b', 'flat'),
+      fishDef('雪クマ魚', 18000, 0.08, 50, 50, 'シークレット', 20, '#eef4f8', 'bear'),
+    ],
+  },
+  {
+    id: 'sakura', name: '桜島', icon: '🌸', ox: 270, oz: -40, requiredLevel: 18,
+    merchant: '商人さくら', merchantColor: '#d86a9a', merchantHat: '#ffe3ee',
+    desc: '桜色の島。桜の竿と高級魚（Lv18〜）',
+    shop: { rods: ['ice', 'sakura'], baits: ['yukimushi', 'sakuraebi'], boats: ['iceboat'] },
+    theme: {
+      sand: '#f7e8d8', grass: '#8fce7a', path: '#f2dcc8', pierWood: '#a97d5a', pierDark: '#7d5a3d',
+      leaves: ['#ffb7d5', '#ff8fb8', '#ffd6e8'], leafEmissive: '#3a1024',
+      lamp: '#ffd6e8', stallRoofs: ['#ff8fb8', '#ffd166'], stallLabels: ['魚買取・釣り具', '桜餅'],
+      flowers: ['#ffb7d5', '#ffffff', '#ff8fb8', '#ffd166'], rock: '#b8a0a8', glow: false,
+    },
+    fish: [
+      fishDef('サクラマス', 140, 20, 30, 60, 'レア', 14, '#f2b8c9'),
+      fishDef('アマダイ', 200, 15, 25, 50, 'エピック', 15, '#e8a8a0'),
+      fishDef('イトヨリ', 300, 11, 25, 45, 'エピック', 13, '#f2c98a'),
+      fishDef('マダイ', 430, 8, 30, 70, 'レジェンダリー', 16, '#e86a7d'),
+      fishDef('ノドグロ', 640, 5, 25, 45, 'レジェンダリー', 15, '#8a4a5a'),
+      fishDef('アラ', 1100, 2.5, 60, 110, 'ミシック', 17, '#a87d5a'),
+      fishDef('イシダイ', 2100, 0.8, 40, 80, 'ミシック', 16, '#5a6b7d'),
+      fishDef('桜クマ魚', 26000, 0.08, 50, 50, 'シークレット', 20, '#ff8fb8', 'bear'),
+    ],
+  },
+  {
+    id: 'kinoko', name: 'きのこ島', icon: '🍄', ox: 250, oz: 135, requiredLevel: 22,
+    merchant: '商人きのこ', merchantColor: '#a8543a', merchantHat: '#f2e3c2',
+    desc: 'きのこだらけの島。深海の高級魚と雷艇（Lv22〜）',
+    shop: { rods: ['sakura'], baits: ['sakuraebi'], boats: ['iceboat', 'raiboat'] },
+    theme: {
+      sand: '#e8d3a8', grass: '#6fae5a', path: '#d8c298', pierWood: '#8a6238', pierDark: '#65461f',
+      leaves: ['#c95a3a', '#e8875a', '#7fb069'], leafEmissive: '#000000',
+      lamp: '#ffe9a8', stallRoofs: ['#c95a3a', '#f2e3c2'], stallLabels: ['魚買取・釣り具', 'きのこ汁'],
+      flowers: ['#e8875a', '#ffd166', '#ffffff', '#c95a3a'], rock: '#9a8a7a', glow: false,
+    },
+    fish: [
+      fishDef('ムツ', 180, 20, 30, 60, 'エピック', 15, '#6b5a7d'),
+      fishDef('キンキ', 260, 15, 20, 40, 'エピック', 15, '#e0503c'),
+      fishDef('メヌケ', 390, 11, 30, 60, 'レジェンダリー', 16, '#c94a4a'),
+      fishDef('アブラボウズ', 560, 8, 80, 140, 'レジェンダリー', 14, '#7d6b8a'),
+      fishDef('ミナミマグロ', 840, 5, 100, 180, 'ミシック', 16, '#2c4a7d'),
+      fishDef('クロマグロ', 1450, 2.5, 150, 250, 'ミシック', 16, '#1f3a5e'),
+      fishDef('オオカミウオ', 2800, 0.8, 80, 140, 'ミシック', 17, '#6b7d5a'),
+      fishDef('きのこクマ魚', 38000, 0.08, 50, 50, 'シークレット', 20, '#c95a3a', 'bear'),
+    ],
+  },
+  {
+    id: 'rai', name: '雷島', icon: '⚡', ox: -40, oz: 215, requiredLevel: 26,
+    merchant: '商人らい', merchantColor: '#4a4a8a', merchantHat: '#ffd166',
+    desc: '雷鳴の島。電気を帯びた魚と竜の竿（Lv26〜）',
+    shop: { rods: ['sakura', 'ryu'], baits: ['sakuraebi', 'ryubait'], boats: ['raiboat'] },
+    theme: {
+      sand: '#8a8a9a', grass: '#3d4a6b', path: '#6b6b7d', pierWood: '#4a4258', pierDark: '#332c40',
+      leaves: ['#3a5a8a', '#5a7db8', '#ffd166'], leafEmissive: '#2a2408',
+      lamp: '#ffe95a', stallRoofs: ['#ffd166', '#3a3f7d'], stallLabels: ['魚買取・釣り具', '雷おこし'],
+      flowers: ['#ffd166', '#ffffff', '#9fe8ff', '#ffe95a'], rock: '#5a5a6b', glow: true,
+    },
+    fish: [
+      fishDef('デンキウナギ', 230, 20, 100, 200, 'エピック', 8, '#d8c94a', 'long'),
+      fishDef('シビレエイ', 340, 15, 40, 80, 'エピック', 14, '#8a7d5a', 'flat'),
+      fishDef('デンキナマズ', 510, 11, 40, 80, 'レジェンダリー', 13, '#6b6b4a', 'long'),
+      fishDef('イタチザメ', 730, 8, 200, 350, 'レジェンダリー', 12, '#7d8a96'),
+      fishDef('ジンベエザメ', 1100, 5, 400, 700, 'ミシック', 14, '#5a7d9a'),
+      fishDef('ホホジロザメ', 1900, 2.5, 300, 500, 'ミシック', 13, '#9ab0bc'),
+      fishDef('シロワニ', 3700, 0.8, 200, 320, 'ミシック', 12, '#a89a8a'),
+      fishDef('雷クマ魚', 55000, 0.08, 50, 50, 'シークレット', 20, '#ffd166', 'bear'),
+    ],
+  },
+  {
+    id: 'ryu', name: '竜島', icon: '🐉', ox: -285, oz: -60, requiredLevel: 30,
+    merchant: '商人りゅう', merchantColor: '#2f7d5a', merchantHat: '#ffd166',
+    desc: '竜の棲む最果ての島。伝説級の魚と竜船（Lv30〜）',
+    shop: { rods: ['ryu'], baits: ['ryubait'], boats: ['raiboat', 'ryuboat'] },
+    theme: {
+      sand: '#d8cfa8', grass: '#2f8a6b', path: '#c9bc96', pierWood: '#6b4a32', pierDark: '#4a3220',
+      leaves: ['#2fbf8f', '#1f8a6b', '#ffd166'], leafEmissive: '#0a2e22',
+      lamp: '#a8ffd8', stallRoofs: ['#2f8a6b', '#ffd166'], stallLabels: ['魚買取・釣り具', '竜の団子'],
+      flowers: ['#a8ffd8', '#ffd166', '#ffffff', '#ff8fa3'], rock: '#5a6b62', glow: true,
+    },
+    fish: [
+      fishDef('タツノオトシゴ', 300, 20, 10, 20, 'エピック', 10, '#d8b85a'),
+      fishDef('ウミヘビ', 450, 15, 80, 150, 'レジェンダリー', 8, '#7d9a5a', 'long'),
+      fishDef('ダイオウグソクムシ', 670, 11, 30, 50, 'レジェンダリー', 25, '#9a8a7d', 'crab'),
+      fishDef('フリソデウオ', 960, 8, 60, 110, 'ミシック', 10, '#8ab8d8', 'long'),
+      fishDef('ユメナマコ', 1450, 5, 20, 40, 'ミシック', 20, '#c98ab8', 'round'),
+      fishDef('ヨロイイソギンチャクエビ', 2500, 2.5, 5, 10, 'ミシック', 15, '#f2e3c2', 'crab'),
+      fishDef('リュウグウクマ魚', 5000, 0.8, 50, 50, 'シークレット', 20, '#2fbf8f', 'bear'),
+      fishDef('竜クマ魚', 80000, 0.08, 50, 50, 'シークレット', 20, '#1f8a6b', 'bear'),
+    ],
+  },
 ];
 // ため池の魚（淡水魚）。島ごとに池の魚テーブルが違い、図鑑にも載る。
 // 海の魚テーブル・期待値は従来通りで、池は海より少し控えめな稼ぎ。
@@ -192,6 +302,36 @@ const POND_FISH_BY_ISLAND = {
     fishDef('火山ナマズ', 385, 4.5, 50, 110, 'レジェンダリー', 13, '#7d4a3a', 'long'),
     fishDef('火山錦鯉', 2475, 0.3, 55, 100, 'シークレット', 16, '#e0503c'),
   ],
+  yuki: [
+    fishDef('雪フナ', 100, 22, 15, 32, 'レア', 15, '#cfe4ee'),
+    fishDef('氷コイ', 280, 11, 40, 90, 'エピック', 16, '#9fd8f2'),
+    fishDef('雪ナマズ', 520, 4.5, 50, 110, 'レジェンダリー', 13, '#7da8c4', 'long'),
+    fishDef('雪錦鯉', 3400, 0.3, 55, 100, 'シークレット', 16, '#eef4f8'),
+  ],
+  sakura: [
+    fishDef('桜フナ', 130, 22, 15, 32, 'レア', 15, '#ffb7d5'),
+    fishDef('桜コイ', 360, 11, 40, 90, 'エピック', 16, '#ff8fb8'),
+    fishDef('桜バス', 680, 4.5, 45, 90, 'レジェンダリー', 15, '#d86a9a'),
+    fishDef('桜錦鯉', 4500, 0.3, 55, 100, 'シークレット', 16, '#ffb7d5'),
+  ],
+  kinoko: [
+    fishDef('きのこフナ', 170, 22, 15, 32, 'エピック', 15, '#e8c9a8'),
+    fishDef('きのこコイ', 470, 11, 40, 90, 'エピック', 16, '#c95a3a'),
+    fishDef('きのこナマズ', 900, 4.5, 50, 110, 'レジェンダリー', 13, '#8a6238', 'long'),
+    fishDef('きのこ錦鯉', 6000, 0.3, 55, 100, 'シークレット', 16, '#e8875a'),
+  ],
+  rai: [
+    fishDef('雷フナ', 220, 22, 15, 32, 'エピック', 15, '#ffe95a'),
+    fishDef('雷コイ', 620, 11, 40, 90, 'レジェンダリー', 16, '#ffd166'),
+    fishDef('雷バス', 1200, 4.5, 45, 90, 'レジェンダリー', 15, '#8a8ad8'),
+    fishDef('雷錦鯉', 8000, 0.3, 55, 100, 'シークレット', 16, '#ffe95a'),
+  ],
+  ryu: [
+    fishDef('竜フナ', 290, 22, 15, 32, 'エピック', 15, '#a8ffd8'),
+    fishDef('竜コイ', 820, 11, 40, 90, 'レジェンダリー', 16, '#2fbf8f'),
+    fishDef('竜ナマズ', 1600, 4.5, 50, 110, 'ミシック', 13, '#1f8a6b', 'long'),
+    fishDef('竜錦鯉', 11000, 0.3, 55, 100, 'シークレット', 16, '#2fbf8f'),
+  ],
 };
 const DEFAULT_POND_FISH = [
   fishDef('ため池フナ', 16, 24, 10, 25, 'コモン', 15, '#a89a6b'),
@@ -211,7 +351,29 @@ let worldVersion = 1;
 const DOCK_LOCAL = { x: 13.5, z: 1.5 }; // 船に乗れる場所（桟橋東端）
 const BOAT_LOCAL = { x: 19.5, z: -2.5 }; // 船を出す位置（海上、桟橋東端の沖）
 const DISEMBARK_LOCAL = { x: 13.5, z: 2.5 }; // 到着時に降りる場所
-const islandById = (id) => ISLANDS.find((i) => i.id === id) || null;
+// 水中の隠しエリア。島一覧（ISLANDS）には入れず、図鑑・コンパス・管理画面・
+// 告知には出さない。海の渦（WHIRLPOOL）に船で近づいて潜った人だけが入れる。
+// 座標は通常の島から遠く離れた南の海底（歩行範囲だけを共有する）。
+const DEEP_ISLAND = {
+  id: '__deep', name: '？？？', icon: '🫧', ox: 0, oz: 400, requiredLevel: 1,
+  merchant: '', merchantColor: '#2a6b9a', merchantHat: '#ffffff', desc: '',
+  shop: { rods: [], baits: [], boats: [] },
+  theme: {
+    sand: '#c9bd96', grass: '#1f6b7d', path: '#b8ac84', pierWood: '#4a5a6b', pierDark: '#33424f',
+    leaves: ['#2fbf8f', '#ff8fa3', '#3a9ad8'], leafEmissive: '#0a3a4a',
+    lamp: '#9fe8ff', stallRoofs: ['#2a6b9a', '#2a6b9a'], stallLabels: ['', ''],
+    flowers: ['#ff8fa3', '#9fe8ff', '#ffffff', '#b197fc'], rock: '#4a5a6b', glow: true,
+  },
+  fish: [], pondFish: [],
+};
+const WHIRLPOOL = { x: -330, z: -385, r: 4.5 }; // 潜れる渦（遠い海域の隅。目印はほぼなし）
+const DEEP_ALTAR = { x: 0, z: 400 }; // エンチャントできる祭壇
+const DEEP_SPAWN = { x: 0, z: 410 };
+const islandById = (id) => (id === DEEP_ISLAND.id
+  ? DEEP_ISLAND
+  : ISLANDS.find((i) => i.id === id) || null);
+const inDeepZone = (x, z) => x >= DEEP_ISLAND.ox - 34 && x <= DEEP_ISLAND.ox + 34
+  && z >= DEEP_ISLAND.oz - 24 && z <= DEEP_ISLAND.oz + 24;
 const dockPoint = (isl) => ({ x: isl.ox + DOCK_LOCAL.x, z: isl.oz + DOCK_LOCAL.z });
 const boatPoint = (isl) => ({ x: isl.ox + BOAT_LOCAL.x, z: isl.oz + BOAT_LOCAL.z });
 const disembarkPoint = (isl) => ({ x: isl.ox + DISEMBARK_LOCAL.x, z: isl.oz + DISEMBARK_LOCAL.z });
@@ -345,6 +507,18 @@ function rebuildWorld() {
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 17.2 - BOAT_RADIUS, maxX: isl.ox + 17.2 + BOAT_RADIUS, minZ: isl.oz - 1.4 - BOAT_RADIUS, maxZ: isl.oz + 5.4 + BOAT_RADIUS });
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 33.5 - BOAT_RADIUS, maxX: isl.ox + 33.5 + BOAT_RADIUS, minZ: isl.oz + 3.5 - BOAT_RADIUS, maxZ: isl.oz + 45.5 + BOAT_RADIUS });
   }
+  // 水中ゾーン（島一覧には無いが歩行範囲だけ共有する）
+  WALK_RECTS.push({
+    island: DEEP_ISLAND.id, pier: false,
+    minX: DEEP_ISLAND.ox - 34, maxX: DEEP_ISLAND.ox + 34,
+    minZ: DEEP_ISLAND.oz - 24, maxZ: DEEP_ISLAND.oz + 24,
+  });
+  OBSTACLES.push(
+    { x: DEEP_ALTAR.x, z: DEEP_ALTAR.z, r: 1.7 }, // 祭壇
+    { x: -12, z: 392, r: 1.1 }, { x: 13, z: 394, r: 1.3 },
+    { x: -18, z: 408, r: 1.0 }, { x: 17, z: 410, r: 1.0 },
+    { x: -7, z: 418, r: 0.9 }, { x: 9, z: 419, r: 0.9 },
+  );
 }
 rebuildWorld();
 const MAX_MOVE_SPEED = 8.6; // units/sec（走行7.2＋猶予）
@@ -526,6 +700,7 @@ function isSea(x, z) {
 }
 // 水面の判定（釣り用）: ため池か海か。陸地（桟橋・島の土台）なら null
 function waterAt(x, z) {
+  if (inDeepZone(x, z)) return null; // 水中では釣れない
   const pond = pondEllipse(x, z);
   if (pond) return { kind: 'pond', island: pond.island, y: POND_WATER_Y };
   if (x < SEA_BOUNDS.minX || x > SEA_BOUNDS.maxX
@@ -742,6 +917,9 @@ function validateIslandDef(raw, opts = {}) {
       || Math.abs(ox) > 400 || Math.abs(oz) > 400) {
     return { error: '島の座標は±400以内で指定してね' };
   }
+  if (Math.abs(ox) < 74 && oz > 330) {
+    return { error: 'その場所には島を置けないよ' };
+  }
   for (const isl of ISLANDS) {
     if (isl.id === opts.excludeId) continue;
     // 島のフットプリント（x±34 / z-3..46）が重ならないこと
@@ -829,7 +1007,10 @@ const RODS = {
   coral:    { name: '珊瑚の竿',     price: 3500,  level: 8,  luck: 60,  lure: 40, control: 24, resilience: 28, maxKg: 250,  color: '#ff8fa3', emissive: '#7d2440', desc: '珊瑚色に光る南国の竿。粘り強い' },
   kuma:     { name: '伝説のクマ竿', price: 5000,  level: 10, luck: 80,  lure: 50, control: 28, resilience: 35, maxKg: 999,  color: '#ffc93c', emissive: '#8a5a00', desc: '金色に輝く伝説の一本' },
   stardust: { name: '星屑の竿',     price: 8000,  level: 11, luck: 95,  lure: 55, control: 34, resilience: 42, maxKg: 600,  color: '#9fe8ff', emissive: '#2a5a9a', desc: '星屑をまとって瞬く深海の竿' },
-  volcano:  { name: '火山の竿',     price: 15000, level: 14, luck: 120, lure: 65, control: 40, resilience: 50, maxKg: 1500, color: '#e0503c', emissive: '#7d1a08', desc: '溶岩の熱を宿す最強の竿' },
+  volcano:  { name: '火山の竿',     price: 15000, level: 14, luck: 120, lure: 65, control: 40, resilience: 50, maxKg: 1500, color: '#e0503c', emissive: '#7d1a08', desc: '溶岩の熱を宿す竿' },
+  ice:      { name: '氷の竿',       price: 22000, level: 16, luck: 140, lure: 70, control: 44, resilience: 56, maxKg: 2000, color: '#9fd8f2', emissive: '#2a6b9a', desc: '氷の結晶が瞬く雪原島の竿' },
+  sakura:   { name: '桜の竿',       price: 34000, level: 20, luck: 165, lure: 78, control: 48, resilience: 64, maxKg: 3000, color: '#ff8fb8', emissive: '#9a2a5a', desc: '桜色に光るしなやかな竿' },
+  ryu:      { name: '竜の竿',       price: 60000, level: 28, luck: 200, lure: 90, control: 55, resilience: 75, maxKg: 5000, color: '#2fbf8f', emissive: '#0a5e42', desc: '竜の力を宿す最強の竿' },
 };
 // 餌カタログ（1個あたりの価格。購入は5個単位）
 const BAITS = {
@@ -840,6 +1021,9 @@ const BAITS = {
   coralshrimp: { name: 'サンゴエビ',       icon: '🦐', price: 50,  level: 8,  luck: 20, lure: 30, resilience: 5,  desc: 'Luck+20・Lure+30・粘り+5（珊瑚島限定）' },
   plankton:    { name: '星屑プランクトン', icon: '✨', price: 60, level: 6,  luck: 40, lure: 10, resilience: 10, desc: 'Luck+40・Lure+10・粘り+10（星屑島限定）' },
   lavaworm:    { name: '溶岩ミミズ',       icon: '🔥', price: 90, level: 12, luck: 55, lure: 15, resilience: 20, desc: 'Luck+55・Lure+15・粘り+20（火山島限定）' },
+  yukimushi:   { name: '雪虫',             icon: '❄️', price: 110, level: 15, luck: 65, lure: 20, resilience: 20, desc: 'Luck+65・Lure+20・粘り+20（雪原島限定）' },
+  sakuraebi:   { name: '桜エビ',           icon: '🦐', price: 140, level: 18, luck: 75, lure: 25, resilience: 25, desc: 'Luck+75・Lure+25・粘り+25（桜島限定）' },
+  ryubait:     { name: '竜鱗フレーク',     icon: '🐉', price: 220, level: 26, luck: 95, lure: 30, resilience: 35, desc: 'Luck+95・Lure+30・粘り+35（雷島・竜島限定）' },
 };
 // 船カタログ: 安い船は遅く、高い船は速い（speed=units/sec）
 // よりみち島→夕凪島は130units: 木約23秒／モーター約12秒／ジェット約8秒
@@ -849,7 +1033,10 @@ const BOATS = {
   coralcat: { name: '珊瑚カタマラン',   icon: '⛵', price: 4000,  level: 8,  speed: 13.5, color: '#ff8fa3', accent: '#ffffff', emissive: '#000000', desc: '双胴で安定した南国の船（珊瑚島限定）' },
   jet:      { name: '水色ジェット',     icon: '🛥', price: 6000,  level: 1,  speed: 16.5, color: '#55d6f5', accent: '#0b2b38', emissive: '#1a6b84', desc: '水色に光る高速艇。隣の島まで約8秒' },
   staryacht:{ name: '星屑ヨット',       icon: '⛵', price: 9000,  level: 6,  speed: 18,   color: '#3a3f7d', accent: '#9fe8ff', emissive: '#2a5a9a', desc: '星屑に光る夜のヨット（星屑島限定）' },
-  lavajet:  { name: '溶岩ジェット',     icon: '🚀', price: 12000, level: 12, speed: 21,   color: '#b83a2f', accent: '#ffd166', emissive: '#7d1a08', desc: '溶岩色の最速艇（火山島限定）' },
+  lavajet:  { name: '溶岩ジェット',     icon: '🚀', price: 12000, level: 12, speed: 21,   color: '#b83a2f', accent: '#ffd166', emissive: '#7d1a08', desc: '溶岩色の高速艇（火山島限定）' },
+  iceboat:  { name: '氷船',             icon: '🧊', price: 16000, level: 15, speed: 23,   color: '#9fd8f2', accent: '#ffffff', emissive: '#2a6b9a', desc: '氷を割って進む雪原島の船' },
+  raiboat:  { name: '雷艇',             icon: '⚡', price: 24000, level: 22, speed: 26,   color: '#ffd166', accent: '#3a3f7d', emissive: '#8a6b00', desc: '雷のように速い艇（きのこ島・雷島限定）' },
+  ryuboat:  { name: '竜船',             icon: '🐉', price: 40000, level: 30, speed: 30,   color: '#2f8a6b', accent: '#ffd166', emissive: '#0a5e42', desc: '竜の加護を受けた最速の船（竜島限定）' },
 };
 const CATALOGS = { rods: RODS, baits: BAITS, boats: BOATS };
 // クライアントへ配るカタログ（id付き配列）
@@ -860,6 +1047,9 @@ function catalogDef() {
 // 島の品揃え（shop）の検証。未指定なら必要レベルに応じた既定の品揃え。
 // 不明な商品IDはエラー（不正定義でクライアントを壊さない）。
 function defaultShop(requiredLevel) {
+  if (requiredLevel >= 26) return { rods: ['sakura', 'ryu'], baits: ['sakuraebi', 'ryubait'], boats: ['raiboat', 'ryuboat'] };
+  if (requiredLevel >= 18) return { rods: ['ice', 'sakura'], baits: ['yukimushi', 'sakuraebi'], boats: ['iceboat', 'raiboat'] };
+  if (requiredLevel >= 15) return { rods: ['volcano', 'ice'], baits: ['lavaworm', 'yukimushi'], boats: ['lavajet', 'iceboat'] };
   if (requiredLevel >= 12) return { rods: ['kuma', 'volcano'], baits: ['squid', 'lavaworm'], boats: ['jet', 'lavajet'] };
   if (requiredLevel >= 8) return { rods: ['sky', 'coral', 'kuma'], baits: ['shrimp', 'squid', 'coralshrimp'], boats: ['motor', 'coralcat', 'jet'] };
   if (requiredLevel >= 6) return { rods: ['kuma', 'stardust'], baits: ['squid', 'plankton'], boats: ['motor', 'staryacht'] };
@@ -906,7 +1096,7 @@ const COLORS = [
 ];
 const STAMPS = ['👍', '🎣', '🎉', '😆', '👏', '🐟', '✨', '💦'];
 
-function drawFish(luck = 0, islandId = 'home', waterKind = 'sea') {
+function drawFish(luck = 0, islandId = 'home', waterKind = 'sea', opts = {}) {
   const isl = islandById(islandId) || islandById('home');
   const pool = (waterKind === 'pond' && isl && isl.pondFish && isl.pondFish.length)
     ? isl.pondFish
@@ -918,12 +1108,22 @@ function drawFish(luck = 0, islandId = 'home', waterKind = 'sea') {
   let r = Math.random() * totalW;
   let def = pool[0];
   for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { def = pool[i]; break; } }
-  const lo = def.minCm, hi = def.maxCm;
-  const size = lo + Math.floor(Math.random() * (hi - lo + 1));
-  const totalV = VARIANTS.reduce((sum, v) => sum + v[2], 0);
-  let rv = Math.random() * totalV;
-  let variant = VARIANTS[0];
-  for (const v of VARIANTS) { rv -= v[2]; if (rv <= 0) { variant = v; break; } }
+   const lo = def.minCm, hi = def.maxCm;
+// sizeBias（エンチャント「魚群探知」）で大きいサイズ寄りになる
+const sizeBias = Math.max(0, Math.min(3, Number(opts.sizeBias) || 0));
+const sizeRoll = Math.pow(Math.random(), 1 / (1 + sizeBias));
+const size = Math.min(hi, lo + Math.floor(sizeRoll * (hi - lo + 1)));
+// mutationMult（エンチャント「変異の雫」系）で変異の重みが増える
+const mutMult = Math.max(1, Math.min(12, Number(opts.mutationMult) || 1));
+const variantWeights = VARIANTS.map(
+(v) => v[2] * (v[0] === 'なし'? 1: mutMult));
+const totalV = variantWeights.reduce((sum, w) => sum + w, 0);
+let rv = Math.random() * totalV;
+let variant = VARIANTS[0];
+for (let i = 0; i < VARIANTS.length; i++) {
+rv -= variantWeights[i];
+if (rv <= 0) { variant = VARIANTS[i]; break;}
+}
   return makeFish(def, variant, size);
 }
 // 定義・変異・サイズから釣果オブジェクトを作る（通常抽選と管理者パネルの
@@ -960,6 +1160,65 @@ const RARITY_TIER = {
   'レジェンダリー': 4, 'ミシック': 5, 'シークレット': 6,
 };
 const MAX_REEL_MS = 60000;
+// エンチャント石：釣り上げるたびに0.5%で入手（海・池・全島共通）。
+// 魚とは別枠のアイテムで、売却はできない（エンチャント専用）。
+const STONE_RATE = Math.max(0, Math.min(1,
+  Number(process.env.FISHING_STONE_RATE ?? 0.005) || 0));
+// エンチャント（水中ゾーンの祭壇で、石1個消費）
+// 毎回リセット方式：再エンチャントすると前のものは消えて新しい種類に
+// 置き換わる（重ねがけなし）。竿ごとに個別に保持する（セーブ保存）。
+// 種類は45種（性能系・特殊効果系）、レアリティと段階（I/II/III）がある。
+const ENCHANT_RARITY_WEIGHT = {
+'コモン': 10, 'レア': 5, 'エピック': 2, 'レジェンダリー': 0.7, 'ミシック': 0.25,
+ };
+const ENCHANT_RARITY_RANK = {
+'コモン': 1, 'レア': 2, 'エピック': 3, 'レジェンダリー': 4, 'ミシック': 5,
+ };
+const ENCHANTS = [{"id": "luck1", "name": "幸運の糸", "rarity": "コモン", "effects": {"luck": 12}}, {"id": "luck2", "name": "大漁の糸", "rarity": "レア", "effects": {"luck": 22}}, {"id": "luck3", "name": "星屑の祝福", "rarity": "エピック", "effects": {"luck": 38}}, {"id": "lure1", "name": "早合わせ", "rarity": "コモン", "effects": {"lure": 14}}, {"id": "lure2", "name": "疾風の誘い", "rarity": "レア", "effects": {"lure": 26}}, {"id": "lure3", "name": "深海の呼び声", "rarity": "エピック", "effects": {"lure": 42}}, {"id": "control1", "name": "安定のグリップ", "rarity": "コモン", "effects": {"control": 8}}, {"id": "control2", "name": "職人の手", "rarity": "レア", "effects": {"control": 15}}, {"id": "control3", "name": "龍の指先", "rarity": "エピック", "effects": {"control": 24}}, {"id": "resil1", "name": "粘りの糸", "rarity": "コモン", "effects": {"resilience": 10}}, {"id": "resil2", "name": "不屈の糸", "rarity": "レア", "effects": {"resilience": 20}}, {"id": "resil3", "name": "岩盤の粘り", "rarity": "エピック", "effects": {"resilience": 34}}, {"id": "maxkg1", "name": "大物吊り", "rarity": "コモン", "effects": {"maxKgPct": 0.6}}, {"id": "maxkg2", "name": "巨魚吊り", "rarity": "レア", "effects": {"maxKgPct": 1.5}}, {"id": "maxkg3", "name": "竜吊り", "rarity": "レジェンダリー", "effects": {"maxKgPct": 3.5}}, {"id": "mut1", "name": "変異の雫", "rarity": "コモン", "effects": {"mutationMult": 1.6}}, {"id": "mut2", "name": "虹色の雫", "rarity": "レア", "effects": {"mutationMult": 2.6}}, {"id": "mut3", "name": "幻色の雫", "rarity": "エピック", "effects": {"mutationMult": 4.5}}, {"id": "xp1", "name": "学びの糸", "rarity": "コモン", "effects": {"xpMult": 1.3}}, {"id": "xp2", "name": "賢者の糸", "rarity": "レア", "effects": {"xpMult": 1.7}}, {"id": "xp3", "name": "悟りの糸", "rarity": "エピック", "effects": {"xpMult": 2.4}}, {"id": "stone1", "name": "石拾い", "rarity": "コモン", "effects": {"stoneMult": 2}}, {"id": "stone2", "name": "石探し", "rarity": "レア", "effects": {"stoneMult": 3.5}}, {"id": "stone3", "name": "石の磁石", "rarity": "エピック", "effects": {"stoneMult": 6}}, {"id": "price1", "name": "商人の糸", "rarity": "コモン", "effects": {"priceMult": 1.15}}, {"id": "price2", "name": "黄金の糸", "rarity": "レア", "effects": {"priceMult": 1.35}}, {"id": "price3", "name": "宝船の糸", "rarity": "エピック", "effects": {"priceMult": 1.7}}, {"id": "start1", "name": "先手必勝", "rarity": "レア", "effects": {"startProgress": 12}}, {"id": "gain1", "name": "巻き上げ上手", "rarity": "レア", "effects": {"gainMult": 1.25}}, {"id": "size1", "name": "魚群探知", "rarity": "レア", "effects": {"sizeBias": 0.8}}, {"id": "fishslow1", "name": "魚の眠気", "rarity": "コモン", "effects": {"fishSpeedMult": 0.85}}, {"id": "fishslow2", "name": "深海の子守唄", "rarity": "レア", "effects": {"fishSpeedMult": 0.7}}, {"id": "decay1", "name": "減衰耐性", "rarity": "コモン", "effects": {"decayMult": 0.8}}, {"id": "decay2", "name": "不滅の進捗", "rarity": "レア", "effects": {"decayMult": 0.62}}, {"id": "fatigue1", "name": "疲労促進", "rarity": "コモン", "effects": {"fatigueSec": 6}}, {"id": "fatigue2", "name": "疲れさせる糸", "rarity": "レア", "effects": {"fatigueSec": 12}}, {"id": "hook1", "name": "反応速度", "rarity": "コモン", "effects": {"hookWindowMs": 400}}, {"id": "hook2", "name": "神経研ぎ", "rarity": "レア", "effects": {"hookWindowMs": 900}}, {"id": "shake1", "name": "シェイク名人", "rarity": "コモン", "effects": {"shakeMult": 1.8}}, {"id": "shake2", "name": "渦巻きシェイク", "rarity": "レア", "effects": {"shakeMult": 3}}, {"id": "bait1", "name": "餌節約", "rarity": "コモン", "effects": {"baitSave": 0.3}}, {"id": "bait2", "name": "餌の錬金", "rarity": "レア", "effects": {"baitSave": 0.6}}, {"id": "heavy1", "name": "重量無効", "rarity": "エピック", "effects": {"heavyIgnore": 1}}, {"id": "twin1", "name": "双子の糸", "rarity": "レジェンダリー", "effects": {"luck": 15, "mutationMult": 1.8}}, {"id": "dragon1", "name": "竜神の祝福", "rarity": "ミシック", "effects": {"luck": 30, "lure": 25, "control": 15, "resilience": 20, "priceMult": 1.3, "xpMult": 1.5, "stoneMult": 3}}];
+const enchantById = (id) => ENCHANTS.find((e) => e.id === id) || null;
+// 段階（1〜3）で効果を拡大する。倍率系は「1からの差分」を拡大する
+function enchantEffects(def, tier) {
+const tm = [0, 1, 1.7, 2.5][Math.max(1, Math.min(3, Math.floor(tier) || 1))];
+const out = { };
+for (const [k, v] of Object.entries(def.effects)) {
+out[k] = k.endsWith('Mult')? 1 + (v - 1) * tm: v * tm;
+}
+if (out.startProgress) out.startProgress = Math.min(45, out.startProgress);
+if (out.baitSave) out.baitSave = Math.min(0.85, out.baitSave);
+if (out.fishSpeedMult) out.fishSpeedMult = Math.max(0.45, out.fishSpeedMult);
+if (out.decayMult) out.decayMult = Math.max(0.35, out.decayMult);
+if (out.hookWindowMs) out.hookWindowMs = Math.min(2500, out.hookWindowMs);
+return out;
+}
+function rollEnchant() {
+const total = ENCHANTS.reduce(
+(sum, e) => sum + (ENCHANT_RARITY_WEIGHT[e.rarity] || 1), 0);
+let r = Math.random() * total;
+let def = ENCHANTS[0];
+for (const e of ENCHANTS) {
+r -= ENCHANT_RARITY_WEIGHT[e.rarity] || 1;
+if (r <= 0) { def = e; break;}
+}
+const tr = Math.random();
+const tier = tr < 0.55? 1: tr < 0.85? 2: 3;
+return { def, tier };
+}
+// クライアント申告のエンチャント参照をカタログで検証する（不正なら無効）
+function sanitizeEnchantRef(raw) {
+if (!raw || typeof raw!== 'object' || Array.isArray(raw)) return null;
+const def = enchantById(raw.id);
+if (!def) return null;
+const tier = Math.max(1, Math.min(3, Math.floor(Number(raw.tier)) || 1));
+return {
+id: def.id, tier, def,
+effects: enchantEffects(def, tier),
+glow: Math.min(10, (ENCHANT_RARITY_RANK[def.rarity] || 1) + tier - 1),
+ };
+}
+const validEnchantLevel = (v) => {
+const n = Math.floor(Number(v));
+return Number.isFinite(n)? Math.max(0, Math.min(10, n)): 0;
+ };
 
 const players = new Map(); // id -> player
 // 別端末入室で切断した旧プレイヤーの記録（id -> {token, message, expiresAt}）。
@@ -1001,6 +1260,13 @@ function publicPlayer(p) {
     rotY: p.rotY, moving: !!p.moving, running: !!p.running,
     state: p.state, bobber: p.bobber || null,
     rodId: p.rodId || 'wood', level: p.level || 1,
+    enchantLevel: p.enchantLevel || 0,
+    holding: p.holding ? {
+      name: p.holding.fish.name, rarity: p.holding.fish.rarity,
+      mutation: p.holding.fish.mutation || p.holding.fish.variant,
+      size: p.holding.fish.size, color: p.holding.fish.color,
+      model: p.holding.fish.model,
+    } : null,
     boatId: p.boatId || null,
     island: hit ? hit.island.id : null,
     // 操縦中の船（運転手のみ）。同乗者は riding に運転手IDが入る
@@ -1165,7 +1431,7 @@ function scheduleBite(p) {
     broadcast('state', publicPlayer(p));
     p.escapeTimer = setTimeout(() => {
       if (p.state === 'bite' && players.has(p.id)) escape(p, 'late');
-    }, HOOK_WINDOW_MS + HOOK_GRACE_MS);
+    }, HOOK_WINDOW_MS + (p.hookWindowMs || 0) + HOOK_GRACE_MS);
   }, delay);
 }
 
@@ -2368,7 +2634,8 @@ function validateSaveData(v) {
   for (const key of ['ownedRods', 'ownedBoats', 'bag']) {
     if (v[key] !== undefined && !Array.isArray(v[key])) return false;
   }
-  for (const key of ['baitStock', 'book']) {
+  if (v.stones !== undefined && !Number.isFinite(v.stones)) return false;
+  for (const key of ['baitStock', 'book', 'enchants']) {
     if (v[key] !== undefined
       && (!v[key] || typeof v[key] !== 'object' || Array.isArray(v[key]))) return false;
   }
@@ -3108,6 +3375,7 @@ const server = http.createServer(async (req, res) => {
         name, color, x, z, rotY, moving: false, running: false,
         state: 'idle', fish: null, bobber: null,
         rodId: validRodId(body.rodId), level: joinLevel, shakeCount: 0,
+        enchantLevel: validEnchantLevel(body.enchantLevel),
         boatId: validBoatId(body.boatId), boat: null, riding: null, spectator: false,
         biteAt: 0, hookAt: 0, sse: null, lastSeen: Date.now(),
         lastMoveAt: Date.now(), rate: {},
@@ -3165,6 +3433,7 @@ const server = http.createServer(async (req, res) => {
           if (!p.spectator) {
             maybeSavePlayerPosition(p, true); // 飛行前の通常位置を保存
             p.spectator = true;
+            p.holding = null;
             p.moving = false;
             p.running = false;
             // 他者からは退室したように見せる（通知は出さない）
@@ -3223,6 +3492,11 @@ const server = http.createServer(async (req, res) => {
         if (body.rodId !== undefined) p.rodId = validRodId(body.rodId);
         if (body.level !== undefined) p.level = validLevel(body.level);
         if (body.boatId !== undefined) p.boatId = validBoatId(body.boatId);
+        if (body.enchantLevel !== undefined) p.enchantLevel = validEnchantLevel(body.enchantLevel);
+        if (body.bagCount !== undefined) {
+          const n = Math.floor(Number(body.bagCount));
+          if (Number.isFinite(n)) p.bagCount = Math.max(0, Math.min(BAG_MAX, n));
+        }
         p.moving = body.moving === true;
         p.running = body.running === true && p.moving;
         p.lastMoveAt = now;
@@ -3230,6 +3504,7 @@ const server = http.createServer(async (req, res) => {
           id: p.id, x: p.x, z: p.z,
           y: Math.round(terrainHeightAt(p.x, p.z) * 100) / 100, rotY: p.rotY,
           moving: p.moving, running: p.running, rodId: p.rodId, level: p.level,
+          enchantLevel: p.enchantLevel || 0,
           boatId: p.boatId, boat: null, riding: null,
         });
         return sendJson(res, 200, {
@@ -3289,6 +3564,7 @@ const server = http.createServer(async (req, res) => {
         if (!isSea(spot.x, spot.z)) {
           return sendJson(res, 409, { ok: false, error: '船を出す場所がない' });
         }
+        p.holding = null;
         p.boatId = boatId;
         p.boat = {
           boatId, x: spot.x, z: spot.z,
@@ -3394,6 +3670,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (!rateOk(p, 'boat_board', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
         driver.boat.passengers.push(p.id);
+        p.holding = null;
         p.riding = driver.id;
         p.moving = false; p.running = false;
         p.lastMoveAt = Date.now();
@@ -3436,8 +3713,16 @@ const server = http.createServer(async (req, res) => {
         if (body.rodId !== undefined) p.rodId = validRodId(body.rodId);
         if (body.level !== undefined) p.level = validLevel(body.level);
         if (body.boatId !== undefined) p.boatId = validBoatId(body.boatId);
+        if (body.enchantLevel !== undefined) p.enchantLevel = validEnchantLevel(body.enchantLevel);
+        if (body.bagCount !== undefined) {
+          const n = Math.floor(Number(body.bagCount));
+          if (Number.isFinite(n)) p.bagCount = Math.max(0, Math.min(BAG_MAX, n));
+        }
         broadcast('state', publicPlayer(p));
-        return sendJson(res, 200, { ok: true, rodId: p.rodId, level: p.level, boatId: p.boatId });
+        return sendJson(res, 200, {
+          ok: true, rodId: p.rodId, level: p.level, boatId: p.boatId,
+          enchantLevel: p.enchantLevel || 0,
+        });
       }
 
       if (type === 'cast') {
@@ -3450,18 +3735,15 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 409, { ok: false, error: '水辺へ行こう' });
         }
         const castIsland = castHit.island;
-        // 島ごとの必要レベル：足りないと全く釣れない（移動と商人は可）。
-        // 判定はサーバーが把握するレベル（入室時にセーブから種付けし、
-        // profile同期・セーブ保存で更新）で行い、キャスト申告では上げない。
-        if ((p.level || 1) < (castIsland.requiredLevel || 1)) {
-          return sendJson(res, 409, {
-            ok: false,
-            error: `${castIsland.name}ではLv${castIsland.requiredLevel}から釣れるよ`,
-            requiredLevel: castIsland.requiredLevel,
-            level: p.level || 1,
-            island: castIsland.id,
-          });
+        if (castIsland.id === DEEP_ISLAND.id) {
+          return sendJson(res, 409, { ok: false, error: 'ここでは釣れないよ' });
         }
+        // 島ごとの必要レベル：足りなくてもキャストはできるが、リールゲージが
+        // 全く増えずすぐ減る（実質釣れない）。判定はサーバーが把握するレベル
+        // （入室時にセーブから種付けし、profile同期・セーブ保存で更新）で行い、
+        // キャスト申告では上げない。改変クライアントが成功を申告しても、
+        // reel_result 側でレベル不足の釣果は出さない。
+        const underLevel = (p.level || 1) < (castIsland.requiredLevel || 1);
         // 竿・餌・パワー・向きはカタログ等で検証（不正IDは初期竿／餌なし）
         const rodId = validRodId(body.rodId);
         const baitId = validBaitId(body.baitId);
@@ -3478,11 +3760,20 @@ const server = http.createServer(async (req, res) => {
           });
         }
         if (!rateOk(p, 'cast', 800)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        p.holding = null; // 釣り始めると手に持つのをやめる
         p.rodId = rodId;
         p.castRod = rod;
-        p.castResilience = rod.resilience + bait.resilience;
-        const luck = rod.luck + bait.luck + (power >= 75 ? 10 : 0); // 遠投ボーナス
-        const lure = rod.lure + bait.lure;
+        p.castUnderLevel = underLevel;
+         const enchRef = sanitizeEnchantRef(body.enchant);
+const ench = enchRef? enchRef.effects: { };
+p.castEnchant = ench;
+p.enchantLevel = enchRef? enchRef.glow: 0;
+p.hookWindowMs = ench.hookWindowMs || 0;
+p.castControl = rod.control + (ench.control || 0);
+p.castResilience = rod.resilience + bait.resilience + (ench.resilience || 0);
+const luck = rod.luck + bait.luck + (ench.luck || 0)
++ (power >= 75? 10: 0); // 遠投ボーナス
+const lure = rod.lure + bait.lure + (ench.lure || 0);
         // ウキの方向を向く（池でも海でも）
         p.rotY = Math.round(normalizeAngle(
           Math.atan2(-(castTarget.x - p.x), -(castTarget.z - p.z))) * 1000) / 1000;
@@ -3494,7 +3785,9 @@ const server = http.createServer(async (req, res) => {
         p.adminNextFish = null;
         p.fish = (fixed && fixed.fish)
           ? fixed.fish
-          : drawFish(luck, castIsland.id, castTarget.kind); // 秘匿抽選
+          : drawFish(luck, castIsland.id, castTarget.kind, {
+mutationMult: ench.mutationMult, sizeBias: ench.sizeBias,
+}); // 秘匿抽選
         p.state = 'waiting';
         p.shakeCount = 0;
         p.bobber = {
@@ -3509,6 +3802,8 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, {
           ok: true, bobber: p.bobber, rodId, baitId, power,
           biteInMs: delay, island: castIsland.id, water: castTarget.kind,
+          underLevel, requiredLevel: castIsland.requiredLevel || 1,
+          level: p.level || 1,
         });
       }
 
@@ -3520,7 +3815,8 @@ const server = http.createServer(async (req, res) => {
         }
         p.shakeCount += 1;
         const now = Date.now();
-        const want = 500 + Math.random() * 500; // 0.5〜1.0秒前倒し
+         const want = (500 + Math.random() * 500)
+* ((p.castEnchant && p.castEnchant.shakeMult) || 1); // 前倒し（エンチャントで増幅）
         // 即時アタリにはならないよう、最低400msは残す
         const newBiteAt = Math.max(now + 400, p.biteAt - want);
         const reducedMs = Math.max(0, p.biteAt - newBiteAt);
@@ -3539,7 +3835,7 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 200, { ok: true, hooked: false, reason: 'early' });
         }
         if (p.state !== 'bite') return sendJson(res, 409, { ok: false, error: 'no bite' });
-        if (Date.now() > p.biteAt + HOOK_WINDOW_MS + HOOK_GRACE_MS) {
+         if (Date.now() > p.biteAt + HOOK_WINDOW_MS + (p.hookWindowMs || 0) + HOOK_GRACE_MS) {
           escape(p, 'late');
           return sendJson(res, 200, { ok: true, hooked: false, reason: 'late' });
         }
@@ -3550,15 +3846,23 @@ const server = http.createServer(async (req, res) => {
           if (p.state === 'reeling' && players.has(p.id)) escape(p, 'timeout');
         }, MAX_REEL_MS);
         broadcast('state', publicPlayer(p));
-        const rod = p.castRod || RODS.wood;
-        return sendJson(res, 200, {
-          ok: true, hooked: true,
-          power: fishPower(p.fish), minReelMs: minReelMs(p.fish),
-          tier: RARITY_TIER[p.fish.rarity] ?? 0,
-          heavy: p.fish.weightKg > rod.maxKg,
-          control: rod.control,
-          resilience: p.castResilience || rod.resilience,
-        });
+         const rod = p.castRod || RODS.wood;
+const ench = p.castEnchant || { };
+return sendJson(res, 200, {
+ok: true, hooked: true,
+power: fishPower(p.fish), minReelMs: minReelMs(p.fish),
+tier: RARITY_TIER[p.fish.rarity]?? 0,
+heavy: p.fish.weightKg > rod.maxKg * (1 + (ench.maxKgPct || 0)),
+control: p.castControl?? rod.control,
+resilience: p.castResilience || rod.resilience,
+underLevel:!!p.castUnderLevel,
+startProgress: ench.startProgress || 0,
+gainMult: ench.gainMult || 1,
+decayMult: ench.decayMult || 1,
+fishSpeedMult: ench.fishSpeedMult || 1,
+fatigueSec: ench.fatigueSec || 0,
+heavyIgnore:!!ench.heavyIgnore,
+});
       }
 
       if (type === 'reel_result') {
@@ -3566,6 +3870,12 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 409, { ok: false, error: 'not reeling' });
         }
         const elapsed = Date.now() - p.hookAt;
+        if (body.success && p.castUnderLevel) {
+          // レベル不足の島ではゲージが増えない仕様。改変クライアントが
+          // 成功を申告しても釣果は出さない（逃げ扱い）。
+          escape(p, 'underlevel');
+          return sendJson(res, 200, { ok: true, caught: false, reason: 'underlevel' });
+        }
         if (body.success) {
           if (elapsed < minReelMs(p.fish) * 0.85) {
             return sendJson(res, 400, { ok: false, error: 'too fast' });
@@ -3574,8 +3884,11 @@ const server = http.createServer(async (req, res) => {
             escape(p, 'timeout');
             return sendJson(res, 200, { ok: true, caught: false, reason: 'timeout' });
           }
-          const fish = p.fish;
-          // コイン統一: ログイン中は釣果をサーバーバッグへ記録する
+           const fish = p.fish;
+const ench = p.castEnchant || { };
+if (ench.priceMult) fish.price = Math.max(1, Math.round(fish.price * ench.priceMult));
+if (ench.xpMult) fish.xp = Math.round(fish.xp * ench.xpMult);
+// コイン統一: ログイン中は釣果をサーバーバッグへ記録する
           // （売却はこの記録がある魚だけ）。満杯なら逃がす。
           // bagged=null はゲスト／財布未使用（クライアントのローカルバッグ）。
           fish.bagged = null;
@@ -3594,6 +3907,9 @@ const server = http.createServer(async (req, res) => {
               }
             }
           }
+          // エンチャント石（0.5%。海・池・全島共通、魚とは別枠）
+           fish.enchantStone = Math.random()
+< Math.min(1, STONE_RATE * (ench.stoneMult || 1));
           const entry = {
             id: p.id, name: p.name, color: p.color, fish,
             at: Date.now(),
@@ -3607,6 +3923,221 @@ const server = http.createServer(async (req, res) => {
         }
         escape(p, body.reason === 'break' ? 'break' : 'escaped');
         return sendJson(res, 200, { ok: true, caught: false });
+      }
+
+      // 渦に潜る（隠し要素。船で渦の近くにいるときだけ。同乗者も一緒に潜る）
+      if (type === 'dive') {
+        if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は潜れない' });
+        if (p.state !== 'idle' || (!p.boat && !p.riding)) {
+          return sendJson(res, 409, { ok: false, error: 'いまは潜れない' });
+        }
+        const driver = p.boat ? p : players.get(p.riding);
+        if (!driver || !driver.boat) {
+          return sendJson(res, 409, { ok: false, error: 'いまは潜れない' });
+        }
+        if (Math.hypot(driver.boat.x - WHIRLPOOL.x, driver.boat.z - WHIRLPOOL.z) > WHIRLPOOL.r) {
+          return sendJson(res, 409, { ok: false, error: 'いまは潜れない' });
+        }
+        if (!rateOk(p, 'dive', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        const occupants = [driver, ...driver.boat.passengers
+          .map((id) => players.get(id)).filter(Boolean)];
+        driver.boat = null;
+        occupants.forEach((q, i) => {
+          q.holding = null;
+          q.boat = null;
+          q.riding = null;
+          q.x = DEEP_SPAWN.x + (i - (occupants.length - 1) / 2) * 1.6;
+          q.z = DEEP_SPAWN.z;
+          q.rotY = 0;
+          q.moving = false; q.running = false;
+          q.lastMoveAt = Date.now();
+          maybeSavePlayerPosition(q, true);
+          broadcast('state', publicPlayer(q));
+          if (q.id !== p.id) sendTo(q, 'dived', { x: q.x, z: q.z });
+        });
+        return sendJson(res, 200, { ok: true, x: p.x, z: p.z, rotY: p.rotY });
+      }
+
+      // 水中から浮上する（船を持っていれば渦の上に船を出し、無ければ桟橋へ）
+      if (type === 'surface') {
+        if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は使えない' });
+        if (p.state !== 'idle' || p.boat || p.riding || !inDeepZone(p.x, p.z)) {
+          return sendJson(res, 409, { ok: false, error: 'いまは浮上できない' });
+        }
+        if (!rateOk(p, 'surface', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        const boatId = validBoatId(body.boatId);
+        if (boatId) {
+          let spot = { x: WHIRLPOOL.x, z: WHIRLPOOL.z };
+          for (let i = 0; i < 12; i++) {
+            const clash = [...players.values()].some((q) => q.boat
+              && Math.hypot(q.boat.x - spot.x, q.boat.z - spot.z) < 3.2);
+            if (!clash && isSea(spot.x, spot.z)) break;
+            spot = { x: spot.x + 2.4, z: spot.z - 2.4 };
+          }
+          p.boatId = boatId;
+          p.boat = {
+            boatId, x: spot.x, z: spot.z,
+            rotY: Math.round(normalizeAngle(-Math.PI / 2) * 1000) / 1000,
+            passengers: [],
+          };
+          p.x = spot.x; p.z = spot.z; p.rotY = p.boat.rotY;
+          p.moving = false; p.running = false;
+          p.lastMoveAt = Date.now();
+          maybeSavePlayerPosition(p, true);
+          broadcast('state', publicPlayer(p));
+          return sendJson(res, 200, {
+            ok: true, boatId, x: spot.x, z: spot.z, rotY: p.boat.rotY,
+            speed: BOATS[boatId].speed,
+          });
+        }
+        const home = islandById('home');
+        const spot = disembarkPoint(home);
+        p.x = spot.x; p.z = spot.z; p.rotY = 0;
+        p.moving = false; p.running = false;
+        p.lastMoveAt = Date.now();
+        maybeSavePlayerPosition(p, true);
+        broadcast('state', publicPlayer(p));
+        return sendJson(res, 200, { ok: true, island: 'home', x: p.x, z: p.z, rotY: 0 });
+      }
+
+      // 竿のエンチャント（水中ゾーンの祭壇の近くで、石1個消費はクライアント側。
+      // 石・竿・現在の段階はセーブ保存のため、ここでは場所と上限だけ検証する）
+      if (type === 'enchant') {
+        if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は使えない' });
+        if (p.state !== 'idle' || p.boat || p.riding
+            || !inDeepZone(p.x, p.z)
+            || Math.hypot(p.x - DEEP_ALTAR.x, p.z - DEEP_ALTAR.z) > 5.5) {
+          return sendJson(res, 409, { ok: false, error: 'ここではできない' });
+        }
+         const rodId = validRodId(body.rodId);
+if (!rateOk(p, 'enchant', 800)) return sendJson(res, 429, { ok: false, error: 'too fast'});
+// 毎回リセット方式：45種からランダムに1種（段階I〜III）が付く。
+// 前のエンチャントは消える。竿ごとに個別保持（保存はクライアント）。
+const { def, tier} = rollEnchant();
+const glow = Math.min(10, (ENCHANT_RARITY_RANK[def.rarity] || 1) + tier - 1);
+if (rodId === p.rodId) p.enchantLevel = glow;
+broadcast('state', publicPlayer(p));
+return sendJson(res, 200, {
+ok: true, rodId,
+enchant: { id: def.id, tier},
+def: { id: def.id, name: def.name, rarity: def.rarity},
+effects: enchantEffects(def, tier),
+glow,
+});
+      }
+
+      // 魚を手に持つ（バッグの魚を選ぶ。魚自体はバッグに残り、あげた時点で移管）
+      if (type === 'hold_fish') {
+        if (p.spectator || p.state !== 'idle' || p.boat || p.riding) {
+          return sendJson(res, 409, { ok: false, error: 'いまは手に持てない' });
+        }
+        if (!rateOk(p, 'hold', 300)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        const store = p.discordId ? walletStore(authConfig()) : null;
+        if (store && !(typeof body.fishId === 'string' && body.fishId)) {
+          // ログイン中はサーバーバッグの記録がある魚だけ持てる
+          // （魚オブジェクト申告を許すと、あげたときに魚が複製できてしまう）
+          return sendJson(res, 409, { ok: false, error: 'その魚はバッグにいないよ' });
+        }
+        if (store) {
+          const bag = await store.listBag(p.discordId);
+          const rec = bag.find((r) => r.id === body.fishId);
+          if (!rec) {
+            return sendJson(res, 409, { ok: false, error: 'その魚はバッグにいないよ' });
+          }
+          p.holding = { bagId: rec.id, fish: rec.fish };
+        } else {
+          // ゲスト（ローカルバッグ）: 魚名をカタログで検証して表示用に保持
+          const raw = (body.fish && typeof body.fish === 'object') ? body.fish : {};
+          const def = allFishDefs().find((f) => f.name === raw.name);
+          if (!def) return sendJson(res, 400, { ok: false, error: 'その魚は持てないよ' });
+          const variant = VARIANTS.find((v) => v[0] === (raw.mutation || raw.variant))
+            || VARIANTS[0];
+          const size = Math.max(def.minCm,
+            Math.min(def.maxCm, Math.floor(Number(raw.size)) || def.minCm));
+          const fish = makeFish(def, variant, size);
+          // ゲストの売却額はローカル計算のため、申告価格を上限内で引き継ぐ
+          const claimed = Math.floor(Number(raw.price));
+          if (Number.isFinite(claimed) && claimed > 0) {
+            fish.price = Math.min(claimed, 200000);
+          }
+          p.holding = { bagId: null, fish };
+        }
+        broadcast('state', publicPlayer(p));
+        return sendJson(res, 200, { ok: true, holding: publicPlayer(p).holding });
+      }
+
+      if (type === 'unhold_fish') {
+        p.holding = null;
+        broadcast('state', publicPlayer(p));
+        return sendJson(res, 200, { ok: true, holding: null });
+      }
+
+      // 手に持った魚を近くのプレイヤーへあげる（サーバーバッグ間は記録を移管）
+      if (type === 'give_fish') {
+        if (p.spectator || p.state !== 'idle' || p.boat || p.riding || !p.holding) {
+          return sendJson(res, 409, { ok: false, error: 'いまはあげられない' });
+        }
+        const target = players.get(body.toId);
+        if (!target || target.id === p.id || target.spectator
+            || target.state !== 'idle' || target.boat || target.riding) {
+          return sendJson(res, 409, { ok: false, error: 'その人にはいまあげられない' });
+        }
+        if (Math.hypot(p.x - target.x, p.z - target.z) > 4.5) {
+          return sendJson(res, 409, { ok: false, error: 'もっと近づいてあげよう' });
+        }
+        if (!rateOk(p, 'give', 800)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        const fish = { ...p.holding.fish };
+        delete fish.bagged; delete fish.bagCount; delete fish.bagId;
+        delete fish.enchantStone;
+        const store = walletStore(authConfig());
+        const giverStore = (store && p.discordId && p.holding.bagId) ? store : null;
+        const targetStore = (store && target.discordId) ? store : null;
+        if (targetStore && p.discordId && !p.holding.bagId) {
+          // 裏付けのない手持ちをサーバーバッグへ入れると複製になる
+          return sendJson(res, 409, { ok: false, error: 'その魚はあげられないよ' });
+        }
+        const doTransfer = async () => {
+          if (giverStore) {
+            const bag = await giverStore.listBag(p.discordId);
+            if (!bag.some((r) => r.id === p.holding.bagId)) {
+              return { status: 409, error: 'その魚はもうバッグにいないよ' };
+            }
+          }
+          if (targetStore) {
+            const rec = await targetStore.addBag(target.discordId, fish);
+            if (!rec) return { status: 409, error: `${target.name}のバッグが満杯だよ` };
+          } else if ((target.bagCount || 0) >= BAG_MAX) {
+            return { status: 409, error: `${target.name}のバッグが満杯だよ` };
+          }
+          if (giverStore) await giverStore.markSold(p.discordId, [p.holding.bagId]);
+          return { status: 200 };
+        };
+        let result;
+        if (giverStore && targetStore && p.discordId !== target.discordId) {
+          const [first, second] = [p.discordId, target.discordId].sort();
+          result = await withWalletLock(first,
+            () => withWalletLock(second, doTransfer));
+        } else if (giverStore || targetStore) {
+          result = await withWalletLock(
+            giverStore ? p.discordId : target.discordId, doTransfer);
+        } else {
+          result = await doTransfer();
+        }
+        if (result.status !== 200) {
+          return sendJson(res, result.status, { ok: false, error: result.error });
+        }
+        p.holding = null;
+        if (Number.isFinite(target.bagCount)) {
+          target.bagCount = Math.min(BAG_MAX, target.bagCount + 1);
+        }
+        sendTo(target, 'fish_gift', {
+          fromId: p.id, fromName: p.name, fish,
+        });
+        broadcast('state', publicPlayer(p));
+        broadcast('state', publicPlayer(target));
+        return sendJson(res, 200, {
+          ok: true, fish, toId: target.id, toName: target.name,
+        });
       }
 
       if (type === 'chat') {
@@ -3657,6 +4188,8 @@ module.exports = {
   terrainHeightLocal, terrainHeightAt, terrainGradientAt, plazaPoint,
   waterAt, findCastTarget, inPond, POND_LOCAL, PLAZA_LOCAL, WALK_LOCAL,
   validateSavedPosition, POND_WATER_Y,
+  DEEP_ISLAND, WHIRLPOOL, DEEP_ALTAR, inDeepZone,
+  STONE_RATE, ENCHANTS, rollEnchant, enchantEffects, sanitizeEnchantRef,
   get OBSTACLES() { return OBSTACLES; },
   authConfig, signSession, verifySession, validateSaveData,
   walletSell, walletBuy, walletInit, walletView, memoryStore, BAG_MAX,
