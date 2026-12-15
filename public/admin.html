@@ -774,8 +774,20 @@ $('#inspector').addEventListener('input', (e) => {
 // ---- Sceneプレビュー（Three.js・簡易再現） ----
 const POND_LOCAL = { x: -19, z: 33, rx: 7.5, rz: 5 };
 function terrainHeightLocal(lx, lz) {
-  // ゲーム本体（public/index.html）と同じ地形の高さ関数
+  // ゲーム本体（public/index.html）と同じ地形の高さ関数。
+  // 地形（x±30 / z5..42）の外側は崖スカートの斜面に沿って落とす。
+  // プレビューに柵は無く、本体と同じく海岸のどこからでも上陸できる見た目。
   if (lz < 5) return 0;
+  const cx = Math.max(-30, Math.min(30, lx));
+  const cz = Math.max(5, Math.min(42, lz));
+  const outside = Math.max(Math.abs(lx - cx), Math.abs(lz - cz));
+  if (outside > 0) {
+    const edgeH = terrainHeightLocal(cx, cz);
+    const t = Math.min(1, outside / 4.6);
+    const s = t * t * (3 - 2 * t);
+    const skirtY = (1.09 + edgeH) + (-2.8 - (1.09 + edgeH)) * s;
+    return Math.max(-0.06, skirtY - 1.09);
+  }
   const bumps = [
     [24, 29, 5.0, 11], [-25, 13, 3.0, 9], [25, 13, 2.7, 9],
     [0, 41, 3.6, 14], [14, 37, 3.2, 10], [-28, 41, 8.0, 5],

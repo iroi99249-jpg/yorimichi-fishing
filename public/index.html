@@ -302,9 +302,118 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   #cloudstatus:empty { display: none; }
   #coinstatus { font-size: 11.5px; font-weight: 800; opacity: .9; margin-top: 3px; }
   #coinstatus:empty { display: none; }
-  #booklist { text-align: left; font-size: 14px; line-height: 1.9; }
-  #booklist .row { display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.2); }
-  #booklist .undiscovered { opacity: .45; }
+  /* 図鑑：横レイアウトのパネル＋島タブ＋進捗バー＋魚カードグリッド */
+  #bookoverlay .panel.wide { width: min(880px, 97vw); max-width: min(880px, 97vw); }
+  #booksummary { margin-bottom: 10px; }
+  .bookprogress {
+    height: 10px; border-radius: 999px; overflow: hidden;
+    background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.18);
+  }
+  .bookprogress > div {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #55D6F5, #8CE99A);
+    transition: width .3s;
+  }
+  .booksummarytext {
+    display: flex; justify-content: space-between; gap: 10px;
+    font-size: 13.5px; font-weight: 900; margin-bottom: 5px;
+  }
+  .booksummarytext .pct { color: #55D6F5; }
+  #booktabs {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;
+    margin-bottom: 8px; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  #booktabs::-webkit-scrollbar { display: none; }
+  #booktabs button {
+    flex: 0 0 auto; cursor: pointer; font-family: inherit; color: #fff;
+    background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.25);
+    border-radius: 999px; padding: 8px 13px; font-size: 13.5px; font-weight: 900;
+    white-space: nowrap;
+  }
+  #booktabs button.sel {
+    background: #55D6F5; color: #0b2b38; border-color: #bdefff;
+    box-shadow: 0 4px 14px rgba(85,214,245,0.4);
+  }
+  #booktabs button .cnt { opacity: .75; font-size: 11.5px; margin-left: 4px; }
+  .bookcontrols {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 6px;
+  }
+  #booksearch {
+    flex: 1 1 160px; min-width: 0; padding: 10px 13px; font-size: 16px;
+    border-radius: 999px; border: 2px solid rgba(85,214,245,0.55);
+    background: rgba(255,255,255,0.95); color: #14202b;
+    font-family: inherit; font-weight: 700;
+    user-select: text; -webkit-user-select: text;
+  }
+  #bookrarity {
+    flex: 0 1 auto; padding: 10px 8px; font-size: 14px; font-weight: 800;
+    border-radius: 999px; border: 2px solid rgba(255,255,255,0.3);
+    background: rgba(10,14,20,0.72); color: #fff; font-family: inherit;
+  }
+  .bookfilter { display: flex; gap: 4px; flex: 0 0 auto; }
+  .bookfilter button {
+    cursor: pointer; font-family: inherit; color: #fff;
+    background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.25);
+    border-radius: 999px; padding: 8px 11px; font-size: 12.5px; font-weight: 900;
+    white-space: nowrap;
+  }
+  .bookfilter button.sel { background: #55D6F5; color: #0b2b38; border-color: #bdefff; }
+  #booklist { text-align: left; }
+  #booklist .bookhead {
+    display: flex; align-items: center; gap: 10px;
+    font-weight: 900; font-size: 15px; margin: 16px 0 8px; color: #FFD166;
+  }
+  #booklist .bookhead:first-child { margin-top: 6px; }
+  #booklist .bookhead .bookprogress { flex: 1; height: 8px; }
+  #booklist .bookhead .cnt { color: #fff; font-size: 12.5px; white-space: nowrap; }
+  #booklist .bookpool {
+    font-size: 13px; font-weight: 900; opacity: .92; margin: 10px 0 6px;
+  }
+  .bookgrid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 8px;
+  }
+  .bookcard {
+    display: flex; gap: 10px; align-items: center; min-width: 0;
+    background: rgba(255,255,255,0.07);
+    border: 2px solid rgba(255,255,255,0.2); border-radius: 14px;
+    padding: 10px;
+  }
+  .bookcard .fishicon {
+    flex: 0 0 52px; width: 52px; height: 52px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 29px; line-height: 1;
+    background: rgba(85,214,245,0.18);
+    border: 2px solid rgba(255,255,255,0.25);
+  }
+  .bookcard.undiscovered { opacity: .72; }
+  .bookcard.undiscovered .fishicon {
+    background: rgba(10,14,20,0.55); border-color: rgba(255,255,255,0.14);
+  }
+  .bookcard.undiscovered .fishicon span {
+    filter: grayscale(1) brightness(0.22); opacity: .85;
+  }
+  .bookcard .info { min-width: 0; flex: 1; }
+  .bookcard .name {
+    font-size: 14.5px; font-weight: 900; line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .bookcard .raritychip {
+    display: inline-block; font-size: 10.5px; font-weight: 900;
+    border: 1.5px solid; border-radius: 999px; padding: 1px 7px; margin-bottom: 3px;
+    line-height: 1.5;
+  }
+  .bookcard .meta { font-size: 11.5px; opacity: .92; line-height: 1.55; font-weight: 700; }
+  .bookempty {
+    text-align: center; opacity: .85; font-weight: 800; font-size: 14px;
+    padding: 26px 10px;
+  }
+  @media (max-width: 560px) {
+    .bookgrid { grid-template-columns: 1fr 1fr; }
+    .bookcard { padding: 8px; gap: 8px; }
+    .bookcard .fishicon { flex-basis: 44px; width: 44px; height: 44px; font-size: 25px; }
+    .bookcard .name { font-size: 13.5px; }
+  }
   .closebtn { margin-top: 14px; }
   #loaderror { color: #FFB3C1; font-weight: 700; }
   /* 音設定パネル */
@@ -450,10 +559,6 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     border-radius: 999px; padding: 9px 6px; font-size: 13.5px; font-weight: 900;
   }
   .boatpick button.sel { background: #55D6F5; color: #0b2b38; border-color: #bdefff; }
-  #booklist .bookhead {
-    font-weight: 900; font-size: 15px; margin: 14px 0 4px; color: #FFD166;
-  }
-  #booklist .bookhead:first-child { margin-top: 0; }
   /* レベルアップ演出 */
   #levelup {
     position: fixed; left: 50%; top: 38%; transform: translate(-50%,-50%) scale(.8);
@@ -686,8 +791,28 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 </div>
 
 <div class="overlay hidden" id="bookoverlay">
-  <div class="panel glass">
+  <div class="panel glass wide">
     <h2>🎣 釣り図鑑</h2>
+    <div id="booksummary"></div>
+    <div id="booktabs"></div>
+    <div class="bookcontrols">
+      <input id="booksearch" type="search" placeholder="🔍 魚の名前で検索" autocomplete="off">
+      <select id="bookrarity" aria-label="レアリティで絞り込み">
+        <option value="all">レアリティ：全部</option>
+        <option value="コモン">コモン</option>
+        <option value="アンコモン">アンコモン</option>
+        <option value="レア">レア</option>
+        <option value="エピック">エピック</option>
+        <option value="レジェンダリー">レジェンダリー</option>
+        <option value="ミシック">ミシック</option>
+        <option value="シークレット">シークレット</option>
+      </select>
+      <div class="bookfilter" id="bookfilter">
+        <button data-bookfilter="all" class="sel">全部</button>
+        <button data-bookfilter="found">発見済み</button>
+        <button data-bookfilter="missing">未発見</button>
+      </div>
+    </div>
     <div id="booklist"></div>
     <button class="bigbtn closebtn" data-close="bookoverlay">閉じる</button>
   </div>
@@ -736,7 +861,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     3. 「！」が出たらすぐ合わせる（早すぎ・遅すぎは逃げられる）<br>
     4. <b>リールバー</b>：長押しで白バーが右、離すと左。魚アイコンに重ね続けると進捗が溜まり、外れると減る</p>
     <p>釣った魚はバッグ（40匹まで）に入る。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
-    <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から船を出して<b>自分で操縦</b>できる。PCはW/S（前進・後退）とA/D（旋回）、矢印キーでもOK。スマホは左下スティック（上が前進、左右で旋回）。安い船は遅く、高い船は速い。島の陸地には乗り上げられないので、島の近くまで寄せれば、船着き場じゃなくても「降りる」ボタンで下船できるよ。操縦中はコンパスに島のアイコンが出るよ。<b>他の人の船に同乗</b>もできる（船着き場の近くで「○○の船に乗る」。運転手＋3人まで）。船の上では釣りと買い物はできない。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜）。レベルが足りない島では全く釣れないけど、移動と商人の利用はできるよ。新しい島や魚がプレイ中に追加されることもある。</p>
+    <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から船を出して<b>自分で操縦</b>できる。PCはW/S（前進・後退）とA/D（旋回）、矢印キーでもOK。スマホは左下スティック（上が前進、左右で旋回）。安い船は遅く、高い船は速い。島の陸地には乗り上げられないので、島の近くまで寄せれば、船着き場じゃなくても海岸のどこからでも「降りる」ボタンで下船できるよ。島に柵は無く、海岸の砂地を歩いて一周できる（崖は滑り降りられるけど登れない場所もあるよ）。操縦中はコンパスに島のアイコンが出るよ。<b>他の人の船に同乗</b>もできる（船着き場の近くで「○○の船に乗る」。運転手＋3人まで）。船の上では釣りと買い物はできない。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜）。レベルが足りない島では全く釣れないけど、移動と商人の利用はできるよ。新しい島や魚がプレイ中に追加されることもある。</p>
     <p>桟橋と後ろの大きな島（丘やため池があるよ）を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りは水がある場所ならどこでもできるよ（海でも南西のため池でも。池では淡水魚が釣れる）。急な斜面は登れないけど、滑り降りたり斜面沿いに歩いたりはできるよ。池の中には入れない。ハマって動けなくなったら、右上の⚙設定から「広場に戻る」で今いる島の広場へ戻れるよ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。</p>
     <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。BGMと効果音の音量は右上の⚙から調整でき、島ごとにBGMの雰囲気が変わるよ。右上の🔊は全体ミュート。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
@@ -993,16 +1118,33 @@ function mutationLabel(f) {
   return m && m !== 'なし' && m !== '通常' ? `${m}の` : '';
 }
 const STAMP_LIST = ['👍','🎣','🎉','😆','👏','🐟','✨','💦'];
-// 歩行可能範囲（サーバーと同一）: 各島の桟橋 + 広場。海はマイナスZ方向で歩けない。
-// 広場は x±30 / z5..42。中央の平地の外側に丘とため池（南西）がある。
+// 地形（丘・ため池）の範囲: x±30 / z5..42。中央の平地の外側に丘とため池（南西）がある。
 const PLAZA_LOCAL = { minX: -30, maxX: 30, minZ: 5, maxZ: 42 };
+// 歩行可能範囲（サーバーと同一）: 各島の桟橋 + 島全体。柵は無く、地形の外側の
+// 砂地の縁（土台 x±33.5 / z3.5..45.5 の少し内側）まで歩けるので、海岸の
+// どこからでも上陸して島を一周できる。地形の縁から砂地へは崖スカートの
+// 急斜面で、滑り降りはできるが登れない場所もある（海岸沿いに回れば入れる）。
+const WALK_LOCAL = { minX: -33, maxX: 33, minZ: 3.8, maxZ: 45.2 };
 const POND_LOCAL = { x: -19, z: 33, rx: 7.5, rz: 5 };
 const POND_WATER_Y = 1.16;
 const MAX_SLOPE = 0.5;
 let WALK_RECTS = [];
 // 地形の高さ（GROUND_Yからのオフセット。サーバーと同一ロジック）
+// 地形（PLAZA_LOCAL）の外側は、見た目の崖スカート（地形の縁から外へ4.6で
+// 海面下 y=-2.8 まで落ちる斜面）に沿って高さを落とし、砂地の上面
+// （y約1.03）より下にはならない。急な崖は登れないが滑り降りられる。
 function terrainHeightLocal(lx, lz) {
-  if (lz < PLAZA_LOCAL.minZ) return 0;
+  if (lz < PLAZA_LOCAL.minZ) return 0; // 桟橋と北側の砂地は平ら
+  const cx = Math.max(PLAZA_LOCAL.minX, Math.min(PLAZA_LOCAL.maxX, lx));
+  const cz = Math.max(PLAZA_LOCAL.minZ, Math.min(PLAZA_LOCAL.maxZ, lz));
+  const outside = Math.max(Math.abs(lx - cx), Math.abs(lz - cz));
+  if (outside > 0) {
+    const edgeH = terrainHeightLocal(cx, cz);
+    const t = Math.min(1, outside / 4.6);
+    const s = t * t * (3 - 2 * t);
+    const skirtY = (1.09 + edgeH) + (-2.8 - (1.09 + edgeH)) * s;
+    return Math.max(-0.06, skirtY - 1.09);
+  }
   const bumps = [
     [24, 29, 5.0, 11], [-25, 13, 3.0, 9], [25, 13, 2.7, 9],
     [0, 41, 3.6, 14], [14, 37, 3.2, 10], [-28, 41, 8.0, 5],
@@ -1124,7 +1266,7 @@ function rebuildWalkData() {
   LAND_RECTS = [];
   for (const isl of ISLANDS) {
     WALK_RECTS.push({ island: isl.id, pier: true, minX: isl.ox - 15.5, maxX: isl.ox + 15.5, minZ: isl.oz - 0.2, maxZ: isl.oz + 5 });
-    WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox + PLAZA_LOCAL.minX, maxX: isl.ox + PLAZA_LOCAL.maxX, minZ: isl.oz + PLAZA_LOCAL.minZ, maxZ: isl.oz + PLAZA_LOCAL.maxZ });
+    WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox + WALK_LOCAL.minX, maxX: isl.ox + WALK_LOCAL.maxX, minZ: isl.oz + WALK_LOCAL.minZ, maxZ: isl.oz + WALK_LOCAL.maxZ });
     for (const o of OBSTACLES_LOCAL) OBSTACLES.push({ x: isl.ox + o.x, z: isl.oz + o.z, r: o.r });
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 17.2 - BOAT_RADIUS, maxX: isl.ox + 17.2 + BOAT_RADIUS, minZ: isl.oz - 1.4 - BOAT_RADIUS, maxZ: isl.oz + 5.4 + BOAT_RADIUS });
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 33.5 - BOAT_RADIUS, maxX: isl.ox + 33.5 + BOAT_RADIUS, minZ: isl.oz + 3.5 - BOAT_RADIUS, maxZ: isl.oz + 45.5 + BOAT_RADIUS });
@@ -1206,14 +1348,14 @@ function walkableSpot(from, pos) {
   const dist = Math.hypot(pos.x - from.x, pos.z - from.z);
   const rise = heightAt(pos) - heightAt(from);
   // 登りだけを制限する。下りは急でも滑り降りられるようにしないと、
-  // 岩山の斜面や柵際に入り込んだときに全方向が塞がれてハマる。
+  // 岩山の斜面や崖際に入り込んだときに全方向が塞がれてハマる。
   if (rise > MAX_SLOPE * dist + 0.01) return false;
   return true;
 }
 // 歩行移動の解決（サーバー・クライアント同一ロジック）。
 // 入力方向そのまま→少しずらした方向→等高線沿い→滑り降りる方向、の
 // 候補を評価し、入力方向への前進を優先しつつ、進めないときは横へ滑る
-// 候補を選ぶ。柵（歩行範囲の端）や障害物・急斜面に押し付けられても
+// 候補を選ぶ。歩行範囲の端や障害物・急斜面に押し付けられても
 // その場に固まらず、斜面沿い／下り方向へ抜けられる。
 function resolveWalkMove(from, to) {
   const dx = to.x - from.x, dz = to.z - from.z;
@@ -2096,17 +2238,7 @@ function buildPier(isl, parent) {
       deck.add(pile);
     }
   }
-  // 両端の柵（海側と広場側は開けておく）
-  for (const sx of [-16.4, 16.4]) {
-    for (let z = -0.6; z <= 4.8; z += 1.8) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), woodDark);
-      post.position.set(sx, 1.6, z);
-      deck.add(post);
-    }
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 6.0), wood);
-    rail.position.set(sx, 2.05, 2.0);
-    deck.add(rail);
-  }
+  // 桟橋の両端も柵なし（どこからでも上陸できる）
   // ランプ（障害物と位置を合わせる）
   for (const x of [-12, 12]) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.2, 8), woodDark);
@@ -2320,40 +2452,8 @@ function buildPlaza(isl, parent) {
     pondSign.position.set(POND_LOCAL.x, GROUND_Y + 1.5, POND_LOCAL.z - POND_LOCAL.rz - 1.6);
     g.add(pondSign);
   }
-  // 広場の周りの柵（桟橋側は開ける）
+  // 島の周りに柵は無く、海岸のどこからでも上陸・移動できる
   const woodDark = mat(th.pierDark);
-  // 柵は地形メッシュ（x±30 / z5..42）の内側に置き、柱は地中へ埋めて
-  // 横木は細かい区間で地形の高さに追従させる（斜面で浮かない・埋まらない）。
-  const fence = (x0, z0, x1, z1) => {
-    const len = Math.hypot(x1 - x0, z1 - z0);
-    const n = Math.max(2, Math.round(len / 1.5));
-    let prev = null;
-    for (let i = 0; i <= n; i++) {
-      const x = x0 + (x1 - x0) * (i / n);
-      const z = z0 + (z1 - z0) * (i / n);
-      const y = GROUND_Y + terrainHeightLocal(x, z);
-      if (i % 2 === 0 || i === n) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.14), woodDark);
-        post.position.set(x, y + 0.35, z); // 下端は地中、上端は地形+1.1
-        g.add(post);
-      }
-      if (prev) {
-        const segLen = Math.hypot(x - prev.x, z - prev.z, y - prev.y) + 0.05;
-        for (const railH of [0.45, 0.92]) {
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.1, 0.1), mat(th.pierWood));
-          rail.position.set((x + prev.x) / 2, (y + prev.y) / 2 + railH, (z + prev.z) / 2);
-          rail.rotation.order = 'YZX';
-          rail.rotation.y = -Math.atan2(z - prev.z, x - prev.x);
-          rail.rotation.z = Math.atan2(y - prev.y, Math.hypot(x - prev.x, z - prev.z));
-          g.add(rail);
-        }
-      }
-      prev = { x, z, y };
-    }
-  };
-  fence(-29.7, 5.2, -29.7, 41.7);
-  fence(29.7, 5.2, 29.7, 41.7);
-  fence(-29.7, 41.7, 29.7, 41.7);
 
   // 木（障害物と位置を合わせる）
   const trunkMat = mat(th.pierDark);
@@ -4302,42 +4402,170 @@ async function sendChat() {
   await action('chat', { text });
 }
 
+// 図鑑UIの状態（保存形式 save.book は変更しない。表示だけの状態）
+let bookTab = 'all'; // 'all' or islandId
+let bookQuery = '';
+let bookFilter = 'all'; // all / found / missing
+let bookRarity = 'all';
+let bookControlsBound = false;
+const BOOK_MODEL_ICONS = {
+  fish: '🐟', long: '🐠', squid: '🦑', crab: '🦀', octopus: '🐙',
+  round: '🐡', flat: '🐟', boot: '🥾', bear: '🐻', angler: '🎣',
+};
+function bindBookControls() {
+  if (bookControlsBound) return;
+  bookControlsBound = true;
+  $('booksearch').addEventListener('input', (ev) => {
+    bookQuery = ev.target.value.trim();
+    renderBook();
+  });
+  $('bookrarity').addEventListener('change', (ev) => {
+    bookRarity = ev.target.value;
+    renderBook();
+  });
+  $('bookfilter').addEventListener('click', (ev) => {
+    const btn = ev.target.closest('[data-bookfilter]');
+    if (!btn) return;
+    bookFilter = btn.dataset.bookfilter;
+    renderBook();
+  });
+}
+function bookProgressBar(found, total) {
+  const bar = document.createElement('div');
+  bar.className = 'bookprogress';
+  const fill = document.createElement('div');
+  fill.style.width = total ? `${Math.round(found / total * 100)}%` : '0%';
+  bar.appendChild(fill);
+  return bar;
+}
 function renderBook() {
+  bindBookControls();
   const book = save.book;
+  // 島ごとの発見数（海＋ため池）
+  const islandStats = ISLANDS.map((isl) => {
+    const pool = isl.fish.concat(isl.pondFish || []);
+    return { isl, found: pool.filter((f) => book[f.name]).length, total: pool.length };
+  });
+  const totalFound = islandStats.reduce((a, x) => a + x.found, 0);
+  const totalAll = islandStats.reduce((a, x) => a + x.total, 0);
+  // 全体の進捗
+  const summary = $('booksummary');
+  summary.innerHTML = '';
+  const sumText = document.createElement('div');
+  sumText.className = 'booksummarytext';
+  const sumLeft = document.createElement('span');
+  sumLeft.textContent = `発見 ${totalFound} / ${totalAll} 種`;
+  const sumPct = document.createElement('span');
+  sumPct.className = 'pct';
+  sumPct.textContent = totalAll ? `${Math.round(totalFound / totalAll * 100)}%` : '0%';
+  sumText.append(sumLeft, sumPct);
+  summary.append(sumText, bookProgressBar(totalFound, totalAll));
+  // 島タブ（全部＋各島。選択中の島が消えていたら全部へ戻す）
+  if (bookTab !== 'all' && !ISLANDS.some((i) => i.id === bookTab)) bookTab = 'all';
+  const tabs = $('booktabs');
+  tabs.innerHTML = '';
+  const addTab = (id, label, found, total) => {
+    const btn = document.createElement('button');
+    if (bookTab === id) btn.className = 'sel';
+    btn.append(document.createTextNode(label));
+    const cnt = document.createElement('span');
+    cnt.className = 'cnt';
+    cnt.textContent = `${found}/${total}`;
+    btn.appendChild(cnt);
+    btn.addEventListener('click', () => { bookTab = id; renderBook(); });
+    tabs.appendChild(btn);
+  };
+  addTab('all', '🌏 全部', totalFound, totalAll);
+  for (const { isl, found, total } of islandStats) {
+    addTab(isl.id, `${isl.icon} ${isl.name}`, found, total);
+  }
+  // 絞り込みボタンの選択状態
+  document.querySelectorAll('#bookfilter [data-bookfilter]').forEach((btn) => {
+    btn.classList.toggle('sel', btn.dataset.bookfilter === bookFilter);
+  });
+  const matches = (f) => {
+    const e = book[f.name];
+    if (bookFilter === 'found' && !e) return false;
+    if (bookFilter === 'missing' && e) return false;
+    if (bookRarity !== 'all' && f.rarity !== bookRarity) return false;
+    // 未発見の名前は検索で明かさない
+    if (bookQuery && !(e && f.name.includes(bookQuery))) return false;
+    return true;
+  };
   const list = $('booklist');
   list.innerHTML = '';
-  for (const isl of ISLANDS) {
-   for (const [label, pool] of [['', isl.fish], ['🎣 ため池', isl.pondFish || []]]) {
-    if (!pool.length) continue;
-    const names = pool.map((f) => f.name);
+  let shown = 0;
+  for (const { isl, found, total } of islandStats) {
+    if (bookTab !== 'all' && isl.id !== bookTab) continue;
+    const sections = [['🌊 海', isl.fish], ['🎣 ため池', isl.pondFish || []]]
+      .map(([label, pool]) => [label, pool.filter(matches)])
+      .filter(([, pool]) => pool.length);
+    if (!sections.length) continue;
     const head = document.createElement('div');
     head.className = 'bookhead';
-    const found = names.filter((n) => book[n]).length;
-    head.textContent = label
-      ? `${isl.icon} ${isl.name} ${label}（${found}/${names.length}）`
-      : `${isl.icon} ${isl.name}${isl.requiredLevel > 1 ? `（Lv${isl.requiredLevel}〜）` : ''}（${found}/${names.length}）`;
+    const headLabel = document.createElement('span');
+    headLabel.textContent = `${isl.icon} ${isl.name}`
+      + (isl.requiredLevel > 1 ? `（Lv${isl.requiredLevel}〜）` : '');
+    const headCnt = document.createElement('span');
+    headCnt.className = 'cnt';
+    headCnt.textContent = `${found}/${total}`;
+    head.append(headLabel, bookProgressBar(found, total), headCnt);
     list.appendChild(head);
-    for (const name of names) {
-      const e = book[name];
-      const row = document.createElement('div');
-      row.className = 'row' + (e ? '' : ' undiscovered');
-      const left = document.createElement('span');
-      if (e) {
-        const rarity = (FISH_DEFS.get(name) || {}).rarity || '';
-        const r = document.createElement('span');
-        r.className = 'rarity';
-        r.style.color = RARITY_COLORS[rarity] || '#ffffff';
-        r.textContent = rarity ? `【${rarity}】` : '';
-        left.append(r, document.createTextNode(name));
-      } else {
-        left.textContent = '？？？';
+    for (const [label, pool] of sections) {
+      const poolHead = document.createElement('div');
+      poolHead.className = 'bookpool';
+      poolHead.textContent = label;
+      list.appendChild(poolHead);
+      const grid = document.createElement('div');
+      grid.className = 'bookgrid';
+      for (const f of pool) {
+        shown++;
+        const e = book[f.name];
+        const card = document.createElement('div');
+        card.className = 'bookcard' + (e ? '' : ' undiscovered');
+        const rarityColor = RARITY_COLORS[f.rarity] || '#ffffff';
+        if (e) card.style.borderColor = rarityColor;
+        const icon = document.createElement('div');
+        icon.className = 'fishicon';
+        if (e && f.color) icon.style.background = `${f.color}33`;
+        const iconSpan = document.createElement('span');
+        iconSpan.textContent = BOOK_MODEL_ICONS[f.model] || '🐟';
+        icon.appendChild(iconSpan);
+        const info = document.createElement('div');
+        info.className = 'info';
+        if (e) {
+          const chip = document.createElement('span');
+          chip.className = 'raritychip';
+          chip.style.color = rarityColor;
+          chip.style.borderColor = rarityColor;
+          chip.textContent = f.rarity || '';
+          const name = document.createElement('div');
+          name.className = 'name';
+          name.textContent = f.name;
+          const meta = document.createElement('div');
+          meta.className = 'meta';
+          meta.textContent = `×${e.n} 釣った ・ 最大 ${e.max}cm`;
+          info.append(chip, name, meta);
+        } else {
+          const name = document.createElement('div');
+          name.className = 'name';
+          name.textContent = '？？？';
+          const meta = document.createElement('div');
+          meta.className = 'meta';
+          meta.textContent = '未発見';
+          info.append(name, meta);
+        }
+        card.append(icon, info);
+        grid.appendChild(card);
       }
-      const right = document.createElement('span');
-      right.textContent = e ? `×${e.n}（最大${e.max}cm）` : '未発見';
-      row.append(left, right);
-      list.appendChild(row);
+      list.appendChild(grid);
     }
-   }
+  }
+  if (!shown) {
+    const empty = document.createElement('div');
+    empty.className = 'bookempty';
+    empty.textContent = '条件に合う魚がいないよ。検索や絞り込みを変えてみてね。';
+    list.appendChild(empty);
   }
 }
 
@@ -5112,7 +5340,7 @@ function animateFrame() {
     myRunning = wantRun;
   } else if (joined && !spectator && myState === 'idle' && !onBoat() && !charging
       && (() => {
-        // 急斜面では入力がなくても滑り降りる（柵際・岩山でハマらないため）
+        // 急斜面では入力がなくても滑り降りる（崖際・岩山でハマらないため）
         const grad = terrainGradientAt(myPos.x, myPos.z);
         const mag = Math.hypot(grad.x, grad.z);
         if (mag <= 0.65) return false;

@@ -217,19 +217,36 @@ const boatPoint = (isl) => ({ x: isl.ox + BOAT_LOCAL.x, z: isl.oz + BOAT_LOCAL.z
 const disembarkPoint = (isl) => ({ x: isl.ox + DISEMBARK_LOCAL.x, z: isl.oz + DISEMBARK_LOCAL.z });
 const PLAZA_POINT_LOCAL = { x: 0, z: 12 }; // 「広場に戻る」の着地点（中央の平地）
 const plazaPoint = (isl) => ({ x: isl.ox + PLAZA_POINT_LOCAL.x, z: isl.oz + PLAZA_POINT_LOCAL.z });
-// 歩行可能範囲（矩形の和集合）: 各島の桟橋 + 広場。海は歩けない。
-// 広場は x±30 / z5..42（旧±18 / 5..24 の約3倍の面積）。中央の平地
-// （|x|<=19.5, z<=25.5。商人・屋台・既存の配置）は平らで、外側に丘と
-// ため池がある。全島が同じローカル配置の平行移動（追加島も同じ地形）。
+// 地形（丘・ため池）の範囲: x±30 / z5..42（旧±18 / 5..24 の約3倍の面積）。
+// 中央の平地（|x|<=19.5, z<=25.5。商人・屋台・既存の配置）は平らで、
+// 外側に丘とため池がある。全島が同じローカル配置の平行移動（追加島も同じ地形）。
 const PLAZA_LOCAL = { minX: -30, maxX: 30, minZ: 5, maxZ: 42 };
+// 歩行可能範囲（矩形の和集合）: 各島の桟橋 + 島全体。柵は無く、地形の外側の
+// 砂地の縁（土台 x±33.5 / z3.5..45.5 の少し内側）まで歩けるので、海岸の
+// どこからでも上陸して島を一周できる。地形の縁から砂地へは崖スカートの
+// 急斜面で、滑り降りはできるが登れない場所もある（海岸沿いに回れば入れる）。
+const WALK_LOCAL = { minX: -33, maxX: 33, minZ: 3.8, maxZ: 45.2 };
 const POND_LOCAL = { x: -19, z: 33, rx: 7.5, rz: 5 }; // ため池（島の南西）
 const POND_WATER_Y = 1.16; // 池の水面の高さ（クライアントと同一）
 const MAX_SLOPE = 0.5; // これより急な斜面は登れない
 let WALK_RECTS = [];
 // 地形の高さ（GROUND_Y=1.09 からのオフセット。クライアントと同一ロジック）。
 // 丘はガウス型の盛り上がり、ため池は窪み＋土手。平地コアでは0。
+// 地形（PLAZA_LOCAL）の外側は、見た目の崖スカート（地形の縁から外へ4.6で
+// 海面下 y=-2.8 まで落ちる斜面）に沿って高さを落とし、砂地の上面
+// （y約1.03）より下にはならない。急な崖は登れないが滑り降りられる。
 function terrainHeightLocal(lx, lz) {
-  if (lz < PLAZA_LOCAL.minZ) return 0; // 桟橋は平ら
+  if (lz < PLAZA_LOCAL.minZ) return 0; // 桟橋と北側の砂地は平ら
+  const cx = Math.max(PLAZA_LOCAL.minX, Math.min(PLAZA_LOCAL.maxX, lx));
+  const cz = Math.max(PLAZA_LOCAL.minZ, Math.min(PLAZA_LOCAL.maxZ, lz));
+  const outside = Math.max(Math.abs(lx - cx), Math.abs(lz - cz));
+  if (outside > 0) {
+    const edgeH = terrainHeightLocal(cx, cz);
+    const t = Math.min(1, outside / 4.6);
+    const s = t * t * (3 - 2 * t);
+    const skirtY = (1.09 + edgeH) + (-2.8 - (1.09 + edgeH)) * s;
+    return Math.max(-0.06, skirtY - 1.09);
+  }
   const bumps = [
     [24, 29, 5.0, 11], [-25, 13, 3.0, 9], [25, 13, 2.7, 9],
     [0, 41, 3.6, 14], [14, 37, 3.2, 10], [-28, 41, 8.0, 5], // 最後は急な岩山
@@ -323,7 +340,7 @@ function rebuildWorld() {
   LAND_RECTS = [];
   for (const isl of ISLANDS) {
     WALK_RECTS.push({ island: isl.id, pier: true, minX: isl.ox - 15.5, maxX: isl.ox + 15.5, minZ: isl.oz - 0.2, maxZ: isl.oz + 5 });
-    WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox + PLAZA_LOCAL.minX, maxX: isl.ox + PLAZA_LOCAL.maxX, minZ: isl.oz + PLAZA_LOCAL.minZ, maxZ: isl.oz + PLAZA_LOCAL.maxZ });
+    WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox + WALK_LOCAL.minX, maxX: isl.ox + WALK_LOCAL.maxX, minZ: isl.oz + WALK_LOCAL.minZ, maxZ: isl.oz + WALK_LOCAL.maxZ });
     for (const o of OBSTACLES_LOCAL) OBSTACLES.push({ x: isl.ox + o.x, z: isl.oz + o.z, r: o.r });
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 17.2 - BOAT_RADIUS, maxX: isl.ox + 17.2 + BOAT_RADIUS, minZ: isl.oz - 1.4 - BOAT_RADIUS, maxZ: isl.oz + 5.4 + BOAT_RADIUS });
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 33.5 - BOAT_RADIUS, maxX: isl.ox + 33.5 + BOAT_RADIUS, minZ: isl.oz + 3.5 - BOAT_RADIUS, maxZ: isl.oz + 45.5 + BOAT_RADIUS });
@@ -403,14 +420,14 @@ function walkableSpot(from, pos) {
   const dist = Math.hypot(pos.x - from.x, pos.z - from.z);
   const rise = heightAt(pos) - heightAt(from);
   // 登りだけを制限する。下りは急でも滑り降りられるようにしないと、
-  // 岩山の斜面や柵際に入り込んだときに全方向が塞がれてハマる。
+  // 岩山の斜面や崖際に入り込んだときに全方向が塞がれてハマる。
   if (rise > MAX_SLOPE * dist + 0.01) return false;
   return true;
 }
 // 歩行移動の解決（サーバー・クライアント同一ロジック）。
 // 入力方向そのまま→少しずらした方向→等高線沿い→滑り降りる方向、の
 // 候補を評価し、入力方向への前進を優先しつつ、進めないときは横へ滑る
-// 候補を選ぶ。柵（歩行範囲の端）や障害物・急斜面に押し付けられても
+// 候補を選ぶ。歩行範囲の端や障害物・急斜面に押し付けられても
 // その場に固まらず、斜面沿い／下り方向へ抜けられる。
 function resolveWalkMove(from, to) {
   const dx = to.x - from.x, dz = to.z - from.z;
@@ -584,7 +601,9 @@ function nearestCoastIsland(x, z) {
   }
   return best ? { island: best, dist: bestD } : null;
 }
-// 下船位置: 船に一番近い、その島の歩行範囲内の点（障害物の中は避ける）
+// 下船位置: 船に近い、その島の歩行範囲内の点（障害物の中は避ける）。
+// 海岸のどこからでも降りられるが、崖スカートの急斜面の途中ではなく
+// 低い砂地に降りるよう、高さにペナルティを付けて探索する。
 function landingPoint(island, bx, bz) {
   const rects = WALK_RECTS.filter((r) => r.island === island.id);
   let base = null, baseD = Infinity;
@@ -596,14 +615,16 @@ function landingPoint(island, bx, bz) {
   }
   if (!base) return disembarkPoint(island);
   let best = null, bestScore = Infinity;
-  for (let dx = -3; dx <= 3.001; dx += 0.5) {
-    for (let dz = -3; dz <= 3.001; dz += 0.5) {
+  for (let dx = -6; dx <= 6.001; dx += 0.5) {
+    for (let dz = -6; dz <= 6.001; dz += 0.5) {
       const x = base.x + dx, z = base.z + dz;
       // 端ぎりぎりではなく少し内側に降りる
-      if (!rects.some((r) => x >= r.minX + 0.7 && x <= r.maxX - 0.7
-        && z >= r.minZ + 0.7 && z <= r.maxZ - 0.7)) continue;
+      if (!rects.some((r) => x >= r.minX + 0.35 && x <= r.maxX - 0.35
+        && z >= r.minZ + 0.35 && z <= r.maxZ - 0.35)) continue;
       if (insideObstacle(x, z) || inPond(x, z)) continue;
-      const score = Math.hypot(x - bx, z - bz) + Math.hypot(dx, dz) * 0.5;
+      const h = terrainHeightLocal(x - island.ox, z - island.oz);
+      const score = Math.hypot(x - bx, z - bz) + Math.hypot(dx, dz) * 0.5
+        + Math.max(0, h) * 2;
       if (score < bestScore) { bestScore = score; best = { x, z }; }
     }
   }
@@ -3430,7 +3451,7 @@ module.exports = {
   inWalkArea, clampToWalkArea, islandAt, islandAtPier, islandById,
   resolveWalkMove, insideObstacle, isSea, resolveBoatMove, nearestDockIsland, nearestCoastIsland, landingPoint,
   terrainHeightLocal, terrainHeightAt, terrainGradientAt, plazaPoint,
-  waterAt, findCastTarget, inPond, POND_LOCAL, PLAZA_LOCAL,
+  waterAt, findCastTarget, inPond, POND_LOCAL, PLAZA_LOCAL, WALK_LOCAL,
   validateSavedPosition, POND_WATER_Y,
   get OBSTACLES() { return OBSTACLES; },
   authConfig, signSession, verifySession, validateSaveData,

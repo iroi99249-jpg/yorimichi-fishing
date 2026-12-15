@@ -135,6 +135,10 @@ try {
 
   const page = await (await fetch(BASE + '/')).text();
   check('トップページ配信', page.includes('よりみち釣り桟橋'));
+  check('図鑑UI（島タブ・進捗・検索・カードグリッド）が配信される',
+    page.includes('id="booktabs"') && page.includes('id="booksummary"')
+    && page.includes('id="booksearch"') && page.includes('bookgrid')
+    && page.includes('data-bookfilter="found"'));
 
   const adminGuestPage = await fetch(BASE + '/admin');
   check('未設定環境でも管理画面ページは配信される',
@@ -1257,7 +1261,7 @@ try {
   }
   const inWalk = (x, z) =>
     (x >= -15.5 && x <= 15.5 && z >= -0.2 && z <= 5)
-    || (x >= -30 && x <= 30 && z >= 5 && z <= 42);
+    || (x >= -33 && x <= 33 && z >= 3.8 && z <= 45.2);
 
   // 自由移動: x/z/向きが他者に配信される
   await sleep(250);
@@ -1594,8 +1598,8 @@ try {
     launchCoast.data.ok === true && coastBoat.z > 15
     && Math.hypot(coastBoat.x - 143.5, coastBoat.z - 1.5) > 9
     && leaveCoast.data.ok === true && leaveCoast.data.island === 'yunagi'
-    && leaveCoast.data.x >= 130 - 30 && leaveCoast.data.x <= 130 + 30
-    && leaveCoast.data.z >= 5 && leaveCoast.data.z <= 42,
+    && leaveCoast.data.x > 130 + 30 && leaveCoast.data.x <= 130 + 33
+    && leaveCoast.data.z >= 3.8 && leaveCoast.data.z <= 45.2,
     JSON.stringify({ coastBoat, leaveCoast: leaveCoast.data }));
   pos.set(a.playerId, { x: leaveCoast.data.x, z: leaveCoast.data.z });
 
@@ -1655,7 +1659,7 @@ try {
     [{ x: 159.5, z: -161.5 }, { x: -40, z: -161.5 }, { x: -40, z: 60 }]);
   check('火山島へ操縦して到着・下船',
     sail4.leave && sail4.leave.data.ok === true && sail4.leave.data.island === 'kazan'
-    && sail4.pos.x < -140 && sail4.pos.z > 85,
+    && sail4.pos.x <= -140 && sail4.pos.z > 85,
     JSON.stringify(sail4));
   pos.set(a.playerId, sail4.pos);
   await act(a, 'profile', { rodId: 'carbon', level: 11 });
@@ -1729,7 +1733,7 @@ try {
   pos.set(a.playerId, pondWalk);
   check('池の中へは入れない', !enteredPond, JSON.stringify(pondWalk));
 
-  // ハマり防止：岩山の急斜面（南の柵際）へ押し続けても滑って抜けられる。
+  // ハマり防止：岩山の急斜面（南の崖際）へ押し続けても滑って抜けられる。
   // 下り斜面まで塞ぐと全方向が止まってしまう回帰の確認
   await walkTo(a, -179, 132); // 火山島ローカル(-24, 42) 岩山の南斜面
   let slopePos = { ...pos.get(a.playerId) };
@@ -1746,7 +1750,7 @@ try {
     await sleep(60);
   }
   pos.set(a.playerId, slopePos);
-  check('急斜面と柵際から滑って抜けられる',
+  check('急斜面と崖際から滑って抜けられる',
     Math.hypot(slopePos.x - slopeStart.x, slopePos.z - slopeStart.z) > 3
     && slopeY !== null && slopeY < 2.5,
     JSON.stringify({ slopeStart, slopePos, slopeY }));
@@ -1784,6 +1788,26 @@ try {
   await sleep(1100);
   const warpLeave = await act(a, 'boat_leave');
   if (warpLeave.data.ok) pos.set(a.playerId, { x: warpLeave.data.x, z: warpLeave.data.z });
+
+  // 柵なし・海岸のどこでも歩ける（火山島: 東の砂地→南の砂地→西の砂地→北側の砂地）
+  const eastBeach = await walkTo(a, -122.5, 114);
+  const southBeach = await walkTo(a, -155, 134.7);
+  check('地形の外側の海岸（東・南の砂地）まで歩ける',
+    eastBeach.x > -125 && Math.abs(eastBeach.z - 114) < 2
+    && Math.abs(southBeach.x + 155) < 2 && southBeach.z > 132,
+    JSON.stringify({ eastBeach, southBeach }));
+  const beachCast = await act(a, 'cast', { rodId: 'carbon', power: 50, rotY: Math.PI });
+  check('南の海岸から海へキャストできる',
+    beachCast.data.ok === true && beachCast.data.water === 'sea',
+    JSON.stringify(beachCast.data));
+  await act(a, 'hook'); // 早合わせでキャンセル
+  await sleep(150);
+  const westBeach = await walkTo(a, -187.5, 114);
+  const northStrip = await walkTo(a, -130, 94.2);
+  check('海岸を回って西・北側の砂地まで歩ける',
+    westBeach.x < -185 && Math.abs(westBeach.z - 114) < 2
+    && Math.abs(northStrip.x + 130) < 2 && northStrip.z < 96,
+    JSON.stringify({ westBeach, northStrip }));
 
   // 退室
   await act(b, 'leave');
