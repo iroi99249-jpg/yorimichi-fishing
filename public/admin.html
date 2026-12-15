@@ -5,116 +5,216 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>よりみち釣り 管理画面</title>
 <style>
+  /* Unityエディタ風ダークテーマ（グレー基調＋水色アクセント） */
   :root{
-    --bg:#11151C; --panel:#191F29; --panel2:#1F2733; --line:#2B3644;
-    --text:#EAF6F8; --muted:#9AAAB8; --accent:#55D6F5; --on-accent:#0B2530;
-    --danger:#FF8FA3; --ok:#8CE99A; --warn:#FFD166;
+    --bg:#2b2b2b; --panel:#333333; --panel2:#3a3a3a; --head:#404040;
+    --line:#1f1f1f; --line2:#4a4a4a; --input:#242424;
+    --text:#d8d8d8; --muted:#9a9a9a; --accent:#55D6F5; --on-accent:#0B2530;
+    --sel:#2c5d7c; --danger:#ff8fa3; --ok:#8ce99a; --warn:#ffd166;
   }
   *{box-sizing:border-box}
-  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;}
-  body{padding:16px;max-width:1280px;margin:0 auto;}
-  h1{font-size:22px;margin:4px 0 2px}
-  h2{font-size:17px;margin:0 0 10px}
-  h3{font-size:15px;margin:18px 0 8px;color:var(--accent)}
-  .sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+  [hidden]{display:none !important}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);display:flex;flex-direction:column;
+    height:100dvh;overflow:hidden;
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:14px}
   a{color:var(--accent)}
-  button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);
-    background:var(--panel2);color:var(--text);padding:10px 16px;min-height:44px}
-  button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:700}
-  button.danger{background:transparent;color:var(--danger);border-color:var(--danger)}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:4px;
+    background:linear-gradient(#4a4a4a,#3d3d3d);color:var(--text);
+    padding:6px 12px;min-height:34px}
+  button:hover:not(:disabled){background:linear-gradient(#545454,#464646)}
+  button.primary{background:var(--accent);color:var(--on-accent);border-color:#2b8aa8;font-weight:700}
+  button.danger{background:transparent;color:var(--danger);border-color:#7a3a46}
   button:disabled{opacity:.45;cursor:default}
-  input,select,textarea{font:inherit;font-size:16px;background:#0D1117;color:var(--text);
-    border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-height:44px}
-  input[type=color]{padding:2px;height:44px}
-  input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--accent)}
-  label{display:block;font-size:13px;color:var(--muted);margin:0 0 4px}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
-  #gate{max-width:520px;margin:48px auto;text-align:center}
-  #gate .big{font-size:40px}
-  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
-  .toolbar .spacer{flex:1}
-  .layout{display:grid;grid-template-columns:300px 1fr;gap:14px;align-items:start}
-  .island-card{display:block;width:100%;text-align:left;margin:0 0 10px;padding:12px 14px;height:auto}
-  .island-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-  .island-card .nm{font-size:16px;font-weight:700}
-  .island-card .meta{color:var(--muted);font-size:12px;margin-top:3px;line-height:1.5}
-  .badge{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:999px;
-    padding:1px 8px;color:var(--muted);vertical-align:2px;margin-left:6px}
-  .badge.custom{color:var(--on-accent);background:var(--accent);border-color:var(--accent);font-weight:700}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
-  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-  .field{margin:0 0 12px}
-  .emoji-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-  .emoji-row button{padding:6px 10px;min-height:40px;font-size:18px}
-  #map{width:100%;height:230px;background:#0D2B3A;border:1px solid var(--line);border-radius:10px}
-  .warn{color:var(--warn);font-size:13px;margin-top:6px;min-height:18px}
-  .ok-note{color:var(--ok);font-size:13px;margin-top:6px}
-  .shop-group{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
-  .shop-item{display:flex;gap:8px;align-items:center;background:var(--panel2);
-    border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;color:var(--text);margin:0}
-  .shop-item .price{color:var(--muted);font-size:12px}
-  .fish-row{display:grid;grid-template-columns:1.6fr .8fr .8fr .7fr .7fr 1fr .55fr 1fr auto;
-    gap:8px;align-items:end;background:var(--panel2);border:1px solid var(--line);
-    border-radius:12px;padding:10px;margin:0 0 10px}
-  .fish-row .rate{font-size:11px;color:var(--muted);margin-top:3px}
-  .ev{font-size:15px;background:#0D1117;border:1px solid var(--line);border-radius:10px;
-    padding:10px 12px;margin:0 0 12px}
-  .ev b{color:var(--accent);font-size:19px}
-  .errors{display:none;background:#3A1F28;border:1px solid var(--danger);color:#FFD7DE;
-    border-radius:10px;padding:12px 16px;margin:0 0 14px;font-size:14px}
-  .errors ul{margin:6px 0 0;padding-left:20px}
-  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;align-items:center}
-  .actions .spacer{flex:1}
-  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(80px);
-    background:var(--accent);color:var(--on-accent);font-weight:700;border-radius:999px;
-    padding:12px 22px;transition:transform .25s;z-index:50;max-width:92vw;text-align:center}
-  #toast.show{transform:translateX(-50%) translateY(0)}
-  .checkline{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--text);margin:0 0 10px}
-  .hint{color:var(--muted);font-size:12px;margin-top:4px;line-height:1.6}
+  input,select,textarea{font:inherit;font-size:16px;background:var(--input);color:var(--text);
+    border:1px solid var(--line);border-radius:3px;padding:6px 8px;width:100%;min-height:36px}
+  input[type=color]{padding:2px;height:36px}
+  input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--accent);flex:none}
   fieldset{border:0;margin:0;padding:0;min-width:0}
-  fieldset:disabled{opacity:.75}
+  fieldset:disabled{opacity:.7}
+  .hint{color:var(--muted);font-size:12px;line-height:1.6}
+  .badge{display:inline-block;font-size:10px;border:1px solid var(--line2);border-radius:3px;
+    padding:0 5px;color:var(--muted);vertical-align:1px;margin-left:5px;white-space:nowrap}
+  .badge.custom{color:var(--on-accent);background:var(--accent);border-color:var(--accent);font-weight:700}
+
+  /* ---- ツールバー ---- */
+  #toolbar{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    background:linear-gradient(#454545,#383838);border-bottom:1px solid var(--line);
+    padding:7px 10px}
+  #toolbar .title{font-weight:700;font-size:15px;margin-right:4px;white-space:nowrap}
+  #toolbar .spacer{flex:1}
+  #dirtyLabel{color:var(--warn);font-size:12px;white-space:nowrap}
+  #meLabel{color:var(--muted);font-size:12px;white-space:nowrap}
+
+  /* ---- スマホ用タブ ---- */
+  #mobileTabs{display:none;flex:none;background:#303030;border-bottom:1px solid var(--line)}
+  #mobileTabs button{flex:1;border:0;border-radius:0;background:transparent;min-height:42px;
+    color:var(--muted);font-weight:700}
+  #mobileTabs button.active{color:var(--text);box-shadow:inset 0 -3px 0 var(--accent)}
+
+  /* ---- メイン3カラム ---- */
+  #app{flex:1;min-height:0;display:grid;grid-template-columns:272px 1fr 340px;gap:2px;
+    background:var(--line)}
+  .panel{background:var(--panel);min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  .panel-head{flex:none;display:flex;align-items:center;gap:8px;background:var(--head);
+    border-bottom:1px solid var(--line);padding:6px 10px;font-size:12px;font-weight:700;
+    letter-spacing:.04em;color:#c8c8c8}
+  .panel-head .spacer{flex:1}
+  .panel-head .tabbtn{min-height:28px;padding:3px 12px;font-size:12px}
+  .panel-head .tabbtn.active{background:var(--accent);color:var(--on-accent);font-weight:700}
+  .panel-body{flex:1;min-height:0;overflow:auto;padding:8px}
+
+  /* ---- Hierarchy ---- */
+  .tree{font-size:13px;line-height:1.35;user-select:none}
+  .node{display:flex;align-items:center;gap:5px;padding:4px 6px;border-radius:3px;
+    cursor:pointer;white-space:nowrap;overflow:hidden}
+  .node:hover{background:#3d3d3d}
+  .node.selected{background:var(--sel);color:#fff}
+  .node .twisty{width:14px;flex:none;text-align:center;color:var(--muted);font-size:10px}
+  .node.selected .twisty{color:#cfe9f5}
+  .node .nm{overflow:hidden;text-overflow:ellipsis}
+  .node .meta{color:var(--muted);font-size:11px;margin-left:auto;padding-left:8px}
+  .node.selected .meta{color:#cfe9f5}
+  .children{margin-left:15px;border-left:1px solid #454545;padding-left:2px}
+  .children .children{margin-left:13px}
+
+  /* ---- Scene ---- */
+  #sceneWrap{flex:1;min-height:0;position:relative;background:#87c7dd;overflow:hidden}
+  #sceneCanvasWrap{position:absolute;inset:0;touch-action:none;cursor:grab}
+  #sceneCanvasWrap:active{cursor:grabbing}
+  #sceneCanvasWrap canvas{display:block}
+  #map{position:absolute;inset:0;width:100%;height:100%;background:#0D2B3A}
+  #sceneLabel{position:absolute;left:10px;bottom:10px;background:rgba(20,24,30,.72);
+    color:#EAF6F8;border-radius:6px;padding:6px 12px;font-size:13px;pointer-events:none;
+    max-width:calc(100% - 20px)}
+  #sceneHint{position:absolute;right:10px;top:10px;background:rgba(20,24,30,.55);
+    color:#EAF6F8;border-radius:6px;padding:4px 10px;font-size:11px;pointer-events:none}
+
+  /* ---- Inspector ---- */
+  .insp-title{font-size:16px;font-weight:700;margin:2px 0 10px}
+  .comp{border:1px solid var(--line);border-radius:4px;margin:0 0 8px;background:var(--panel2)}
+  .comp>summary{cursor:pointer;list-style:none;padding:7px 10px;font-weight:700;font-size:13px;
+    background:#424242;border-radius:4px 4px 0 0;user-select:none}
+  .comp>summary::-webkit-details-marker{display:none}
+  .comp>summary::before{content:'▾ ';color:var(--muted)}
+  .comp:not([open])>summary{border-radius:4px}
+  .comp:not([open])>summary::before{content:'▸ '}
+  .comp-body{padding:10px}
+  .frow{display:grid;grid-template-columns:38% 1fr;gap:8px;align-items:center;margin:0 0 8px}
+  .frow>label{font-size:12px;color:#bcbcbc;text-align:right}
+  .frow .hint{grid-column:2;margin-top:-4px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .emoji-row{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+  .emoji-row button{padding:4px 7px;min-height:34px;font-size:16px}
+  .checkline{display:flex;gap:8px;align-items:center;font-size:13px;margin:0 0 10px;cursor:pointer}
+  .ev{background:var(--input);border:1px solid var(--line);border-radius:4px;
+    padding:9px 11px;margin:0 0 10px;font-size:13px}
+  .ev b{color:var(--accent);font-size:17px}
+  .warn{color:var(--warn);font-size:12px;margin-top:6px;line-height:1.6}
+  .ok-note{color:var(--ok);font-size:12px;margin-top:6px}
+  .shop-group{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 12px}
+  .shop-item{display:flex;gap:7px;align-items:center;background:#303030;
+    border:1px solid var(--line);border-radius:4px;padding:7px 8px;font-size:12px;cursor:pointer}
+  .shop-item .price{color:var(--muted);font-size:11px}
+  .comp h4{margin:4px 0 8px;font-size:13px;color:var(--accent)}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+  .actions .spacer{flex:1}
+
+  /* ---- Console ---- */
+  #console{flex:none;height:132px;display:flex;flex-direction:column;background:#262626;
+    border-top:1px solid var(--line)}
+  #consoleLog{flex:1;min-height:0;overflow:auto;padding:6px 10px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.7}
+  #consoleLog .time{color:#777}
+  #consoleLog .ok{color:var(--ok)}
+  #consoleLog .warn{color:var(--warn)}
+  #consoleLog .error{color:var(--danger)}
+  #console .panel-head button{min-height:24px;padding:2px 10px;font-size:11px}
+
+  /* ---- ゲート・トースト ---- */
+  #gate{flex:1;display:flex;align-items:center;justify-content:center;padding:20px}
+  #gate .box{max-width:520px;text-align:center;background:var(--panel);
+    border:1px solid var(--line2);border-radius:8px;padding:28px 24px}
+  #gate .big{font-size:40px}
+  #toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%) translateY(80px);
+    background:var(--accent);color:var(--on-accent);font-weight:700;border-radius:999px;
+    padding:11px 22px;transition:transform .25s;z-index:50;max-width:92vw;text-align:center;
+    pointer-events:none}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+
   @media (max-width:900px){
-    .layout{grid-template-columns:1fr}
-    .grid4{grid-template-columns:1fr 1fr}
-    .fish-row{grid-template-columns:1fr 1fr}
-    body{padding:12px}
+    #mobileTabs{display:flex}
+    #app{grid-template-columns:1fr}
+    #app .panel{display:none}
+    body[data-tab="hierarchy"] #panelHierarchy,
+    body[data-tab="scene"] #panelScene,
+    body[data-tab="inspector"] #panelInspector{display:flex}
+    #console{height:104px}
+    #toolbar .title{font-size:13px}
+    #meLabel{display:none}
   }
 </style>
 </head>
-<body>
-<header>
-  <h1>🎣 よりみち釣り 管理画面</h1>
-  <p class="sub">島の作成・修正・削除ができます。保存するとプレイ中の全員の画面にすぐ反映されます（再起動・再読み込みなし）。</p>
+<body data-tab="scene">
+<header id="toolbar">
+  <span class="title">🎣 よりみち釣り 管理画面</span>
+  <button id="newIslandBtn">＋ 島を追加</button>
+  <button id="saveBtn" class="primary">💾 保存して反映</button>
+  <button id="reloadBtn">再読み込み</button>
+  <span id="dirtyLabel"></span>
+  <span class="spacer"></span>
+  <span id="meLabel"></span>
+  <a href="/">ゲームを開く</a>
 </header>
+<nav id="mobileTabs">
+  <button data-tab-btn="hierarchy">Hierarchy</button>
+  <button data-tab-btn="scene" class="active">Scene</button>
+  <button data-tab-btn="inspector">Inspector</button>
+</nav>
 
-<section id="gate" class="panel" hidden>
-  <div class="big">🔐</div>
-  <h2 id="gateTitle">確認中…</h2>
-  <p id="gateMsg" class="sub"></p>
-  <p id="gateActions"></p>
+<section id="gate" hidden>
+  <div class="box">
+    <div class="big">🔐</div>
+    <h2 id="gateTitle">確認中…</h2>
+    <p id="gateMsg" class="hint"></p>
+    <p id="gateActions"></p>
+  </div>
 </section>
 
-<div id="app" hidden>
-  <div class="toolbar">
-    <button id="newIslandBtn" class="primary">＋ 新しい島を作る</button>
-    <button id="reloadBtn">再読み込み</button>
-    <span class="spacer"></span>
-    <span id="meLabel" class="sub" style="margin:0"></span>
-    <a href="/">ゲームを開く</a>
-  </div>
-  <div class="layout">
-    <aside class="panel">
-      <h2>島の一覧</h2>
-      <div id="islandList"></div>
-      <p class="hint">組み込みの5島は閲覧のみ。追加した島は編集・削除できます。</p>
-    </aside>
-    <main class="panel" id="editorPanel">
-      <div id="editor"></div>
-    </main>
-  </div>
-</div>
+<main id="app" hidden>
+  <section class="panel" id="panelHierarchy">
+    <div class="panel-head">Hierarchy<span class="spacer"></span><span id="islandCount" class="hint"></span></div>
+    <div class="panel-body">
+      <div id="hierarchy" class="tree"></div>
+      <p class="hint">島を選ぶとSceneとInspectorが切り替わります。組み込みの5島は閲覧のみ、追加した島は編集・削除できます。</p>
+    </div>
+  </section>
+  <section class="panel" id="panelScene">
+    <div class="panel-head">
+      <button class="tabbtn active" id="sceneTabBtn">Scene</button>
+      <button class="tabbtn" id="mapTabBtn">Map（位置）</button>
+      <span class="spacer"></span>
+      <span class="hint" id="sceneModeHint">ドラッグで回転 / ホイール・ピンチでズーム</span>
+    </div>
+    <div id="sceneWrap">
+      <div id="sceneCanvasWrap"></div>
+      <canvas id="map" width="1000" height="640" hidden></canvas>
+      <div id="sceneHint">プレビュー（保存前の見た目）</div>
+      <div id="sceneLabel"></div>
+    </div>
+  </section>
+  <section class="panel" id="panelInspector">
+    <div class="panel-head">Inspector</div>
+    <div class="panel-body" id="inspector"></div>
+  </section>
+</main>
+
+<footer id="console">
+  <div class="panel-head">Console<span class="spacer"></span>
+    <button id="clearConsoleBtn">クリア</button></div>
+  <div id="consoleLog"></div>
+</footer>
 <div id="toast"></div>
 
 <script>
@@ -129,19 +229,41 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 const hexOr = (v, fb) => (typeof v === 'string' && HEX.test(v)) ? v.toLowerCase() : fb;
 
 let S = null;            // /api/admin/world/state の応答
-let selectedId = null;   // 編集中の島ID（新規は draft.id）
-let draft = null;        // 編集中の島定義
+let selectedId = null;   // 編集中の島ID（新規は null）
+let draft = null;        // 編集中の島定義（Inspectorの入力はここへ直接反映）
 let isNew = false;
 let readonly = false;
 let pondDefault = true;  // ため池の魚を既定テーブルにするか
 let shopTouched = false; // 品揃えを手で変えたか（新規時の自動追従用）
 let dirty = false;
+let sel = { kind: 'island' }; // Hierarchy選択: island/merchant/fishGroup/fish/shop
+let sceneMode = 'scene';      // 'scene' | 'map'
 
 function toast(msg) {
   const t = $('#toast');
   t.textContent = msg;
   t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), 3200);
+}
+function logConsole(msg, kind) {
+  const log = $('#consoleLog');
+  const time = new Date().toLocaleTimeString('ja-JP', { hour12: false });
+  const line = document.createElement('div');
+  line.innerHTML = `<span class="time">[${time}]</span> <span class="${kind || ''}"></span>`;
+  line.lastChild.textContent = msg;
+  log.appendChild(line);
+  while (log.children.length > 200) log.removeChild(log.firstChild);
+  log.scrollTop = log.scrollHeight;
+}
+function setDirty(v) {
+  dirty = v;
+  $('#dirtyLabel').textContent = dirty ? '● 未保存の変更あり' : '';
+  updateSaveButton();
+}
+function updateSaveButton() {
+  const btn = $('#saveBtn');
+  btn.disabled = !draft || readonly;
+  btn.textContent = isNew ? '💾 この島を作成' : '💾 保存して反映';
 }
 
 // ---- 期待値（1回あたり平均コイン。Luckなし・変異込み） ----
@@ -157,7 +279,6 @@ function expectedValue(fishList) {
   let sum = 0;
   for (const f of list) {
     const lo = Number(f.minCm) || 1, hi = Number(f.maxCm) || lo;
-    // サイズ倍率は最小0.7〜最大1.6で線形。平均は約1.15（同サイズなら0.7）
     const sizeFactor = hi > lo ? 1.15 : 0.7;
     sum += Number(f.weight) * (Number(f.value) || 0) * sizeFactor;
   }
@@ -174,7 +295,6 @@ function overlapWith(ox, oz, excludeId) {
   return null;
 }
 function suggestPosition(excludeId) {
-  // 既存の島から程よい距離（約140）にある空き場所を探す
   let best = null;
   for (let x = -320; x <= 320; x += 5) {
     for (let z = -340; z <= 280; z += 5) {
@@ -211,24 +331,90 @@ function uniqueFishName(base, taken) {
   taken.add(name);
   return name;
 }
+function pondFishList() {
+  return pondDefault ? (S.defaultPondFish || []) : (draft.pondFish || []);
+}
 
-// ---- 一覧 ----
-function renderList() {
+// ---- Hierarchy ----
+function nodeHtml(attrs, icon, name, meta, selected, twisty) {
+  return `<div class="node ${selected ? 'selected' : ''}" ${attrs}>
+    <span class="twisty">${twisty || ''}</span><span>${icon}</span>
+    <span class="nm">${esc(name)}</span>
+    ${meta ? `<span class="meta">${esc(meta)}</span>` : ''}</div>`;
+}
+function renderHierarchy() {
+  if (!S) return;
   const builtin = new Set(S.builtinIds);
-  $('#islandList').innerHTML = S.islands.map((isl) => {
-    const isBuiltin = builtin.has(isl.id);
-    const ev = Math.round(expectedValue(isl.fish));
-    return `<button class="island-card ${isl.id === selectedId ? 'selected' : ''}"
-        data-select="${esc(isl.id)}">
-      <span class="nm">${esc(isl.icon || '🏝')} ${esc(isl.name)}</span>
-      <span class="badge ${isBuiltin ? '' : 'custom'}">${isBuiltin ? '組み込み・閲覧のみ' : '追加島・編集可'}</span>
-      <div class="meta">Lv${isl.requiredLevel}〜 ／ 位置 (${isl.ox}, ${isl.oz})<br>
-      海の魚${isl.fish.length}種・池の魚${(isl.pondFish || []).length}種 ／ 期待値 約${ev}コイン/回</div>
-    </button>`;
-  }).join('') + `<p class="hint">島は最大${S.limits.maxIslands}まで（現在${S.islands.length}）</p>`;
-  $$('#islandList [data-select]').forEach((b) => {
-    b.addEventListener('click', () => selectIsland(b.dataset.select));
+  $('#islandCount').textContent = `${S.islands.length} / 最大${S.limits.maxIslands}島`;
+  const islands = S.islands.slice();
+  if (isNew && draft) islands.push(draft);
+  let html = '';
+  for (const isl of islands) {
+    const isCurrent = draft && (isNew ? isl === draft : isl.id === selectedId);
+    const isBuiltin = builtin.has(isl.id) && !isNew;
+    html += nodeHtml(`data-node-island="${esc(isl.id)}"`, esc(isl.icon || '🏝'),
+      isl.name || '(名前なし)',
+      `Lv${isl.requiredLevel}〜${isBuiltin ? ' 組み込み' : isNew && isCurrent ? ' 未保存' : ''}`,
+      isCurrent && sel.kind === 'island', isCurrent ? '▾' : '▸');
+    if (!isCurrent) continue;
+    const d = draft;
+    let kids = '';
+    kids += nodeHtml('data-node="merchant"', '🧑', `商人: ${d.merchant || '商人'}`,
+      '', sel.kind === 'merchant');
+    const fishGroup = (pool, label, list) => {
+      const open = (sel.kind === 'fishGroup' || sel.kind === 'fish') && sel.pool === pool;
+      let h = nodeHtml(`data-node-group="${pool}"`, pool === 'fish' ? '🐟' : '🎣',
+        `${label}（${list.length}種）`,
+        `約${Math.round(expectedValue(list))}コイン/回`,
+        sel.kind === 'fishGroup' && sel.pool === pool, open ? '▾' : '▸');
+      if (open) {
+        h += '<div class="children">' + list.map((f, i) =>
+          nodeHtml(`data-node-fish="${pool}:${i}"`, '🐠', f.name || '(名前なし)',
+            f.rarity || '', sel.kind === 'fish' && sel.pool === pool && sel.idx === i)
+        ).join('') + '</div>';
+      }
+      return h;
+    };
+    kids += fishGroup('fish', '海の魚', d.fish || []);
+    kids += fishGroup('pondFish', 'ため池の魚', pondFishList());
+    const shopCount = d.shop
+      ? (d.shop.rods.length + d.shop.baits.length + d.shop.boats.length) : 0;
+    kids += nodeHtml('data-node="shop"', '🛒', 'ショップ', `${shopCount}品`,
+      sel.kind === 'shop');
+    html += `<div class="children">${kids}</div>`;
+  }
+  $('#hierarchy').innerHTML = html;
+  $$('#hierarchy [data-node-island]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const id = el.dataset.nodeIsland;
+      if (draft && (isNew ? id === draft.id : id === selectedId)) {
+        selectNode({ kind: 'island' });
+      } else {
+        selectIsland(id);
+      }
+    });
   });
+  $$('#hierarchy [data-node]').forEach((el) => {
+    el.addEventListener('click', () => selectNode({ kind: el.dataset.node }));
+  });
+  $$('#hierarchy [data-node-group]').forEach((el) => {
+    el.addEventListener('click', () =>
+      selectNode({ kind: 'fishGroup', pool: el.dataset.nodeGroup }));
+  });
+  $$('#hierarchy [data-node-fish]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const [pool, idx] = el.dataset.nodeFish.split(':');
+      selectNode({ kind: 'fish', pool, idx: Number(idx) });
+    });
+  });
+}
+function selectNode(next) {
+  sel = next;
+  renderHierarchy();
+  renderInspector();
+  updateSceneLabel();
+  schedulePreview();
+  if (window.innerWidth <= 900 && next.kind !== 'island') setMobileTab('inspector');
 }
 
 // ---- ドラフトの読み込み ----
@@ -243,28 +429,38 @@ function loadDraft(isl) {
   } else {
     const raw = (S.customIslands || []).find((i) => i.id === isl.id) || isl;
     draft = clone(raw);
-    // APIで後付けされた魚も編集対象に取り込む（保存時に定義へ統合される）
     const extra = (S.customFish && S.customFish[isl.id]) || [];
     const have = new Set(draft.fish.map((f) => f.name));
     for (const f of extra) if (!have.has(f.name)) draft.fish.push(clone(f));
     pondDefault = !draft.pondFish;
     if (pondDefault) draft.pondFish = clone(S.defaultPondFish);
   }
+  if (!draft.shop) draft.shop = defaultShop(draft.requiredLevel || 1);
+  if (!draft.pondFish) draft.pondFish = clone(S.defaultPondFish);
   selectedId = isl.id;
-  dirty = false;
+  sel = { kind: 'island' };
+  setDirty(false);
+}
+function refreshAll() {
+  renderHierarchy();
+  renderInspector();
+  updateSceneLabel();
+  schedulePreview();
+  if (sceneMode === 'map') drawMap();
 }
 function selectIsland(id) {
   if (dirty && !confirm('保存していない変更があります。破棄して移動しますか？')) return;
   const isl = S.islands.find((i) => i.id === id);
   if (!isl) return;
   loadDraft(isl);
-  renderList();
-  renderEditor();
+  logConsole(`島「${isl.name}」を選択${readonly ? '（組み込み・閲覧のみ）' : ''}`);
+  refreshAll();
 }
 function newIsland() {
   if (dirty && !confirm('保存していない変更があります。破棄して新しい島を作りますか？')) return;
   if (S.islands.length >= S.limits.maxIslands) {
     toast(`島は最大${S.limits.maxIslands}までだよ`);
+    logConsole(`島は最大${S.limits.maxIslands}までです`, 'warn');
     return;
   }
   const taken = allFishNames(null);
@@ -290,175 +486,190 @@ function newIsland() {
   pondDefault = true;
   shopTouched = false;
   selectedId = null;
-  dirty = true;
-  renderList();
-  renderEditor();
+  sel = { kind: 'island' };
+  setDirty(true);
+  logConsole(`新しい島を作成中（位置 ${pos.ox}, ${pos.oz} を自動提案）`);
+  refreshAll();
+  if (window.innerWidth <= 900) setMobileTab('inspector');
 }
 
-// ---- エディタ描画 ----
+// ---- Inspector ----
 const THEME_FIELDS = [
   ['grass', '草地'], ['sand', '砂地'], ['path', '道'], ['rock', '岩'],
   ['pierWood', '桟橋（木）'], ['pierDark', '桟橋（影）'], ['lamp', 'ランプ'],
-  ['leafEmissive', '葉の発光（黒=なし）'],
+  ['leafEmissive', '葉の発光'],
 ];
 const EMOJI_PRESETS = ['🏝', '🌻', '🌸', '❄️', '🔥', '⭐', '🌙', '🍓', '🐱', '🎃', '🎄', '🌈', '🍄', '🏖️', '🦋', '🍁'];
+const comp = (title, body) =>
+  `<details class="comp" open><summary>⚙ ${title}</summary><div class="comp-body">${body}</div></details>`;
+const frow = (label, inner, hint) =>
+  `<div class="frow"><label>${label}</label><div>${inner}</div>${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
 
-function fishRowHtml(pool, f, idx, totalW) {
-  const rate = totalW > 0 ? (Number(f.weight) / totalW * 100) : 0;
-  const rarityOpts = S.rarities.map((r) =>
-    `<option ${r === f.rarity ? 'selected' : ''}>${esc(r)}</option>`).join('');
-  const modelOpts = S.fishModels.map((m) =>
-    `<option value="${esc(m)}" ${m === f.model ? 'selected' : ''}>${esc(m)}</option>`).join('');
-  const fld = (name, label, inner) =>
-    `<div><label>${label}</label>${inner}</div>`;
-  const num = (name, val, step) =>
-    `<input type="number" step="${step || 'any'}" data-pool="${pool}" data-idx="${idx}" data-ffield="${name}" value="${esc(val)}">`;
-  return `<div class="fish-row">
-    ${fld('name', '名前', `<input type="text" maxlength="20" data-pool="${pool}" data-idx="${idx}" data-ffield="name" value="${esc(f.name)}">
-      <div class="rate">出現率 約${rate.toFixed(1)}%</div>`)}
-    ${fld('value', '基本価格', num('value', f.value, '1'))}
-    ${fld('weight', '出現重み', num('weight', f.weight))}
-    ${fld('minCm', '最小cm', num('minCm', f.minCm, '1'))}
-    ${fld('maxCm', '最大cm', num('maxCm', f.maxCm, '1'))}
-    ${fld('rarity', 'レアリティ', `<select data-pool="${pool}" data-idx="${idx}" data-ffield="rarity">${rarityOpts}</select>`)}
-    ${fld('color', '色', `<input type="color" data-pool="${pool}" data-idx="${idx}" data-ffield="color" value="${hexOr(f.color, '#9fc6d8')}">`)}
-    ${fld('model', 'モデル', `<select data-pool="${pool}" data-idx="${idx}" data-ffield="model">${modelOpts}</select>`)}
-    <div><label>&nbsp;</label><button type="button" data-remove-fish="${pool}:${idx}" title="この魚を削除">削除</button></div>
-  </div>`;
-}
-function fishListHtml(pool, list) {
-  const totalW = list.reduce((a, f) => a + (Number(f.weight) || 0), 0);
-  return list.map((f, i) => fishRowHtml(pool, f, i, totalW)).join('')
-    || '<p class="hint">魚がありません。1種以上必要です。</p>';
-}
-function shopGroupHtml(key, label) {
-  const items = S.catalog[key].map((item) => {
-    const checked = draft.shop && draft.shop[key] && draft.shop[key].includes(item.id);
-    return `<label class="shop-item">
-      <input type="checkbox" data-shop="${key}" value="${esc(item.id)}" ${checked ? 'checked' : ''}>
-      <span>${esc(item.icon || '')} ${esc(item.name)}<br>
-      <span class="price">${item.price}コイン / Lv${item.level}〜</span></span>
-    </label>`;
-  }).join('');
-  return `<h3>${label}</h3><div class="shop-group">${items}</div>`;
-}
-function renderEditor() {
+function renderInspector() {
+  const box = $('#inspector');
+  if (!draft) { box.innerHTML = '<p class="hint">島を選択してください</p>'; return; }
   const d = draft;
-  const t = d.theme || {};
-  const themeInputs = THEME_FIELDS.map(([key, label]) =>
-    `<div class="field"><label>${label}</label>
-     <input type="color" data-theme="${key}" value="${hexOr(t[key], '#69b96b')}"></div>`).join('');
-  const listInputs = (key, label, count, fb) => {
-    const arr = Array.isArray(t[key]) ? t[key] : [];
-    let html = '';
-    for (let i = 0; i < count; i++) {
-      html += `<div class="field"><label>${label}${i + 1}</label>
-        <input type="color" data-theme-list="${key}" data-theme-idx="${i}"
-          value="${hexOr(arr[i], fb)}"></div>`;
-    }
-    return html;
-  };
-  $('#editor').innerHTML = `
-  <h2>${isNew ? '新しい島' : esc(d.icon || '🏝') + ' ' + esc(d.name)}
-    ${readonly ? '<span class="badge">組み込み島・閲覧のみ</span>' : ''}</h2>
-  <div class="errors" id="errors"></div>
-  <fieldset ${readonly ? 'disabled' : ''}>
-  <h3>基本</h3>
-  <div class="grid3">
-    <div class="field"><label>島の名前（20文字まで）</label>
-      <input type="text" maxlength="20" data-field="name" value="${esc(d.name)}"></div>
-    <div class="field"><label>アイコン（絵文字）</label>
-      <input type="text" maxlength="4" data-field="icon" value="${esc(d.icon || '🏝')}">
-      <div class="emoji-row">${EMOJI_PRESETS.map((e) =>
-        `<button type="button" data-emoji="${e}">${e}</button>`).join('')}</div></div>
-    <div class="field"><label>必要レベル（1〜50）</label>
-      <input type="number" min="1" max="50" step="1" data-field="requiredLevel" value="${esc(d.requiredLevel)}">
-      <div class="hint">このレベル未満だとこの島では釣れません</div></div>
-  </div>
-  <div class="grid3">
-    <div class="field"><label>島ID（英小文字始まり・変更不可）</label>
-      <input type="text" data-field="id" value="${esc(d.id)}" ${isNew ? '' : 'readonly'}></div>
-    <div class="field"><label>商人の名前</label>
-      <input type="text" maxlength="12" data-field="merchant" value="${esc(d.merchant || '')}"></div>
-    <div class="field"><label>説明（60文字まで）</label>
-      <input type="text" maxlength="60" data-field="desc" value="${esc(d.desc || '')}"></div>
-  </div>
-  <div class="grid4">
-    <div class="field"><label>商人の服の色</label>
-      <input type="color" data-field="merchantColor" value="${hexOr(d.merchantColor, '#2f7d6b')}"></div>
-    <div class="field"><label>商人の帽子の色</label>
-      <input type="color" data-field="merchantHat" value="${hexOr(d.merchantHat, '#ffd166')}"></div>
-  </div>
-
-  <h3>位置</h3>
-  <div class="grid3">
-    <div class="field"><label>X座標（-400〜400）</label>
-      <input type="number" step="any" data-field="ox" value="${esc(d.ox)}"></div>
-    <div class="field"><label>Z座標（-400〜400）</label>
-      <input type="number" step="any" data-field="oz" value="${esc(d.oz)}"></div>
-    <div class="field"><label>&nbsp;</label>
-      <button type="button" id="suggestBtn">空き場所を自動提案</button></div>
-  </div>
-  <canvas id="map" width="900" height="460"></canvas>
-  <div class="warn" id="overlapWarn"></div>
-  <p class="hint">地図の四角が島の大きさです。水色が編集中の島。既存の島と重なる場所には置けません。船で行き来するので、他の島から程よい距離がおすすめです。</p>
-
-  <h3>テーマ色</h3>
-  <div class="grid4">${themeInputs}
-    ${listInputs('leaves', '木の葉', 3, '#4e9e57')}
-    ${listInputs('stallRoofs', '屋台の屋根', 2, '#55d6f5')}
-    ${listInputs('flowers', '花', 4, '#ff8fa3')}
-  </div>
-  <div class="grid3">
-    <div class="field"><label>屋台の看板1</label>
-      <input type="text" maxlength="12" data-stall-label="0" value="${esc((t.stallLabels || [])[0] || '魚買取・釣り具')}"></div>
-    <div class="field"><label>屋台の看板2</label>
-      <input type="text" maxlength="12" data-stall-label="1" value="${esc((t.stallLabels || [])[1] || '屋台')}"></div>
-    <div class="field"><label>&nbsp;</label>
-      <label class="checkline"><input type="checkbox" data-theme-glow ${t.glow ? 'checked' : ''}> 発光する島（夜っぽい雰囲気）</label></div>
-  </div>
-
-  <h3>ショップの品揃え</h3>
-  ${shopGroupHtml('rods', '竿')}
-  ${shopGroupHtml('baits', '餌')}
-  ${shopGroupHtml('boats', '船')}
-
-  <h3>海の魚</h3>
-  <div class="ev" id="evSea"></div>
-  <div id="fishSea">${fishListHtml('fish', d.fish)}</div>
-  <button type="button" data-add-fish="fish">＋ 海の魚を追加</button>
-
-  <h3>ため池の魚</h3>
-  <label class="checkline"><input type="checkbox" id="pondDefaultChk" ${pondDefault ? 'checked' : ''}>
-    既定のため池の魚を使う（オフにすると自分で編集できます）</label>
-  <div class="ev" id="evPond"></div>
-  <fieldset id="pondFieldset" ${pondDefault ? 'disabled' : ''}>
-    <div id="fishPond">${fishListHtml('pondFish', d.pondFish || [])}</div>
-    <button type="button" data-add-fish="pondFish">＋ ため池の魚を追加</button>
-  </fieldset>
-  </fieldset>
-
-  ${readonly ? '<p class="hint">組み込み島はここでは変更できません。新しい島を作るか、追加島を選んでください。</p>' : `
-  <div class="actions">
-    <button class="primary" id="saveBtn">${isNew ? 'この島を作成する' : '保存して反映する'}</button>
-    <span class="spacer"></span>
-    ${isNew ? '' : '<button class="danger" id="deleteBtn">この島を削除</button>'}
-  </div>`}`;
-
+  const dis = readonly ? 'disabled' : '';
+  let html = '';
+  if (sel.kind === 'island') {
+    const t = d.theme || {};
+    const themeInputs = THEME_FIELDS.map(([key, label]) =>
+      frow(label, `<input type="color" data-theme="${key}" value="${hexOr(t[key], '#69b96b')}">`)).join('');
+    const listInputs = (key, label, count, fb) => {
+      const arr = Array.isArray(t[key]) ? t[key] : [];
+      let h = '';
+      for (let i = 0; i < count; i++) {
+        h += frow(`${label}${i + 1}`,
+          `<input type="color" data-theme-list="${key}" data-theme-idx="${i}" value="${hexOr(arr[i], fb)}">`);
+      }
+      return h;
+    };
+    html = `<div class="insp-title">${esc(d.icon || '🏝')} ${esc(d.name || '(名前なし)')}
+      ${readonly ? '<span class="badge">組み込み島・閲覧のみ</span>' : ''}
+      ${isNew ? '<span class="badge custom">未保存</span>' : ''}</div>
+    <fieldset ${dis}>
+    ${comp('Island', `
+      ${frow('名前', `<input type="text" maxlength="20" data-bind="name" value="${esc(d.name)}">`)}
+      ${frow('アイコン', `<input type="text" maxlength="4" data-bind="icon" value="${esc(d.icon || '🏝')}">
+        <div class="emoji-row">${EMOJI_PRESETS.map((e) =>
+          `<button type="button" data-emoji="${e}">${e}</button>`).join('')}</div>`)}
+      ${frow('必要レベル', `<input type="number" min="1" max="50" step="1" data-bind="requiredLevel" value="${esc(d.requiredLevel)}">`,
+        'このレベル未満だとこの島では釣れません')}
+      ${frow('島ID', `<input type="text" data-bind="id" value="${esc(d.id)}" ${isNew ? '' : 'readonly'}>`,
+        '英小文字始まり・保存後は変更不可')}
+      ${frow('説明', `<input type="text" maxlength="60" data-bind="desc" value="${esc(d.desc || '')}">`)}
+    `)}
+    ${comp('Transform（位置）', `
+      ${frow('X座標', `<input type="number" step="any" data-bind="ox" value="${esc(d.ox)}">`, '-400〜400')}
+      ${frow('Z座標', `<input type="number" step="any" data-bind="oz" value="${esc(d.oz)}">`, '-400〜400')}
+      <div class="actions">
+        <button type="button" id="suggestBtn">空き場所を自動提案</button>
+        <button type="button" id="showMapBtn">Mapで見る</button>
+      </div>
+      <div id="overlapWarn"></div>
+      <p class="hint">既存の島と重なる場所には置けません。船で行き来するので、他の島から程よい距離がおすすめです。</p>
+    `)}
+    ${comp('Theme（テーマ色）', `
+      ${themeInputs}
+      ${listInputs('leaves', '木の葉', 3, '#4e9e57')}
+      ${listInputs('stallRoofs', '屋台の屋根', 2, '#55d6f5')}
+      ${listInputs('flowers', '花', 4, '#ff8fa3')}
+      ${frow('屋台の看板1', `<input type="text" maxlength="12" data-stall-label="0" value="${esc((t.stallLabels || [])[0] || '魚買取・釣り具')}">`)}
+      ${frow('屋台の看板2', `<input type="text" maxlength="12" data-stall-label="1" value="${esc((t.stallLabels || [])[1] || '屋台')}">`)}
+      <label class="checkline"><input type="checkbox" data-theme-glow ${t.glow ? 'checked' : ''}>
+        発光する島（夜っぽい雰囲気）</label>
+      <p class="hint">色を変えるとSceneプレビューにすぐ反映されます。</p>
+    `)}
+    </fieldset>
+    ${readonly ? '<p class="hint">組み込み島はここでは変更できません。新しい島を作るか、追加島を選んでください。</p>' : `
+    <div class="actions">
+      <button class="primary" data-save>${isNew ? 'この島を作成する' : '保存して反映する'}</button>
+      <span class="spacer"></span>
+      ${isNew ? '' : '<button class="danger" id="deleteBtn">この島を削除</button>'}
+    </div>`}`;
+  } else if (sel.kind === 'merchant') {
+    html = `<div class="insp-title">🧑 商人</div>
+    <fieldset ${dis}>
+    ${comp('Merchant', `
+      ${frow('名前', `<input type="text" maxlength="12" data-bind="merchant" value="${esc(d.merchant || '')}">`)}
+      ${frow('服の色', `<input type="color" data-bind="merchantColor" value="${hexOr(d.merchantColor, '#2f7d6b')}">`)}
+      ${frow('帽子の色', `<input type="color" data-bind="merchantHat" value="${hexOr(d.merchantHat, '#ffd166')}">`)}
+      <p class="hint">広場の屋台に立つ商人です。魚の売却と竿・餌・船の購入を担当します。</p>
+    `)}
+    </fieldset>`;
+  } else if (sel.kind === 'fishGroup') {
+    const pool = sel.pool;
+    const isPond = pool === 'pondFish';
+    const list = isPond ? pondFishList() : (d.fish || []);
+    const ev = Math.round(expectedValue(list));
+    html = `<div class="insp-title">${isPond ? '🎣 ため池の魚' : '🐟 海の魚'}（${list.length}種）</div>
+    ${comp(isPond ? 'Pond Fish' : 'Sea Fish', `
+      <div class="ev">${isPond ? 'ため池' : '海'}の期待値 <b>約${ev}コイン/回</b>
+        <div class="hint">Luckなし・変異込み。よりみち島の海は約59、夕凪島は約112、火山島は約319。ため池は海より少し控えめが目安です。</div></div>
+      ${isPond ? `<label class="checkline"><input type="checkbox" id="pondDefaultChk"
+          ${pondDefault ? 'checked' : ''} ${dis}>
+          既定のため池の魚を使う（オフにすると自分で編集できます）</label>` : ''}
+      <p class="hint">Hierarchyで魚を選ぶと、1匹ずつ編集できます。Sceneには選択中の魚モデルが表示されます。</p>
+      <button type="button" data-add-fish="${pool}" ${dis || (isPond && pondDefault) ? 'disabled' : ''}>
+        ＋ ${isPond ? 'ため池' : '海'}の魚を追加</button>
+    `)}`;
+  } else if (sel.kind === 'fish') {
+    const pool = sel.pool;
+    const isPond = pool === 'pondFish';
+    const list = isPond ? pondFishList() : (d.fish || []);
+    const f = list[sel.idx];
+    if (!f) { sel = { kind: 'fishGroup', pool }; renderInspector(); return; }
+    const totalW = list.reduce((a, x) => a + (Number(x.weight) || 0), 0);
+    const rate = totalW > 0 ? (Number(f.weight) / totalW * 100) : 0;
+    const locked = readonly || (isPond && pondDefault);
+    const rarityOpts = S.rarities.map((r) =>
+      `<option ${r === f.rarity ? 'selected' : ''}>${esc(r)}</option>`).join('');
+    const modelOpts = S.fishModels.map((m) =>
+      `<option value="${esc(m)}" ${m === f.model ? 'selected' : ''}>${esc(m)}</option>`).join('');
+    html = `<div class="insp-title">🐠 ${esc(f.name || '(名前なし)')}
+      <span class="badge">${isPond ? 'ため池' : '海'}</span></div>
+    <fieldset ${locked ? 'disabled' : ''}>
+    ${comp('Fish', `
+      ${frow('名前', `<input type="text" maxlength="20" data-ffield="name" value="${esc(f.name)}">`)}
+      ${frow('基本価格', `<input type="number" step="1" data-ffield="value" value="${esc(f.value)}">`, '1〜100000コイン')}
+      ${frow('出現重み', `<input type="number" step="any" data-ffield="weight" value="${esc(f.weight)}">`,
+        `出現率 約${rate.toFixed(1)}%（0.01〜100）`)}
+      ${frow('最小cm', `<input type="number" step="1" data-ffield="minCm" value="${esc(f.minCm)}">`)}
+      ${frow('最大cm', `<input type="number" step="1" data-ffield="maxCm" value="${esc(f.maxCm)}">`)}
+      ${frow('レアリティ', `<select data-ffield="rarity">${rarityOpts}</select>`)}
+      ${frow('色', `<input type="color" data-ffield="color" value="${hexOr(f.color, '#9fc6d8')}">`)}
+      ${frow('モデル', `<select data-ffield="model">${modelOpts}</select>`)}
+      <div class="ev">${isPond ? 'ため池' : '海'}の期待値 <b>約${Math.round(expectedValue(list))}コイン/回</b></div>
+      <div class="actions"><button type="button" class="danger" data-remove-fish>この魚を削除</button></div>
+    `)}
+    </fieldset>
+    ${isPond && pondDefault ? '<p class="hint">既定テーブル使用中です。編集するには「ため池の魚」グループで既定をオフにしてください。</p>' : ''}`;
+  } else if (sel.kind === 'shop') {
+    const group = (key, label) => `<h4>${label}</h4><div class="shop-group">`
+      + S.catalog[key].map((item) => {
+        const checked = d.shop && d.shop[key] && d.shop[key].includes(item.id);
+        return `<label class="shop-item">
+          <input type="checkbox" data-shop="${key}" value="${esc(item.id)}" ${checked ? 'checked' : ''}>
+          <span>${esc(item.icon || '')} ${esc(item.name)}<br>
+          <span class="price">${item.price}コイン / Lv${item.level}〜</span></span></label>`;
+      }).join('') + '</div>';
+    html = `<div class="insp-title">🛒 ショップ</div>
+    <fieldset ${dis}>
+    ${comp('Shop（品揃え）', `
+      ${group('rods', '竿')}${group('baits', '餌')}${group('boats', '船')}
+      <p class="hint">この島の商人で買える商品です。所有済みの竿・船はどこでも使えます。</p>
+    `)}
+    </fieldset>`;
+  }
+  box.innerHTML = html;
   // イベント配線
-  $$('#editor [data-emoji]').forEach((b) => b.addEventListener('click', () => {
-    $('[data-field="icon"]').value = b.dataset.emoji;
-    markDirty();
+  $$('#inspector [data-emoji]').forEach((b) => b.addEventListener('click', () => {
+    draft.icon = b.dataset.emoji;
+    const input = $('#inspector [data-bind="icon"]');
+    if (input) input.value = draft.icon;
+    setDirty(true);
+    renderHierarchy();
+    updateSceneLabel();
   }));
   const suggest = $('#suggestBtn');
   if (suggest) suggest.addEventListener('click', () => {
     const pos = suggestPosition(isNew ? null : draft.id);
-    $('[data-field="ox"]').value = pos.ox;
-    $('[data-field="oz"]').value = pos.oz;
-    markDirty();
+    draft.ox = pos.ox; draft.oz = pos.oz;
+    setDirty(true);
+    logConsole(`空き場所を提案: (${pos.ox}, ${pos.oz})`);
+    renderInspector();
+    if (sceneMode === 'map') drawMap();
   });
-  $$('#editor [data-add-fish]').forEach((b) => b.addEventListener('click', () => {
-    collectDraft();
+  const showMap = $('#showMapBtn');
+  if (showMap) showMap.addEventListener('click', () => setSceneMode('map'));
+  const pondChk = $('#pondDefaultChk');
+  if (pondChk) pondChk.addEventListener('change', () => {
+    pondDefault = pondChk.checked;
+    setDirty(true);
+    logConsole(pondDefault ? 'ため池の魚: 既定テーブルを使用' : 'ため池の魚: カスタム編集');
+    refreshAll();
+  });
+  $$('#inspector [data-add-fish]').forEach((b) => b.addEventListener('click', () => {
     const pool = b.dataset.addFish;
     const taken = allFishNames(isNew ? null : draft.id);
     for (const f of draft.fish.concat(draft.pondFish || [])) taken.add(f.name);
@@ -467,154 +678,514 @@ function renderEditor() {
       minCm: 15, maxCm: 30, rarity: 'レア', weightCoef: 14,
       color: '#9fc6d8', model: 'fish',
     });
-    dirty = true;
-    renderEditor();
+    setDirty(true);
+    selectNode({ kind: 'fish', pool, idx: draft[pool].length - 1 });
   }));
-  $$('#editor [data-remove-fish]').forEach((b) => b.addEventListener('click', () => {
-    collectDraft();
-    const [pool, idx] = b.dataset.removeFish.split(':');
-    draft[pool].splice(Number(idx), 1);
-    dirty = true;
-    renderEditor();
-  }));
-  const pondChk = $('#pondDefaultChk');
-  if (pondChk) pondChk.addEventListener('change', () => {
-    collectDraft();
-    pondDefault = pondChk.checked;
-    dirty = true;
-    renderEditor();
+  const removeBtn = $('#inspector [data-remove-fish]');
+  if (removeBtn) removeBtn.addEventListener('click', () => {
+    const pool = sel.pool;
+    const removed = draft[pool][sel.idx];
+    draft[pool].splice(sel.idx, 1);
+    setDirty(true);
+    logConsole(`魚「${removed ? removed.name : ''}」を削除（保存で反映）`, 'warn');
+    selectNode({ kind: 'fishGroup', pool });
   });
-  const saveBtn = $('#saveBtn');
+  const saveBtn = $('#inspector [data-save]');
   if (saveBtn) saveBtn.addEventListener('click', saveIsland);
   const delBtn = $('#deleteBtn');
   if (delBtn) delBtn.addEventListener('click', deleteIsland);
-  updateDerived();
+  updateOverlapWarn();
 }
-function markDirty() {
-  dirty = true;
-  updateDerived();
-}
-
-// ---- フォーム → ドラフト ----
-function collectDraft() {
-  if (!draft) return draft;
-  const val = (name) => {
-    const el = $(`#editor [data-field="${name}"]`);
-    return el ? el.value : '';
-  };
-  draft.id = val('id').trim();
-  draft.name = val('name').trim();
-  draft.icon = val('icon').trim() || '🏝';
-  draft.requiredLevel = Math.floor(Number(val('requiredLevel'))) || 1;
-  draft.merchant = val('merchant').trim() || '商人';
-  draft.desc = val('desc').trim();
-  draft.merchantColor = hexOr(val('merchantColor'), '#2f7d6b');
-  draft.merchantHat = hexOr(val('merchantHat'), '#ffd166');
-  draft.ox = Number(val('ox'));
-  draft.oz = Number(val('oz'));
-  const theme = clone(draft.theme || {});
-  $$('#editor [data-theme]').forEach((el) => { theme[el.dataset.theme] = el.value; });
-  $$('#editor [data-theme-list]').forEach((el) => {
-    const key = el.dataset.themeList;
-    if (!Array.isArray(theme[key])) theme[key] = [];
-    theme[key][Number(el.dataset.themeIdx)] = el.value;
-  });
-  const labels = $$('#editor [data-stall-label]').map((el) => el.value.trim());
-  if (labels.length) theme.stallLabels = labels;
-  const glow = $('#editor [data-theme-glow]');
-  if (glow) theme.glow = glow.checked;
-  draft.theme = theme;
-  draft.shop = { rods: [], baits: [], boats: [] };
-  $$('#editor [data-shop]:checked').forEach((el) => {
-    draft.shop[el.dataset.shop].push(el.value);
-  });
-  for (const pool of ['fish', 'pondFish']) {
-    const rows = {};
-    $$('#editor [data-pool="' + pool + '"]').forEach((el) => {
-      const idx = Number(el.dataset.idx);
-      if (!rows[idx]) rows[idx] = { ...(draft[pool][idx] || {}) };
-      const f = el.dataset.ffield;
-      rows[idx][f] = ['value', 'weight', 'minCm', 'maxCm'].includes(f)
-        ? Number(el.value) : el.value;
-      if (f === 'name') rows[idx][f] = el.value.trim();
-    });
-    draft[pool] = Object.keys(rows).sort((a, b) => a - b).map((k) => rows[k]);
-  }
-  return draft;
-}
-
-// ---- 期待値・重なり警告・地図の更新 ----
-function updateDerived() {
-  if (!draft || !S) return;
-  const oxEl = $('#editor [data-field="ox"]');
-  const ozEl = $('#editor [data-field="oz"]');
-  const ox = oxEl ? Number(oxEl.value) : draft.ox;
-  const oz = ozEl ? Number(ozEl.value) : draft.oz;
-  // 魚リストはDOMから軽く読む（collectDraftはしない。入力中でも壊れない）
-  const readPool = (pool) => {
-    const rows = {};
-    $$('#editor [data-pool="' + pool + '"]').forEach((el) => {
-      const idx = Number(el.dataset.idx);
-      if (!rows[idx]) rows[idx] = {};
-      rows[idx][el.dataset.ffield] = el.value;
-    });
-    return Object.values(rows);
-  };
-  const evSea = $('#evSea');
-  if (evSea) {
-    evSea.innerHTML = `海の期待値 <b>約${Math.round(expectedValue(readPool('fish')))}コイン/回</b>
-      <span class="hint">（Luckなし・変異込み。よりみち島は約59、夕凪島は約112、火山島は約319）</span>`;
-  }
-  const evPond = $('#evPond');
-  if (evPond) {
-    const list = pondDefault ? S.defaultPondFish : readPool('pondFish');
-    evPond.innerHTML = `ため池の期待値 <b>約${Math.round(expectedValue(list))}コイン/回</b>
-      <span class="hint">（海より少し控えめが目安）</span>`;
-  }
+function updateOverlapWarn() {
   const warn = $('#overlapWarn');
-  if (warn) {
-    const hit = (Number.isFinite(ox) && Number.isFinite(oz))
-      ? overlapWith(ox, oz, isNew ? null : draft.id) : null;
-    warn.textContent = hit
-      ? `⚠ ${hit.name}と近すぎます。この場所には置けません。「空き場所を自動提案」を押してみてください。`
-      : '';
-    warn.className = hit ? 'warn' : 'ok-note';
-    if (!hit && Number.isFinite(ox) && Number.isFinite(oz)) {
-      warn.textContent = '✓ この場所に置けます';
+  if (!warn || !draft) return;
+  const hit = (Number.isFinite(draft.ox) && Number.isFinite(draft.oz))
+    ? overlapWith(draft.ox, draft.oz, isNew ? null : draft.id) : null;
+  warn.className = hit ? 'warn' : 'ok-note';
+  warn.textContent = hit
+    ? `⚠ ${hit.name}と近すぎます。この場所には置けません。「空き場所を自動提案」を押してみてください。`
+    : '✓ この場所に置けます';
+}
+
+// Inspectorの入力をドラフトへ直接反映
+$('#inspector').addEventListener('input', (e) => {
+  if (!draft || readonly) return;
+  const el = e.target;
+  const ds = el.dataset || {};
+  setDirty(true);
+  if (ds.bind) {
+    const key = ds.bind;
+    if (key === 'requiredLevel') {
+      draft.requiredLevel = Math.max(1, Math.min(50, Math.floor(Number(el.value)) || 1));
+      if (isNew && !shopTouched) draft.shop = defaultShop(draft.requiredLevel);
+      renderHierarchy();
+    } else if (key === 'ox' || key === 'oz') {
+      draft[key] = Number(el.value);
+      updateOverlapWarn();
+      updateSceneLabel();
+      if (sceneMode === 'map') drawMap();
+    } else if (key === 'merchantColor' || key === 'merchantHat') {
+      draft[key] = el.value;
+      schedulePreview();
+    } else {
+      draft[key] = el.value;
+      if (key === 'name' || key === 'icon' || key === 'merchant') {
+        renderHierarchy();
+        updateSceneLabel();
+      }
+    }
+  } else if (ds.theme) {
+    if (!draft.theme) draft.theme = {};
+    draft.theme[ds.theme] = el.value;
+    schedulePreview();
+  } else if (ds.themeList) {
+    if (!draft.theme) draft.theme = {};
+    if (!Array.isArray(draft.theme[ds.themeList])) draft.theme[ds.themeList] = [];
+    draft.theme[ds.themeList][Number(ds.themeIdx)] = el.value;
+    schedulePreview();
+  } else if (ds.stallLabel !== undefined) {
+    if (!draft.theme) draft.theme = {};
+    if (!Array.isArray(draft.theme.stallLabels)) draft.theme.stallLabels = [];
+    draft.theme.stallLabels[Number(ds.stallLabel)] = el.value;
+  } else if (ds.themeGlow !== undefined) {
+    if (!draft.theme) draft.theme = {};
+    draft.theme.glow = el.checked;
+    schedulePreview();
+  } else if (ds.shop) {
+    shopTouched = true;
+    if (!draft.shop) draft.shop = { rods: [], baits: [], boats: [] };
+    const arr = draft.shop[ds.shop];
+    const i = arr.indexOf(el.value);
+    if (el.checked && i < 0) arr.push(el.value);
+    if (!el.checked && i >= 0) arr.splice(i, 1);
+    renderHierarchy();
+  } else if (ds.ffield && sel.kind === 'fish') {
+    const list = sel.pool === 'pondFish' ? draft.pondFish : draft.fish;
+    const f = list && list[sel.idx];
+    if (!f) return;
+    const key = ds.ffield;
+    f[key] = ['value', 'weight', 'minCm', 'maxCm'].includes(key)
+      ? Number(el.value) : el.value;
+    if (key === 'name') { renderHierarchy(); updateSceneLabel(); }
+    if (key === 'color' || key === 'model') schedulePreview();
+  }
+});
+
+// ---- Sceneプレビュー（Three.js・簡易再現） ----
+const POND_LOCAL = { x: -19, z: 33, rx: 7.5, rz: 5 };
+function terrainHeightLocal(lx, lz) {
+  // ゲーム本体（public/index.html）と同じ地形の高さ関数
+  if (lz < 5) return 0;
+  const bumps = [
+    [24, 29, 5.0, 11], [-25, 13, 3.0, 9], [25, 13, 2.7, 9],
+    [0, 41, 3.6, 14], [14, 37, 3.2, 10], [-28, 41, 8.0, 5],
+  ];
+  let h = 0;
+  for (const [cx, cz, bh, r] of bumps) {
+    const d2 = (lx - cx) ** 2 + (lz - cz) ** 2;
+    h += bh * Math.exp(-d2 / (r * r));
+  }
+  const dxo = Math.max(0, Math.abs(lx) - 19.5);
+  const dzo = Math.max(0, lz - 25.5);
+  const dout = Math.hypot(dxo, dzo);
+  const t = Math.min(1, dout / 6);
+  h *= t * t * (3 - 2 * t);
+  const tz = Math.max(0, Math.min(1, (lz - 4) / 5));
+  h *= tz * tz * (3 - 2 * tz);
+  const e = ((lx - POND_LOCAL.x) / POND_LOCAL.rx) ** 2
+    + ((lz - POND_LOCAL.z) / POND_LOCAL.rz) ** 2;
+  const k = Math.max(0, Math.min(1, (2.6 - e) / 2.0));
+  const ks = k * k * (3 - 2 * k);
+  h = h * (1 - ks) + (-0.45) * ks;
+  h += 0.3 * Math.exp(-((Math.sqrt(e) - 1.3) ** 2) / 0.3);
+  return h;
+}
+let THREE = null, renderer = null, scene3 = null, camera3 = null;
+let previewGroup = null, fishPreview = null, merchantPreview = null;
+let previewTimer = null;
+const orbit = { theta: 0.55, phi: 0.92, dist: 82, tx: 0, ty: 2, tz: 20 };
+
+async function initThree() {
+  try {
+    try {
+      THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+    } catch (_) {
+      THREE = await import('https://unpkg.com/three@0.160.0/build/three.module.js');
+    }
+  } catch (_) {
+    logConsole('3Dプレビューの読み込みに失敗しました（編集・保存は使えます）', 'error');
+    $('#sceneHint').textContent = '3Dプレビューを読み込めませんでした';
+    return;
+  }
+  const wrap = $('#sceneCanvasWrap');
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  wrap.appendChild(renderer.domElement);
+  scene3 = new THREE.Scene();
+  scene3.background = new THREE.Color(0x9fdcf2);
+  scene3.fog = new THREE.Fog(0x9fdcf2, 120, 320);
+  camera3 = new THREE.PerspectiveCamera(50, 1, 0.1, 600);
+  const sun = new THREE.DirectionalLight(0xfff4dd, 2.4);
+  sun.position.set(40, 70, -30);
+  scene3.add(sun);
+  scene3.add(new THREE.HemisphereLight(0xcfefff, 0x3a6b7a, 1.15));
+  const sea = new THREE.Mesh(
+    new THREE.PlaneGeometry(700, 700),
+    new THREE.MeshPhongMaterial({ color: 0x2e9ec4, shininess: 60, transparent: true, opacity: 0.95 }));
+  sea.rotation.x = -Math.PI / 2;
+  sea.position.set(0, 0, 20);
+  scene3.add(sea);
+  // グリッド（UnityのScene風）
+  const grid = new THREE.GridHelper(240, 48, 0xffffff, 0xffffff);
+  grid.material.transparent = true;
+  grid.material.opacity = 0.14;
+  grid.position.set(0, 0.06, 20);
+  scene3.add(grid);
+  resizeScene();
+  if (window.ResizeObserver) new ResizeObserver(resizeScene).observe(wrap);
+  window.addEventListener('resize', resizeScene);
+  buildPreview();
+  requestAnimationFrame(animateScene);
+}
+function resizeScene() {
+  if (!renderer) return;
+  const wrap = $('#sceneCanvasWrap');
+  const w = wrap.clientWidth || 600, h = wrap.clientHeight || 400;
+  renderer.setSize(w, h);
+  camera3.aspect = w / h;
+  camera3.updateProjectionMatrix();
+  if (sceneMode === 'map') drawMap();
+}
+function animateScene(ts) {
+  requestAnimationFrame(animateScene);
+  if (!renderer || sceneMode !== 'scene' || $('#app').hidden) return;
+  const t = (ts || 0) / 1000;
+  if (fishPreview) {
+    fishPreview.rotation.y = t * 0.7;
+    fishPreview.position.y = 10 + Math.sin(t * 1.6) * 0.5;
+  }
+  if (merchantPreview) merchantPreview.position.y = 1.09 + Math.abs(Math.sin(t * 2.2)) * 0.08;
+  const sp = Math.sin(orbit.phi), cp = Math.cos(orbit.phi);
+  camera3.position.set(
+    orbit.tx + orbit.dist * sp * Math.sin(orbit.theta),
+    orbit.ty + orbit.dist * cp,
+    orbit.tz + orbit.dist * sp * Math.cos(orbit.theta));
+  camera3.lookAt(orbit.tx, orbit.ty, orbit.tz);
+  renderer.render(scene3, camera3);
+}
+function schedulePreview() {
+  if (!THREE) return;
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(buildPreview, 120);
+}
+function disposeGroup(g) {
+  g.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) (Array.isArray(o.material) ? o.material : [o.material])
+      .forEach((m) => m.dispose());
+  });
+}
+function buildPreview() {
+  if (!THREE || !scene3 || !draft) return;
+  if (previewGroup) { scene3.remove(previewGroup); disposeGroup(previewGroup); }
+  previewGroup = new THREE.Group();
+  fishPreview = null;
+  merchantPreview = null;
+  const d = draft;
+  const th = d.theme || {};
+  const mat = (c, e) => new THREE.MeshLambertMaterial({
+    color: new THREE.Color(hexOr(c, '#69b96b')),
+    emissive: new THREE.Color(hexOr(e, '#000000')),
+  });
+  const add = (mesh, x, y, z) => {
+    mesh.position.set(x, y, z);
+    previewGroup.add(mesh);
+    return mesh;
+  };
+  // 土台と崖の層
+  add(new THREE.Mesh(new THREE.BoxGeometry(67, 1.05, 42), mat(th.sand)), 0, 0.5, 24.5);
+  add(new THREE.Mesh(new THREE.BoxGeometry(68.6, 1.3, 43.6), mat(th.rock)), 0, -0.4, 24.5);
+  add(new THREE.Mesh(new THREE.BoxGeometry(70.4, 1.8, 45.4),
+    new THREE.MeshLambertMaterial({
+      color: new THREE.Color(hexOr(th.rock, '#9aa5ad')).multiplyScalar(0.62),
+    })), 0, -1.7, 24.5);
+  // 地形（面ごとの色分け）
+  {
+    const geo = new THREE.PlaneGeometry(60, 37, 60, 37);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    const cGrass = new THREE.Color(hexOr(th.grass, '#69b96b')).lerp(new THREE.Color(0x5da85f), 0.45);
+    const cDry = cGrass.clone().lerp(new THREE.Color(0xa8b86b), 0.45);
+    const cSand = new THREE.Color(hexOr(th.sand, '#e8d9a0')).lerp(new THREE.Color(0xe8d9a0), 0.55);
+    const cPath = new THREE.Color(hexOr(th.path, '#d9c9a3')).lerp(new THREE.Color(0xd9c9a3), 0.5);
+    const cRock = new THREE.Color(hexOr(th.rock, '#9aa5ad')).lerp(new THREE.Color(0x8a8f94), 0.7);
+    const cPond = new THREE.Color(0x2e5f5a);
+    const colors = new Float32Array(pos.count * 3);
+    const tmp = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const lx = pos.getX(i), lz = pos.getZ(i) + 23.5;
+      const h = terrainHeightLocal(lx, lz);
+      pos.setY(i, 1.07 + h);
+      const e = ((lx - POND_LOCAL.x) / POND_LOCAL.rx) ** 2
+        + ((lz - POND_LOCAL.z) / POND_LOCAL.rz) ** 2;
+      if (e < 1.15) tmp.copy(cPond);
+      else if (e < 1.9) tmp.copy(cSand);
+      else if (h > 4.2) tmp.copy(cRock);
+      else if (Math.abs(lx) < 7 && lz < 27) tmp.copy(cPath);
+      else if (h > 1.6) tmp.copy(cDry);
+      else tmp.copy(cGrass);
+      colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    const terrain = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+      vertexColors: true, flatShading: true, side: THREE.DoubleSide,
+    }));
+    terrain.position.set(0, 0, 23.5);
+    previewGroup.add(terrain);
+  }
+  // ため池の水
+  {
+    const water = new THREE.Mesh(
+      new THREE.CylinderGeometry(1, 1, 0.55, 40),
+      new THREE.MeshBasicMaterial({ color: 0x2fb9dd }));
+    water.scale.set(POND_LOCAL.rx, 1, POND_LOCAL.rz);
+    add(water, POND_LOCAL.x, 0.89, POND_LOCAL.z);
+  }
+  // 桟橋
+  {
+    const wood = mat(th.pierWood), dark = mat(th.pierDark);
+    add(new THREE.Mesh(new THREE.BoxGeometry(9, 0.35, 15), wood), 0, 1.0, -2);
+    for (const x of [-4, 4]) for (const z of [-8, -3, 2]) {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 2.4, 8), dark), x, 0, z);
+    }
+    for (const x of [-4.2, 4.2]) {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.4, 8), dark), x, 2.6, -8.5);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(hexOr(th.lamp, '#ffe9a8')) })),
+        x, 4.4, -8.5);
     }
   }
-  drawMap(ox, oz);
+  // 木・花・岩（決定的な配置）
+  const leaves = (Array.isArray(th.leaves) && th.leaves.length) ? th.leaves : ['#4e9e57'];
+  const treePos = [[-24, 10], [-14, 8], [16, 9], [26, 16], [-27, 24], [12, 30],
+    [22, 34], [-6, 38], [6, 12], [-22, 38], [28, 26], [2, 34]];
+  treePos.forEach(([x, z], i) => {
+    const y = 1.09 + terrainHeightLocal(x, z);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.8, 8), mat('#7a5230')), x, y + 0.9, z);
+    const leafMat = mat(leaves[i % leaves.length], th.leafEmissive);
+    add(new THREE.Mesh(new THREE.SphereGeometry(1.7, 14, 12), leafMat), x, y + 2.9, z);
+    add(new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), leafMat), x + 1.0, y + 2.2, z + 0.4);
+  });
+  const flowers = (Array.isArray(th.flowers) && th.flowers.length) ? th.flowers : ['#ff8fa3'];
+  for (let i = 0; i < 36; i++) {
+    const x = Math.sin(i * 37.7) * 26, z = 8 + ((i * 13.3) % 32);
+    if (Math.abs(x) < 8 && z < 27) continue;
+    const y = 1.09 + terrainHeightLocal(x, z);
+    add(new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8),
+      mat(flowers[i % flowers.length])), x, y + 0.25, z);
+  }
+  for (const [x, z, s] of [[24, 29, 1.6], [-28, 40, 2.4], [18, 14, 1.0], [-25, 13, 1.2]]) {
+    const y = 1.09 + terrainHeightLocal(x, z);
+    add(new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), mat(th.rock)), x, y + s * 0.4, z);
+  }
+  // 屋台と商人
+  const roofs = (Array.isArray(th.stallRoofs) && th.stallRoofs.length) ? th.stallRoofs : ['#55d6f5'];
+  [[-16, 24], [-6, 24]].forEach(([x, z], i) => {
+    add(new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.2, 3), mat('#a9744f')), x, 2.2, z);
+    const roof = add(new THREE.Mesh(new THREE.ConeGeometry(3.6, 1.7, 4),
+      mat(roofs[i % roofs.length])), x, 4.1, z);
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set(1, 1, 0.72);
+  });
+  merchantPreview = new THREE.Group();
+  {
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 1.05, 12),
+      mat(d.merchantColor));
+    body.position.y = 0.85;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), mat('#ffd9b3'));
+    head.position.y = 1.78;
+    const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.3, 14),
+      mat(d.merchantHat));
+    hat.position.y = 2.14;
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.06, 16),
+      mat(d.merchantHat));
+    brim.position.y = 2.0;
+    merchantPreview.add(body, head, hat, brim);
+    merchantPreview.scale.setScalar(1.35);
+    merchantPreview.position.set(-11, 1.09, 20);
+    previewGroup.add(merchantPreview);
+  }
+  // 選択中の魚モデル
+  if (sel.kind === 'fish') {
+    const list = sel.pool === 'pondFish' ? pondFishList() : (d.fish || []);
+    const f = list[sel.idx];
+    if (f) {
+      fishPreview = buildFishPreview(f);
+      fishPreview.scale.setScalar(3.2);
+      fishPreview.position.set(6, 10, 18);
+      previewGroup.add(fishPreview);
+    }
+  }
+  scene3.add(previewGroup);
 }
-function drawMap(candOx, candOz) {
+function buildFishPreview(f) {
+  const g = new THREE.Group();
+  const model = f.model || 'fish';
+  const m = new THREE.MeshPhongMaterial({
+    color: new THREE.Color(hexOr(f.color, '#9fc6d8')), shininess: 80,
+  });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x14202b });
+  const add = (mesh, x, y, z) => { mesh.position.set(x || 0, y || 0, z || 0); g.add(mesh); return mesh; };
+  if (model === 'boot') {
+    const bm = new THREE.MeshLambertMaterial({ color: 0x3f6b4f });
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 0.5), bm), 0, 0.35, 0);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.95), bm), 0, -0.05, -0.3);
+  } else if (model === 'crab') {
+    const shell = add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), m));
+    shell.scale.set(1.25, 0.55, 0.95);
+    for (const s of [-1, 1]) {
+      const claw = add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), m), s * 0.75, 0.05, -0.45);
+      claw.scale.set(1, 0.8, 1.3);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), eyeMat), s * 0.22, 0.38, -0.42);
+    }
+  } else if (model === 'squid' || model === 'octopus') {
+    const isSquid = model === 'squid';
+    const head = add(new THREE.Mesh(
+      isSquid ? new THREE.ConeGeometry(0.42, 1.1, 12) : new THREE.SphereGeometry(0.52, 14, 12), m), 0, 0.45, 0);
+    if (!isSquid) head.scale.set(1.15, 0.8, 1);
+    const n = isSquid ? 6 : 8;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const tent = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.02, 0.85, 6), m),
+        Math.cos(a) * 0.3, -0.35, Math.sin(a) * 0.3);
+      tent.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45);
+    }
+    for (const s of [-1, 1]) {
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), eyeMat), s * 0.3, 0.25, -0.38);
+    }
+  } else {
+    const flat = model === 'flat', long = model === 'long', round = model === 'round';
+    const body = add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), m));
+    body.scale.set(flat ? 1.15 : long ? 0.3 : round ? 0.8 : 0.55,
+      flat ? 0.22 : round ? 0.85 : long ? 0.55 : 0.72,
+      long ? 2.6 : round ? 1.0 : 1.5);
+    if (model === 'angler') {
+      body.scale.set(0.85, 0.8, 1.15);
+      const stalk = add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), m), 0, 0.75, -0.55);
+      stalk.rotation.x = 0.5;
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0x9fe8ff })), 0, 1.0, -0.85);
+    }
+    if (model === 'bear') {
+      for (const s of [-1, 1]) {
+        add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), m), s * 0.32, 0.52, -0.45);
+      }
+    }
+    const tail = add(new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.75, 4), m), 0, 0, long ? 1.6 : 1.05);
+    tail.rotation.x = Math.PI / 2;
+    tail.scale.set(0.25, 1, 1);
+    const dorsal = add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 4), m), 0, 0.48, 0.1);
+    dorsal.scale.set(0.2, 1, 1.2);
+    for (const s of [-1, 1]) {
+      const fin = add(new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 4), m), s * 0.4, -0.15, -0.25);
+      fin.rotation.z = s * 1.9;
+      fin.scale.set(0.25, 1, 1);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), eyeMat), s * 0.26, 0.14, -0.68);
+    }
+  }
+  return g;
+}
+function updateSceneLabel() {
+  const label = $('#sceneLabel');
+  if (!draft) { label.textContent = ''; return; }
+  let text = `${draft.icon || '🏝'} ${draft.name || '(名前なし)'}　Lv${draft.requiredLevel}〜　位置 (${draft.ox}, ${draft.oz})`;
+  if (sel.kind === 'fish') {
+    const list = sel.pool === 'pondFish' ? pondFishList() : (draft.fish || []);
+    const f = list[sel.idx];
+    if (f) text += `　／　🐠 ${f.name}（${f.rarity}・${f.value}コイン）`;
+  } else if (sel.kind === 'merchant') {
+    text += `　／　🧑 ${draft.merchant || '商人'}`;
+  }
+  label.textContent = text;
+}
+// Sceneの回転・ズーム操作
+{
+  const wrap = $('#sceneCanvasWrap');
+  const pointers = new Map();
+  let lastPinch = 0;
+  wrap.addEventListener('pointerdown', (e) => {
+    wrap.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  });
+  wrap.addEventListener('pointermove', (e) => {
+    const prev = pointers.get(e.pointerId);
+    if (!prev) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      orbit.theta -= (e.clientX - prev.x) * 0.008;
+      orbit.phi = Math.max(0.18, Math.min(1.45, orbit.phi - (e.clientY - prev.y) * 0.008));
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (lastPinch > 0) {
+        orbit.dist = Math.max(28, Math.min(170, orbit.dist * lastPinch / dist));
+      }
+      lastPinch = dist;
+    }
+  });
+  const release = (e) => { pointers.delete(e.pointerId); lastPinch = 0; };
+  wrap.addEventListener('pointerup', release);
+  wrap.addEventListener('pointercancel', release);
+  wrap.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    orbit.dist = Math.max(28, Math.min(170, orbit.dist * (e.deltaY > 0 ? 1.1 : 0.9)));
+  }, { passive: false });
+}
+
+// ---- Map表示 ----
+function setSceneMode(mode) {
+  sceneMode = mode;
+  $('#sceneTabBtn').classList.toggle('active', mode === 'scene');
+  $('#mapTabBtn').classList.toggle('active', mode === 'map');
+  $('#map').hidden = mode !== 'map';
+  $('#sceneCanvasWrap').style.visibility = mode === 'map' ? 'hidden' : '';
+  $('#sceneModeHint').textContent = mode === 'map'
+    ? '四角が島の大きさ。水色が編集中の島'
+    : 'ドラッグで回転 / ホイール・ピンチでズーム';
+  if (mode === 'map') drawMap();
+  else resizeScene();
+}
+function drawMap() {
   const cv = $('#map');
-  if (!cv || !S) return;
+  if (!cv || !S || !draft) return;
+  const wrap = $('#sceneWrap');
+  cv.width = Math.max(320, wrap.clientWidth);
+  cv.height = Math.max(240, wrap.clientHeight);
   const ctx = cv.getContext('2d');
   const W = cv.width, H = cv.height;
-  ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#0D2B3A';
   ctx.fillRect(0, 0, W, H);
-  // 表示範囲: 全島＋候補が収まるように
   let minX = -200, maxX = 200, minZ = -220, maxZ = 160;
   const pts = S.islands.map((i) => [i.ox, i.oz]);
-  if (Number.isFinite(candOx)) pts.push([candOx, candOz]);
+  if (Number.isFinite(draft.ox)) pts.push([draft.ox, draft.oz]);
   for (const [x, z] of pts) {
     minX = Math.min(minX, x - 60); maxX = Math.max(maxX, x + 60);
     minZ = Math.min(minZ, z - 60); maxZ = Math.max(maxZ, z + 80);
   }
   const scale = Math.min(W / (maxX - minX), H / (maxZ - minZ));
-  const px = (x) => (x - minX) * scale;
-  const pz = (z) => (z - minZ) * scale;
+  const px = (x) => (x - minX) * scale + (W - (maxX - minX) * scale) / 2;
+  const pz = (z) => (z - minZ) * scale + (H - (maxZ - minZ) * scale) / 2;
   const drawIsland = (ox, oz, label, fill, stroke) => {
     ctx.fillStyle = fill;
     ctx.strokeStyle = stroke;
     ctx.lineWidth = 2;
-    const x = px(ox - 34), y = pz(oz - 3), w = 68 * scale, h = 49 * scale;
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 8);
+    ctx.roundRect(px(ox - 34), pz(oz - 3), 68 * scale, 49 * scale, 8);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#EAF6F8';
-    ctx.font = 'bold 15px sans-serif';
+    ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(label, px(ox), pz(oz + 21));
   };
@@ -623,9 +1194,9 @@ function drawMap(candOx, candOz) {
     drawIsland(isl.ox, isl.oz, `${isl.icon || ''} ${isl.name}`,
       'rgba(105,185,107,.55)', '#69B96B');
   }
-  if (Number.isFinite(candOx) && Number.isFinite(candOz)) {
-    const hit = overlapWith(candOx, candOz, isNew ? null : draft.id);
-    drawIsland(candOx, candOz, '編集中',
+  if (Number.isFinite(draft.ox) && Number.isFinite(draft.oz)) {
+    const hit = overlapWith(draft.ox, draft.oz, isNew ? null : draft.id);
+    drawIsland(draft.ox, draft.oz, `${draft.icon || ''} ${draft.name || '編集中'}`,
       hit ? 'rgba(255,143,163,.6)' : 'rgba(85,214,245,.55)',
       hit ? '#FF8FA3' : '#55D6F5');
   }
@@ -634,8 +1205,33 @@ function drawMap(candOx, candOz) {
   ctx.textAlign = 'left';
   ctx.fillText('N ↑（上が北）', 10, 20);
 }
+$('#sceneTabBtn').addEventListener('click', () => setSceneMode('scene'));
+$('#mapTabBtn').addEventListener('click', () => setSceneMode('map'));
 
-// ---- 検証（サーバーと同じルール。エラーは画面にまとめて表示） ----
+// ---- スマホ用タブ ----
+function setMobileTab(tab) {
+  document.body.dataset.tab = tab;
+  $$('#mobileTabs [data-tab-btn]').forEach((b) =>
+    b.classList.toggle('active', b.dataset.tabBtn === tab));
+  if (tab === 'scene') resizeScene();
+}
+$$('#mobileTabs [data-tab-btn]').forEach((b) =>
+  b.addEventListener('click', () => setMobileTab(b.dataset.tabBtn)));
+$('#clearConsoleBtn').addEventListener('click', () => { $('#consoleLog').innerHTML = ''; });
+
+// ---- 検証（サーバーと同じルール。エラーはConsoleに表示） ----
+function normalizeDraft() {
+  draft.id = String(draft.id || '').trim();
+  draft.name = String(draft.name || '').trim();
+  draft.icon = String(draft.icon || '').trim() || '🏝';
+  draft.merchant = String(draft.merchant || '').trim() || '商人';
+  draft.desc = String(draft.desc || '').trim();
+  draft.merchantColor = hexOr(draft.merchantColor, '#2f7d6b');
+  draft.merchantHat = hexOr(draft.merchantHat, '#ffd166');
+  for (const pool of ['fish', 'pondFish']) {
+    for (const f of draft[pool] || []) f.name = String(f.name || '').trim();
+  }
+}
 function validateDraft(d) {
   const errors = [];
   if (!/^[a-z][a-z0-9_-]{1,31}$/.test(d.id)) {
@@ -683,21 +1279,17 @@ function validateDraft(d) {
   return errors;
 }
 function showErrors(errors) {
-  const box = $('#errors');
-  if (!box) return;
-  if (!errors.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
-  box.style.display = 'block';
-  box.innerHTML = '<b>直してほしいところがあります</b><ul>'
-    + errors.map((e) => `<li>${esc(e)}</li>`).join('') + '</ul>';
-  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  for (const e of errors) logConsole(e, 'error');
+  if (errors.length) toast(`直してほしいところが${errors.length}件あります（Consoleを見てね）`);
 }
 
 // ---- 保存・削除 ----
 async function saveIsland() {
-  collectDraft();
+  if (!draft || readonly) return;
+  normalizeDraft();
   const errors = validateDraft(draft);
   showErrors(errors);
-  if (errors.length) return;
+  if (errors.length) { renderHierarchy(); return; }
   const def = clone(draft);
   if (pondDefault) def.pondFish = null;
   const btn = $('#saveBtn');
@@ -714,16 +1306,16 @@ async function saveIsland() {
       showErrors([data.error || `保存に失敗しました（${res.status}）`]);
       return;
     }
-    dirty = false;
+    setDirty(false);
     await loadState();
     const isl = S.islands.find((i) => i.id === def.id);
-    if (isl) { loadDraft(isl); renderList(); renderEditor(); }
+    if (isl) { loadDraft(isl); refreshAll(); }
+    logConsole(`「${def.name}」を保存しました。全員の画面にリアルタイム反映済みです`, 'ok');
     toast(`「${def.name}」を保存しました。全員の画面に反映済みです`);
   } catch (_) {
     showErrors(['通信に失敗しました。もう一度試してください']);
   } finally {
-    const b = $('#saveBtn');
-    if (b) { b.disabled = false; b.textContent = isNew ? 'この島を作成する' : '保存して反映する'; }
+    updateSaveButton();
   }
 }
 async function deleteIsland() {
@@ -736,12 +1328,13 @@ async function deleteIsland() {
       showErrors([data.error || `削除に失敗しました（${res.status}）`]);
       return;
     }
-    dirty = false;
+    const name = draft.name;
+    setDirty(false);
     await loadState();
     const home = S.islands.find((i) => i.id === 'home') || S.islands[0];
     loadDraft(home);
-    renderList();
-    renderEditor();
+    refreshAll();
+    logConsole(`島「${name}」を削除しました`, 'warn');
     toast('島を削除しました');
   } catch (_) {
     showErrors(['通信に失敗しました。もう一度試してください']);
@@ -757,11 +1350,13 @@ async function loadState() {
 }
 function showGate(title, msg, actionsHtml) {
   $('#app').hidden = true;
+  $('#mobileTabs').style.display = 'none';
   const gate = $('#gate');
   gate.hidden = false;
   $('#gateTitle').textContent = title;
   $('#gateMsg').textContent = msg;
   $('#gateActions').innerHTML = actionsHtml || '';
+  updateSaveButton();
 }
 async function init() {
   const params = new URLSearchParams(location.search);
@@ -785,39 +1380,33 @@ async function init() {
         `ログイン中: ${me.user.name}。このアカウントには管理権限がありません。`,
         '<a href="/">ゲームを開く</a>');
     }
+    logConsole('管理画面の権限がありません', 'warn');
     return;
   }
   $('#gate').hidden = true;
   $('#app').hidden = false;
+  $('#mobileTabs').style.display = '';
   $('#meLabel').textContent = S.me ? `ログイン中: ${S.me.name}` : '';
   const home = S.islands.find((i) => i.id === 'home') || S.islands[0];
   loadDraft(home);
-  renderList();
-  renderEditor();
+  refreshAll();
+  logConsole(`管理画面を開きました（島${S.islands.length}件）。保存すると全員の画面にすぐ反映されます`, 'ok');
+  if (!THREE) initThree();
+  else schedulePreview();
 }
 $('#newIslandBtn').addEventListener('click', newIsland);
+$('#saveBtn').addEventListener('click', saveIsland);
 $('#reloadBtn').addEventListener('click', async () => {
   if (dirty && !confirm('保存していない変更があります。破棄して再読み込みしますか？')) return;
-  dirty = false;
+  setDirty(false);
   await init();
+  logConsole('再読み込みしました');
   toast('再読み込みしました');
-});
-$('#editor').addEventListener('input', (e) => {
-  dirty = true;
-  // 新規島で品揃えを触っていない間は、必要レベルに合わせて自動で揃える
-  if (isNew && !shopTouched && e.target.dataset && e.target.dataset.field === 'requiredLevel') {
-    const level = Math.max(1, Math.min(50, Math.floor(Number(e.target.value)) || 1));
-    const shop = defaultShop(level);
-    $$('#editor [data-shop]').forEach((el) => {
-      el.checked = shop[el.dataset.shop].includes(el.value);
-    });
-  }
-  if (e.target.dataset && e.target.dataset.shop) shopTouched = true;
-  updateDerived();
 });
 window.addEventListener('beforeunload', (e) => {
   if (dirty) { e.preventDefault(); e.returnValue = ''; }
 });
+updateSaveButton();
 init();
 </script>
 </body>

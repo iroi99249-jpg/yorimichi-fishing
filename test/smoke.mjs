@@ -941,7 +941,10 @@ try {
       adminPage.status === 200
       && (adminPage.headers.get('content-type') || '').includes('text/html')
       && adminPageText.includes('よりみち釣り 管理画面')
-      && adminPageText.includes('/api/admin/world/state'));
+      && adminPageText.includes('/api/admin/world/state')
+      && adminPageText.includes('Hierarchy')
+      && adminPageText.includes('Inspector')
+      && adminPageText.includes('Console'));
     const adminStateNoAuth = await fetch(WALLET_BASE + '/api/admin/world/state');
     check('未ログインの管理画面state取得は403', adminStateNoAuth.status === 403);
     const adminStateNonAdmin = await wFetch('/api/admin/world/state');
