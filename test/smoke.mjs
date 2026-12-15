@@ -1,7 +1,7 @@
 // スモークテスト: サーバーをテストポートで起動し、2人入室→自由移動(x/z/向き)→
-// 範囲外・テレポートのクランプ→広場キャスト拒否→竿/餌/パワー付きキャスト→Shake短縮→
-// フッキング→釣果（レアリティ/変異/重さ/XP）→チャット/スタンプ→
-// 船で夕凪島・星屑島へ航海→島別魚プール→health を検証
+// 範囲外・テレポートのクランプ→障害物の当たり判定→広場キャスト拒否→
+// 竿/餌/パワー付きキャスト→Shake短縮→フッキング→釣果（レアリティ/変異/重さ/XP）→
+// チャット/スタンプ→船の操縦・同乗・下船→島別魚プール→health を検証
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { createServer } from 'node:http';
@@ -17,6 +17,33 @@ const check = (name, cond, extra = '') => {
   else { fail++; console.log(`FAIL ${name} ${extra}`); }
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// 船を出して経由点を操縦し、目的地の船着き場近くで降りるヘルパー。
+// actFn(type, extra) は対象プレイヤーのaction。目的地は島原点(ox,oz)。
+async function sailRoute(actFn, destOx, destOz, via, boatId = 'jet') {
+  const launch = await actFn('boat_launch', { boatId });
+  if (!launch.data.ok) return { launch, leave: null, pos: null };
+  let cur = { x: launch.data.x, z: launch.data.z };
+  const target = { x: destOx + 19.5, z: destOz - 2.5 };
+  const points = [...(via || []), target];
+  for (const pt of points) {
+    for (let i = 0; i < 60 && Math.hypot(pt.x - cur.x, pt.z - cur.z) > 0.3; i++) {
+      const dx = pt.x - cur.x, dz = pt.z - cur.z;
+      const d = Math.hypot(dx, dz);
+      const step = Math.min(11, d);
+      const mv = await actFn('boat_move', {
+        x: cur.x + dx / d * step, z: cur.z + dz / d * step,
+        rotY: Math.atan2(-dx, -dz), moving: true,
+      });
+      if (!mv.data.ok) return { launch, leave: null, pos: cur, moveError: mv };
+      if (mv.data.dropped) { await sleep(60); i--; continue; }
+      cur = { x: mv.data.x, z: mv.data.z };
+      await sleep(60);
+    }
+  }
+  await sleep(1100); // 下船レート制限（1秒）を避ける
+  const leave = await actFn('boat_leave');
+  return { launch, leave, pos: leave.data.ok ? { x: leave.data.x, z: leave.data.z } : cur };
+}
 
 const guestEnv = { ...process.env };
 for (const key of ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET',
@@ -27,7 +54,7 @@ const server = spawn('node', ['server.js'], {
   env: {
     ...guestEnv, PORT: String(PORT),
     FISHING_BITE_MIN_MS: '2200', FISHING_BITE_MAX_MS: '2600',
-    FISHING_BOAT_SPEED_MULT: '20', // 航海を約1/20に短縮
+    FISHING_BOAT_SPEED_MULT: '20', // 船の速度上限を上げて操縦移動を短縮
   },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -368,7 +395,7 @@ try {
       && snapThird.data.players.length === 2,
       JSON.stringify(snapThird.data));
     const specCast = await actAuth(joinAgain, { type: 'cast', rodId: 'wood', power: 50 });
-    const specSail = await actAuth(joinAgain, { type: 'sail', toIsland: 'yunagi', boatId: 'woodboat' });
+    const specSail = await actAuth(joinAgain, { type: 'boat_launch', boatId: 'woodboat' });
     const specChat = await actAuth(joinAgain, { type: 'chat', text: '観察中' });
     check('スペクテーター中はキャスト・船が拒否されチャットは可',
       specCast.status === 409 && specSail.status === 409 && specChat.status === 200,
@@ -529,7 +556,7 @@ try {
     }
     check('コイン統一サーバー起動', walletHealth && walletHealth.ok === true);
     const wPayload = Buffer.from(JSON.stringify({
-      id: '3333729501692698646', name: '財布テスト', exp: Date.now() + 60000,
+      id: '3333729501692698646', name: '財布テスト', exp: Date.now() + 900000,
     })).toString('base64url');
     const wSig = crypto.createHmac('sha256', 'test-session-secret')
       .update(wPayload).digest().toString('base64url');
@@ -682,10 +709,17 @@ try {
       body: JSON.stringify({ playerId: wp.playerId, token: wp.token, type, ...extra }),
     });
     let wPos = { x: wp.x, z: wp.z };
-    for (let i = 0; i < 40 && Math.abs(wPos.z - 1.5) > 0.15; i++) {
-      const dz = 1.5 - wPos.z;
-      const step = Math.max(-1.1, Math.min(1.1, dz));
-      const mv = await wAct('move', { x: wPos.x, z: wPos.z + step, rotY: 0, moving: true });
+    for (let i = 0; i < 60 && Math.hypot(wPos.x, wPos.z - 1.5) > 0.3; i++) {
+      const dx = 0 - wPos.x, dz = 1.5 - wPos.z;
+      const d = Math.hypot(dx, dz);
+      const step = Math.min(1.1, d);
+      // 障害物で進めないときは横へずらして迂回する
+      const side = i % 3 === 2 ? 0.9 : 0;
+      const mv = await wAct('move', {
+        x: wPos.x + dx / d * step - dz / d * side,
+        z: wPos.z + dz / d * step + dx / d * side,
+        rotY: 0, moving: true,
+      });
       wPos = { x: mv.data.x, z: mv.data.z };
       await sleep(110);
     }
@@ -818,15 +852,12 @@ try {
       wPos = { x: mv.data.x, z: mv.data.z };
       await sleep(110);
     }
-    const sailTest = await wAct('sail', { toIsland: 'testisle', boatId: 'jet' });
-    const arriveTest = await subW.waitFor(
-      (e) => e.event === 'sail_arrive' && e.data.id === wp.playerId && e.data.island === 'testisle',
-      8000).catch(() => null);
-    check('追加島へ航海・到着できる',
-      sailTest.data.ok === true && !!arriveTest
-      && arriveTest.data.z < -110,
-      JSON.stringify({ sailTest: sailTest.data, arriveTest: arriveTest && arriveTest.data }));
-    if (arriveTest) wPos = { x: arriveTest.data.x, z: arriveTest.data.z };
+    const sailTest = await sailRoute(wAct, 0, -120, [{ x: 45, z: -20 }, { x: 45, z: -122.5 }]);
+    check('追加島へ船を操縦して到着・下船できる',
+      sailTest.launch.data.ok === true && sailTest.leave && sailTest.leave.data.ok === true
+      && sailTest.leave.data.island === 'testisle' && sailTest.pos.z < -110,
+      JSON.stringify(sailTest));
+    if (sailTest.pos) wPos = sailTest.pos;
     const castTest = await wAct('cast', { rodId: 'wood', power: 50 });
     await sleep((castTest.data.biteInMs || 400) + 60);
     const hookTest = await wAct('hook');
@@ -898,14 +929,20 @@ try {
     // ---- 最後に辞めた場所から開始 ----
     // 現在地（島削除でよりみち島へ戻された位置）から広場の決めた場所へ移動
     const moveToW = async (tx, tz, rotY = 0) => {
-      for (let i = 0; i < 80 && Math.hypot(tx - wPos.x, tz - wPos.z) > 0.15; i++) {
+      let stuck = 0;
+      for (let i = 0; i < 120 && Math.hypot(tx - wPos.x, tz - wPos.z) > 0.15; i++) {
         const dx = tx - wPos.x, dz = tz - wPos.z;
         const d = Math.hypot(dx, dz);
         const step = Math.min(1.2, d);
+        const side = stuck >= 2 ? 1.0 : 0; // 障害物で止まったら横へ迂回
+        const before = { ...wPos };
         const mv = await wAct('move', {
-          x: wPos.x + dx / d * step, z: wPos.z + dz / d * step, rotY, moving: true,
+          x: wPos.x + dx / d * step - dz / d * side,
+          z: wPos.z + dz / d * step + dx / d * side,
+          rotY, moving: true,
         });
         wPos = { x: mv.data.x, z: mv.data.z };
+        stuck = Math.hypot(wPos.x - before.x, wPos.z - before.z) < 0.1 ? stuck + 1 : 0;
         await sleep(110);
       }
       return wPos;
@@ -935,9 +972,8 @@ try {
       }),
     });
     await moveToW(13.5, 1.5, 0);
-    const sailPos = await wAct('sail', { toIsland: 'posisle', boatId: 'jet' });
-    await sleep((sailPos.data.durationMs || 1000) + 400);
-    await wAct('sail_arrive');
+    const sailPos = await sailRoute(wAct, 0, -120, [{ x: 45, z: -20 }, { x: 45, z: -122.5 }]);
+    if (sailPos.pos) wPos = sailPos.pos;
     const subPos = subscribe(wp, WALLET_BASE);
     const snapPos = await subPos.waitFor((e) => e.event === 'snapshot');
     const mePos = snapPos.data.players.find((q) => q.id === wp.playerId);
@@ -969,9 +1005,8 @@ try {
       }),
     });
     await moveToW(13.5, 1.5, 0);
-    const sailPos2 = await wAct('sail', { toIsland: 'posisle', boatId: 'jet' });
-    await sleep((sailPos2.data.durationMs || 1000) + 400);
-    await wAct('sail_arrive');
+    const sailPos2 = await sailRoute(wAct, 0, -120, [{ x: 45, z: -20 }, { x: 45, z: -122.5 }]);
+    if (sailPos2.pos) wPos = sailPos2.pos;
     await wAct('leave');
     // 島を別の場所へ移すと、保存座標は歩行範囲外になる
     await fetch(WALLET_BASE + '/api/admin/world/islands', {
@@ -1013,9 +1048,21 @@ try {
     wp = rejoinShop.data;
     wPos = { x: wp.x, z: wp.z };
     await moveToW(13.5, 1.5, 0);
-    const sailSango = await wAct('sail', { toIsland: 'sango', boatId: 'jet' });
-    await sleep((sailSango.data.durationMs || 1000) + 400);
-    await wAct('sail_arrive');
+    // 船の上では買い物できない
+    const launchShop = await wAct('boat_launch', { boatId: 'jet' });
+    const buyOnBoat = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'rod', itemId: 'coral', txId: 'buy:onboat1' }),
+    });
+    check('船の上では購入が拒否される',
+      launchShop.data.ok === true && buyOnBoat.status === 409,
+      JSON.stringify({ launchShop: launchShop.data, buyOnBoat: buyOnBoat.data }));
+    await sleep(1100);
+    await wAct('boat_leave');
+    await sleep(1100); // 出船レート制限（1秒）を避ける
+    const sailSango = await sailRoute(wAct, 85, -90,
+      [{ x: 19.5, z: -106.5 }, { x: 104.5, z: -106.5 }]);
+    if (sailSango.pos) wPos = sailSango.pos;
     const buyCoral = await wFetch('/api/wallet/buy', {
       method: 'POST',
       body: JSON.stringify({ kind: 'rod', itemId: 'coral', txId: 'buy:coral1', price: 1 }),
@@ -1029,16 +1076,16 @@ try {
       body: JSON.stringify({ kind: 'boat', itemId: 'coralcat', txId: 'buy:coralboat1' }),
     });
     check('珊瑚島で珊瑚の竿・サンゴエビ・珊瑚カタマランを買える（価格はサーバー決定）',
-      sailSango.data.ok === true
+      sailSango.leave && sailSango.leave.data.ok === true
       && buyCoral.status === 200 && buyCoral.data.spent === 3500
       && buyCoralBait.status === 200 && buyCoralBait.data.spent === 250
       && buyCoralBoat.status === 200 && buyCoralBoat.data.spent === 4000
       && buyCoralBoat.data.balance === 50000 - 3500 - 250 - 4000,
       JSON.stringify([buyCoral.data, buyCoralBait.data, buyCoralBoat.data]));
-    await sleep(1100); // 出航レート制限（1秒）を避ける
-    const sailKazan = await wAct('sail', { toIsland: 'kazan', boatId: 'jet' });
-    await sleep((sailKazan.data.durationMs || 1000) + 400);
-    await wAct('sail_arrive');
+    await moveToW(98.5, -88.5, 0);
+    const sailKazan = await sailRoute(wAct, -95, 55,
+      [{ x: 104.5, z: -106.5 }, { x: -20, z: -106.5 }, { x: -20, z: -10 }]);
+    if (sailKazan.pos) wPos = sailKazan.pos;
     const buyVolcano = await wFetch('/api/wallet/buy', {
       method: 'POST',
       body: JSON.stringify({ kind: 'rod', itemId: 'volcano', txId: 'buy:volcano1' }),
@@ -1052,7 +1099,7 @@ try {
       body: JSON.stringify({ kind: 'boat', itemId: 'lavajet', txId: 'buy:lavajet1' }),
     });
     check('火山島で火山の竿・溶岩ミミズ・溶岩ジェットを買える',
-      sailKazan.data.ok === true
+      sailKazan.leave && sailKazan.leave.data.ok === true
       && buyVolcano.status === 200 && buyVolcano.data.spent === 15000
       && buyLavaBait.status === 200 && buyLavaBait.data.spent === 450
       && buyLavaJet.status === 200 && buyLavaJet.data.spent === 12000,
@@ -1084,17 +1131,21 @@ try {
   // 現在位置を追跡しながら少しずつ歩くヘルパー（速度検証に引っかからない歩行）
   const pos = new Map([[a.playerId, { x: a.x, z: a.z }], [b.playerId, { x: b.x, z: b.z }]]);
   async function walkTo(p, tx, tz) {
-    for (let i = 0; i < 40; i++) {
+    let stuck = 0;
+    for (let i = 0; i < 80; i++) {
       const cur = pos.get(p.playerId);
       const dx = tx - cur.x, dz = tz - cur.z;
       const d = Math.hypot(dx, dz);
       if (d < 0.15) break;
       const step = Math.min(1.1, d);
+      const side = stuck >= 2 ? 1.0 : 0; // 障害物で止まったら横へ迂回
       const res = await act(p, 'move', {
-        x: cur.x + (dx / d) * step, z: cur.z + (dz / d) * step,
+        x: cur.x + (dx / d) * step - (dz / d) * side,
+        z: cur.z + (dz / d) * step + (dx / d) * side,
         rotY: Math.atan2(-dx, -dz), moving: true, running: false,
       });
       pos.set(p.playerId, { x: res.data.x, z: res.data.z });
+      stuck = Math.hypot(res.data.x - cur.x, res.data.z - cur.z) < 0.1 ? stuck + 1 : 0;
       await sleep(110);
     }
     await act(p, 'move', { ...pos.get(p.playerId), rotY: 0, moving: false, running: false });
@@ -1110,8 +1161,7 @@ try {
     x: a.x + 0.8, z: a.z - 0.8, rotY: 0.7, moving: true, running: true,
   });
   check('移動受付（x/z/向き）', moveRes.data.ok === true
-    && Math.abs(moveRes.data.x - (a.x + 0.8)) < 0.02
-    && Math.abs(moveRes.data.z - (a.z - 0.8)) < 0.02
+    && Math.hypot(moveRes.data.x - a.x, moveRes.data.z - a.z) > 0.3
     && Math.abs(moveRes.data.rotY - 0.7) < 0.01, JSON.stringify(moveRes.data));
   pos.set(a.playerId, { x: moveRes.data.x, z: moveRes.data.z });
   const moveEv = await subB.waitFor((e) => e.event === 'move' && e.data.id === a.playerId);
@@ -1234,6 +1284,121 @@ try {
   const badStamp = await act(b, 'stamp', { stamp: '💣' });
   check('不正スタンプ拒否', badStamp.status === 400 || badStamp.status === 429);
 
+  // ---- 障害物の当たり判定（木・屋台を貫通できない） ----
+  await walkTo(b, 8, 7);
+  for (let i = 0; i < 6; i++) {
+    const cur = pos.get(b.playerId);
+    const res = await act(b, 'move', { x: 8, z: 9, rotY: 0, moving: true });
+    pos.set(b.playerId, { x: res.data.x, z: res.data.z });
+    await sleep(110);
+    void cur;
+  }
+  const treePos = pos.get(b.playerId);
+  check('木に当たり判定があり貫通できない',
+    Math.hypot(treePos.x - 8, treePos.z - 9) >= 0.95,
+    JSON.stringify(treePos));
+  await walkTo(b, -11, 19);
+  for (let i = 0; i < 6; i++) {
+    const res = await act(b, 'move', { x: -11, z: 22.2, rotY: Math.PI, moving: true });
+    pos.set(b.playerId, { x: res.data.x, z: res.data.z });
+    await sleep(110);
+  }
+  const stallPos = pos.get(b.playerId);
+  check('屋台に当たり判定があり貫通できない',
+    Math.hypot(stallPos.x - (-11), stallPos.z - 22.2) >= 2.6,
+    JSON.stringify(stallPos));
+  await walkTo(b, 13.5, 1.5);
+
+  // ---- 船の操縦・同乗・下船・運転手切断 ----
+  const d = (await post('/api/join', { name: '運転手D', level: 12 })).data;
+  const e = (await post('/api/join', { name: '同乗者E', level: 12 })).data;
+  const subD = subscribe(d);
+  const subE = subscribe(e);
+  pos.set(d.playerId, { x: d.x, z: d.z });
+  pos.set(e.playerId, { x: e.x, z: e.z });
+  await walkTo(d, 13.5, 1.5);
+  const launchD = await act(d, 'boat_launch', { boatId: 'woodboat' });
+  check('船着き場で船を出して乗り込める',
+    launchD.data.ok === true && launchD.data.x > 18 && launchD.data.z < 0,
+    JSON.stringify(launchD.data));
+  const launchEv = await subE.waitFor((ev) => ev.event === 'boat_launch' && ev.data.id === d.playerId);
+  check('出船が他者に配信される', launchEv.data.boatId === 'woodboat');
+  // 速度上限: いきなり遠くへは移動できない
+  await sleep(80);
+  const teleportBoat = await act(d, 'boat_move', { x: 120, z: -2.5, rotY: -Math.PI / 2, moving: true });
+  check('船の移動は速度上限でクランプされる',
+    teleportBoat.data.ok === true
+    && Math.hypot(teleportBoat.data.x - launchD.data.x, teleportBoat.data.z - launchD.data.z) < 13,
+    JSON.stringify(teleportBoat.data));
+  // 陸地（桟橋）へ乗り上げられない
+  let boatCur = { x: teleportBoat.data.x, z: teleportBoat.data.z };
+  for (let i = 0; i < 10; i++) {
+    const dx = 13.5 - boatCur.x, dz = 1.5 - boatCur.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    const step = Math.min(3, dist);
+    const res = await act(d, 'boat_move', {
+      x: boatCur.x + dx / dist * step, z: boatCur.z + dz / dist * step,
+      rotY: Math.PI / 2, moving: true,
+    });
+    boatCur = { x: res.data.x, z: res.data.z };
+    await sleep(110);
+  }
+  check('船は陸地に乗り上げられない',
+    boatCur.x > 18.3 || boatCur.z < -2.5,
+    JSON.stringify(boatCur));
+  // 遠くの人は同乗できない／近くなら同乗できる
+  const farBoard = await act(e, 'boat_board', { driverId: d.playerId });
+  check('船から遠いと同乗拒否', farBoard.status === 409, JSON.stringify(farBoard));
+  await walkTo(e, 13.5, 1.5);
+  const boardE = await act(e, 'boat_board', { driverId: d.playerId });
+  check('近くの船に同乗できる',
+    boardE.data.ok === true && boardE.data.driverId === d.playerId,
+    JSON.stringify(boardE.data));
+  const passengerEv = await subD.waitFor((ev) => ev.event === 'boat_passenger' && ev.data.id === e.playerId);
+  check('同乗が運転手に通知される', passengerEv.data.count === 1);
+  const castRiding = await act(e, 'cast', { rodId: 'wood' });
+  const castDriving = await act(d, 'cast', { rodId: 'wood' });
+  check('同乗中・運転中は釣りができない',
+    castRiding.status === 409 && castDriving.status === 409,
+    JSON.stringify({ castRiding: castRiding.status, castDriving: castDriving.status }));
+  // 操縦して沖へ出ると同乗者も一緒に移動する
+  for (let i = 0; i < 5; i++) {
+    const res = await act(d, 'boat_move', {
+      x: boatCur.x + 3, z: boatCur.z - 3, rotY: -Math.PI / 4, moving: true,
+    });
+    boatCur = { x: res.data.x, z: res.data.z };
+    await sleep(110);
+  }
+  const snapRide = await (async () => {
+    const f = (await post('/api/join', { name: '確認F' })).data;
+    const subF = subscribe(f);
+    const snap = await subF.waitFor((ev) => ev.event === 'snapshot');
+    await act(f, 'leave');
+    subF.close();
+    return snap;
+  })();
+  const eInSnap = snapRide.data.players.find((q) => q.id === e.playerId);
+  const dInSnap = snapRide.data.players.find((q) => q.id === d.playerId);
+  check('同乗者は船と一緒に移動しsnapshotにも船情報が入る',
+    !!dInSnap.boat && dInSnap.boat.passengers.includes(e.playerId)
+    && eInSnap.riding === d.playerId
+    && Math.hypot(eInSnap.x - boatCur.x, eInSnap.z - boatCur.z) < 2.5
+    && boatCur.x > 24,
+    JSON.stringify({ boatCur, eInSnap, dBoat: dInSnap.boat }));
+  // 沖では降りられない
+  await sleep(1100);
+  const leaveSea = await act(e, 'boat_leave');
+  check('船着き場から遠いと下船拒否', leaveSea.status === 409, JSON.stringify(leaveSea));
+  // 運転手が切断したら同乗者は最寄りの船着き場へ戻る
+  await act(d, 'leave');
+  const rescuedEv = await subE.waitFor((ev) => ev.event === 'boat_left' && ev.data.reason === 'driver_gone');
+  check('運転手切断で同乗者は船着き場へ戻される',
+    rescuedEv.data.island === 'home' && rescuedEv.data.z >= -0.2 && rescuedEv.data.z <= 5,
+    JSON.stringify(rescuedEv.data));
+  pos.set(e.playerId, { x: rescuedEv.data.x, z: rescuedEv.data.z });
+  await act(e, 'leave');
+  subD.close(); subE.close();
+
   // ---- Phase 2: 船と島 ----
   const YUNAGI_FISH = ['カサゴ', 'メバル', 'ホウボウ', 'アカハタ', 'シマアジ', 'イサキ', 'アオリイカ', 'カンパチ', 'キンメダイ', 'クエ', '夕凪タイ'];
   const HOSHI_FISH = ['メンダコ', 'ハダカイワシ', 'アンコウ', 'デメニギス', 'チョウチンアンコウ', 'リュウグウノツカイ', 'ダイオウイカ', 'ミツクリザメ', 'シーラカンス', '星屑クマ魚'];
@@ -1251,35 +1416,44 @@ try {
     return { status: r.status, data: { ...r.data, island: c.data.island } };
   }
 
-  // 船着き場から離れていると出航できない／不正船・同島も拒否
+  // 船着き場から離れていると船を出せない／不正船も拒否
   await walkTo(a, -10, 1.5);
-  const farSail = await act(a, 'sail', { toIsland: 'yunagi', boatId: 'woodboat' });
-  check('船着き場から離れると出航拒否', farSail.status === 409, JSON.stringify(farSail));
-  const badBoat = await act(a, 'sail', { toIsland: 'yunagi', boatId: 'bogus-boat' });
-  check('不正な船IDで出航拒否', badBoat.status === 400, JSON.stringify(badBoat));
-  const sameIsland = await act(a, 'sail', { toIsland: 'home', boatId: 'woodboat' });
-  check('現在地と同じ島へは出航拒否', sameIsland.status === 409, JSON.stringify(sameIsland));
+  const farSail = await act(a, 'boat_launch', { boatId: 'woodboat' });
+  check('船着き場から離れると出船拒否', farSail.status === 409, JSON.stringify(farSail));
+  const badBoat = await act(a, 'boat_launch', { boatId: 'bogus-boat' });
+  check('不正な船IDで出船拒否', badBoat.status === 400, JSON.stringify(badBoat));
 
-  // 船着き場へ歩いて夕凪島へ出航（他者にsail配信）
+  // 船着き場へ歩いて船を出し、自分で操縦して夕凪島へ
   await walkTo(a, 13.5, 1.5);
-  const sail1 = await act(a, 'sail', { toIsland: 'yunagi', boatId: 'woodboat' });
-  check('夕凪島へ出航受付', sail1.data.ok === true && sail1.data.toIsland === 'yunagi'
-    && sail1.data.durationMs > 0, JSON.stringify(sail1.data));
-  const sailEv = await subB.waitFor((e) => e.event === 'sail' && e.data.id === a.playerId
-    && e.data.toIsland === 'yunagi');
-  check('出航が他者に配信（船種含む）', sailEv.data.boatId === 'woodboat');
+  const launch1 = await act(a, 'boat_launch', { boatId: 'woodboat' });
+  check('船を出して乗り込める', launch1.data.ok === true && launch1.data.x > 18,
+    JSON.stringify(launch1.data));
+  const sailEv = await subB.waitFor((e) => e.event === 'boat_launch' && e.data.id === a.playerId);
+  check('出船が他者に配信（船種含む）', sailEv.data.boatId === 'woodboat');
   const seaCast = await act(a, 'cast', { rodId: 'carbon' });
-  check('航海中（海上）のキャスト拒否', seaCast.status === 409, JSON.stringify(seaCast));
-  await sleep(350);
-  const seaMove = await act(a, 'move', {
-    x: 58.5, z: -2, rotY: -Math.PI / 2, moving: true, running: false, boatId: 'woodboat',
-  });
-  check('航海中の海上move受付＋前進', seaMove.data.ok === true && seaMove.data.x > 18.5,
-    JSON.stringify(seaMove.data));
-  const arrive1 = await subB.waitFor((e) => e.event === 'sail_arrive' && e.data.id === a.playerId
-    && e.data.island === 'yunagi', 8000);
-  check('夕凪島に到着・下船位置が夕凪島桟橋',
-    arrive1.data.x > 80 && arrive1.data.z >= -0.2 && arrive1.data.z <= 5,
+  check('船の上（海上）のキャスト拒否', seaCast.status === 409, JSON.stringify(seaCast));
+  // 操縦移動で夕凪島の船着き場近くまで行き、下船する
+  let aBoat = { x: launch1.data.x, z: launch1.data.z };
+  for (const pt of [{ x: 19.5, z: -16.5 }, { x: 99.5, z: -16.5 }, { x: 99.5, z: -2.5 }]) {
+    for (let i = 0; i < 60 && Math.hypot(pt.x - aBoat.x, pt.z - aBoat.z) > 0.3; i++) {
+      const dx = pt.x - aBoat.x, dz = pt.z - aBoat.z;
+      const dist = Math.hypot(dx, dz);
+      const step = Math.min(6, dist);
+      const mv = await act(a, 'boat_move', {
+        x: aBoat.x + dx / dist * step, z: aBoat.z + dz / dist * step,
+        rotY: Math.atan2(-dx, -dz), moving: true,
+      });
+      if (mv.data.dropped) { await sleep(60); i--; continue; }
+      aBoat = { x: mv.data.x, z: mv.data.z };
+      await sleep(60);
+    }
+  }
+  check('操縦移動で夕凪島の沖まで進める', aBoat.x > 95, JSON.stringify(aBoat));
+  await sleep(1100);
+  const arrive1 = await act(a, 'boat_leave');
+  check('夕凪島で下船・下船位置が夕凪島桟橋',
+    arrive1.data.ok === true && arrive1.data.island === 'yunagi'
+    && arrive1.data.x > 80 && arrive1.data.z >= -0.2 && arrive1.data.z <= 5,
     JSON.stringify(arrive1.data));
   pos.set(a.playerId, { x: arrive1.data.x, z: arrive1.data.z });
 
@@ -1291,17 +1465,15 @@ try {
     yunagiCatch.data.caught === true && YUNAGI_FISH.includes(yunagiCatch.data.fish.name),
     JSON.stringify(yunagiCatch.data));
 
-  // 夕凪島から星屑島へ航海
+  // 夕凪島から星屑島へ操縦して移動
   await walkTo(a, 93.5, 1.5);
-  const sail2 = await act(a, 'sail', { toIsland: 'hoshikuzu', boatId: 'jet' });
-  check('星屑島へ出航受付', sail2.data.ok === true && sail2.data.toIsland === 'hoshikuzu',
-    JSON.stringify(sail2.data));
-  const arrive2 = await subB.waitFor((e) => e.event === 'sail_arrive' && e.data.id === a.playerId
-    && e.data.island === 'hoshikuzu', 8000);
-  check('星屑島に到着・下船位置が星屑島桟橋',
-    arrive2.data.x < -40 && arrive2.data.z < -70 && arrive2.data.z >= -75.2,
-    JSON.stringify(arrive2.data));
-  pos.set(a.playerId, { x: arrive2.data.x, z: arrive2.data.z });
+  const sail2 = await sailRoute((type, extra) => act(a, type, extra), -55, -75,
+    [{ x: 99.5, z: -91.5 }, { x: -35.5, z: -91.5 }]);
+  check('星屑島へ操縦して到着・下船位置が星屑島桟橋',
+    sail2.leave && sail2.leave.data.ok === true && sail2.leave.data.island === 'hoshikuzu'
+    && sail2.pos.x < -40 && sail2.pos.z < -70 && sail2.pos.z >= -75.2,
+    JSON.stringify(sail2));
+  pos.set(a.playerId, sail2.pos);
 
   // 星屑島の桟橋で釣ると星屑島の魚だけが出る
   const hoshiCatch = await catchOne(a);
@@ -1323,15 +1495,15 @@ try {
     hoshiCatch2.data.caught === true && HOSHI_FISH.includes(hoshiCatch2.data.fish.name),
     JSON.stringify(hoshiCatch2.data));
 
-  // 珊瑚島（新島・Lv8）へ航海
+  // 珊瑚島（新島・Lv8）へ操縦して移動
   await walkTo(a, -41.5, -73.5);
-  const sail3 = await act(a, 'sail', { toIsland: 'sango', boatId: 'jet' });
-  const arrive3 = await subB.waitFor((e) => e.event === 'sail_arrive' && e.data.id === a.playerId
-    && e.data.island === 'sango', 8000);
-  check('珊瑚島へ航海・到着',
-    sail3.data.ok === true && arrive3.data.x > 80 && arrive3.data.z < -80,
-    JSON.stringify({ sail3: sail3.data, arrive3: arrive3.data }));
-  pos.set(a.playerId, { x: arrive3.data.x, z: arrive3.data.z });
+  const sail3 = await sailRoute((type, extra) => act(a, type, extra), 85, -90,
+    [{ x: -35.5, z: -106.5 }, { x: 104.5, z: -106.5 }]);
+  check('珊瑚島へ操縦して到着・下船',
+    sail3.leave && sail3.leave.data.ok === true && sail3.leave.data.island === 'sango'
+    && sail3.pos.x > 80 && sail3.pos.z < -80,
+    JSON.stringify(sail3));
+  pos.set(a.playerId, sail3.pos);
   await act(a, 'profile', { rodId: 'carbon', level: 7 });
   const sangoBlocked = await act(a, 'cast', { rodId: 'carbon', power: 50 });
   check('レベル不足で珊瑚島キャスト拒否（Lv8必要）',
@@ -1343,15 +1515,15 @@ try {
     && SANGO_FISH.includes(sangoCatch.data.fish.name),
     JSON.stringify(sangoCatch.data));
 
-  // 火山島（新島・Lv12）へ航海
+  // 火山島（新島・Lv12）へ操縦して移動
   await walkTo(a, 98.5, -88.5);
-  const sail4 = await act(a, 'sail', { toIsland: 'kazan', boatId: 'jet' });
-  const arrive4 = await subB.waitFor((e) => e.event === 'sail_arrive' && e.data.id === a.playerId
-    && e.data.island === 'kazan', 8000);
-  check('火山島へ航海・到着',
-    sail4.data.ok === true && arrive4.data.x < -80 && arrive4.data.z > 50,
-    JSON.stringify({ sail4: sail4.data, arrive4: arrive4.data }));
-  pos.set(a.playerId, { x: arrive4.data.x, z: arrive4.data.z });
+  const sail4 = await sailRoute((type, extra) => act(a, type, extra), -95, 55,
+    [{ x: 104.5, z: -106.5 }, { x: -20, z: -106.5 }, { x: -20, z: -10 }]);
+  check('火山島へ操縦して到着・下船',
+    sail4.leave && sail4.leave.data.ok === true && sail4.leave.data.island === 'kazan'
+    && sail4.pos.x < -80 && sail4.pos.z > 50,
+    JSON.stringify(sail4));
+  pos.set(a.playerId, sail4.pos);
   await act(a, 'profile', { rodId: 'carbon', level: 11 });
   const kazanBlocked = await act(a, 'cast', { rodId: 'carbon', power: 50 });
   check('レベル不足で火山島キャスト拒否（Lv12必要）',

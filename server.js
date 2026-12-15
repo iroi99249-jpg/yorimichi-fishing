@@ -164,23 +164,58 @@ let customFish = {}; // islandId -> [魚定義]（既存島への追加分）
 let ISLANDS = [];
 let worldVersion = 1;
 const DOCK_LOCAL = { x: 13.5, z: 1.5 }; // 船に乗れる場所（桟橋東端）
-const BOAT_LOCAL = { x: 18.5, z: -2 }; // 船の停泊位置（海上）
+const BOAT_LOCAL = { x: 19.5, z: -2.5 }; // 船を出す位置（海上、桟橋東端の沖）
 const DISEMBARK_LOCAL = { x: 13.5, z: 2.5 }; // 到着時に降りる場所
 const islandById = (id) => ISLANDS.find((i) => i.id === id) || null;
 const dockPoint = (isl) => ({ x: isl.ox + DOCK_LOCAL.x, z: isl.oz + DOCK_LOCAL.z });
 const boatPoint = (isl) => ({ x: isl.ox + BOAT_LOCAL.x, z: isl.oz + BOAT_LOCAL.z });
 const disembarkPoint = (isl) => ({ x: isl.ox + DISEMBARK_LOCAL.x, z: isl.oz + DISEMBARK_LOCAL.z });
-// 歩行可能範囲（矩形の和集合）: 各島の桟橋 + 広場。海は歩けない（航海中を除く）。
+// 歩行可能範囲（矩形の和集合）: 各島の桟橋 + 広場。海は歩けない。
 let WALK_RECTS = [];
+// 障害物（円形コリジョン。クライアントのOBSTACLES_LOCALと同一）:
+// 木・ベンチ・樽・木箱・ランタン・屋台・岩・看板の柱など。
+// 全島が同じローカル配置なので、リアルタイム追加島にも同じ判定が効く。
+const OBSTACLES_LOCAL = [
+  { x: -12, z: 4.55, r: 0.35 }, { x: 12, z: 4.55, r: 0.35 }, // 桟橋ランプ
+  { x: -7.5, z: 3.9, r: 0.55 }, { x: 6.8, z: 4.0, r: 0.55 }, { x: 13.5, z: 3.8, r: 0.55 }, // 樽
+  { x: -13, z: 8.5, r: 0.6 }, { x: -9, z: 20, r: 0.6 }, { x: 13, z: 19, r: 0.6 },
+  { x: 16, z: 8, r: 0.6 }, { x: -16, z: 16, r: 0.6 }, { x: 8, z: 9, r: 0.6 }, // 木
+  { x: -5, z: 10.5, r: 1.0 }, { x: 5.5, z: 15.8, r: 1.0 }, { x: -12, z: 13.2, r: 1.0 }, // ベンチ
+  { x: -4, z: 6.5, r: 0.85 }, { x: 12, z: 6.8, r: 0.85 }, { x: -14.5, z: 21.5, r: 0.85 }, // 木箱・樽
+  { x: -3, z: 8, r: 0.35 }, { x: 3, z: 18, r: 0.35 }, { x: 10, z: 13.2, r: 0.35 }, // ランタン
+  { x: -11, z: 22.2, r: 2.3 }, { x: 11, z: 22.2, r: 2.3 }, // 屋台
+  { x: 2.8, z: 5.9, r: 0.35 }, // 案内板
+  { x: -3.2, z: 6.2, r: 0.25 }, { x: 3.2, z: 6.2, r: 0.25 }, // 島名看板の柱
+  { x: -17, z: 21, r: 0.75 }, { x: 17.2, z: 15, r: 0.95 },
+  { x: -6, z: 22.8, r: 0.6 }, { x: 15.5, z: 22.5, r: 0.7 }, // 岩
+  { x: 14.8, z: 0.2, r: 0.35 }, // 船着き場の柱
+];
+const PLAYER_RADIUS = 0.38;
+let OBSTACLES = [];
+// 船が乗り上げられない陸地（見た目の桟橋・島土台に船体半径分の余白）。
+// 桟橋デッキ x±17/z-1.2..5.2、砂地 x±20.5/z4.25..27.75 が見た目。
+const BOAT_RADIUS = 1.2;
+let LAND_RECTS = [];
+// 海上の固定障害物（灯台の岩場・無人島）。船はここにも乗り上げられない
+const SEA_OBSTACLES = [
+  { x: -34, z: -52, r: 11 }, // 無人島
+  { x: 30, z: -44, r: 4.5 }, // 灯台の岩場
+];
+const SEA_BOUNDS = { minX: -230, maxX: 230, minZ: -270, maxZ: 190 };
 function rebuildWorld() {
   ISLANDS = BUILTIN_ISLANDS.concat(customIslands).map((isl) => ({
     ...isl,
     fish: (isl.fish || []).concat(customFish[isl.id] || []),
   }));
   WALK_RECTS = [];
+  OBSTACLES = [];
+  LAND_RECTS = [];
   for (const isl of ISLANDS) {
     WALK_RECTS.push({ island: isl.id, pier: true, minX: isl.ox - 15.5, maxX: isl.ox + 15.5, minZ: isl.oz - 0.2, maxZ: isl.oz + 5 });
     WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox - 18, maxX: isl.ox + 18, minZ: isl.oz + 5, maxZ: isl.oz + 24 });
+    for (const o of OBSTACLES_LOCAL) OBSTACLES.push({ x: isl.ox + o.x, z: isl.oz + o.z, r: o.r });
+    LAND_RECTS.push({ island: isl.id, minX: isl.ox - 17.2 - BOAT_RADIUS, maxX: isl.ox + 17.2 + BOAT_RADIUS, minZ: isl.oz - 1.4 - BOAT_RADIUS, maxZ: isl.oz + 5.4 + BOAT_RADIUS });
+    LAND_RECTS.push({ island: isl.id, minX: isl.ox - 20.5 - BOAT_RADIUS, maxX: isl.ox + 20.5 + BOAT_RADIUS, minZ: isl.oz + 4.0 - BOAT_RADIUS, maxZ: isl.oz + 27.8 + BOAT_RADIUS });
   }
 }
 rebuildWorld();
@@ -211,6 +246,88 @@ function clampToWalkArea(x, z) {
     if (!best || d < best.d) best = { x: cx, z: cz, d };
   }
   return { x: best.x, z: best.z };
+}
+function insideObstacle(x, z) {
+  return OBSTACLES.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + PLAYER_RADIUS - 1e-6);
+}
+// 障害物の外へ押し戻す（複数回回して重なった障害物でも抜ける）
+function pushOutObstacles(x, z) {
+  for (let iter = 0; iter < 4; iter++) {
+    let pushed = false;
+    for (const o of OBSTACLES) {
+      const dx = x - o.x, dz = z - o.z;
+      const d = Math.hypot(dx, dz);
+      const min = o.r + PLAYER_RADIUS;
+      if (d < min) {
+        if (d < 0.001) { x = o.x + min; }
+        else { x = o.x + (dx / d) * min; z = o.z + (dz / d) * min; }
+        pushed = true;
+      }
+    }
+    if (!pushed) break;
+  }
+  return { x, z };
+}
+// 歩行移動の解決（クライアントと同一ロジック）: 目標→xのみ→zのみ→元の位置
+// の順に試し、歩行範囲内かつ障害物の外にある最初の候補を採用する。
+// 屋台の裏側など「押し戻し先が範囲外でクランプされると障害物の中に戻る」
+// 場所でも貫通しない（その場合は滑るか止まる）。
+function resolveWalkMove(from, to) {
+  const candidates = [to, { x: to.x, z: from.z }, { x: from.x, z: to.z }, from];
+  for (const c of candidates) {
+    let pos = clampToWalkArea(c.x, c.z);
+    pos = pushOutObstacles(pos.x, pos.z);
+    pos = clampToWalkArea(pos.x, pos.z);
+    if (insideObstacle(pos.x, pos.z)) {
+      // クランプで障害物へ戻された場合はもう一度押し戻して範囲確認
+      const again = pushOutObstacles(pos.x, pos.z);
+      if (inWalkArea(again.x, again.z) && !insideObstacle(again.x, again.z)) return again;
+      continue;
+    }
+    return pos;
+  }
+  return { x: from.x, z: from.z };
+}
+// 船が浮いていられる海上か（陸地・岩場・無人島・世界の端を除く）
+function isSea(x, z) {
+  if (x < SEA_BOUNDS.minX || x > SEA_BOUNDS.maxX
+      || z < SEA_BOUNDS.minZ || z > SEA_BOUNDS.maxZ) return false;
+  if (LAND_RECTS.some((r) => inRect(x, z, r))) return false;
+  if (SEA_OBSTACLES.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + BOAT_RADIUS)) return false;
+  return true;
+}
+// 船の移動解決: 目標→xのみ→zのみ→元の位置（海岸沿いに滑れる）
+function resolveBoatMove(from, to) {
+  const candidates = [to, { x: to.x, z: from.z }, { x: from.x, z: to.z }, from];
+  for (const c of candidates) {
+    const x = Math.max(SEA_BOUNDS.minX, Math.min(SEA_BOUNDS.maxX, c.x));
+    const z = Math.max(SEA_BOUNDS.minZ, Math.min(SEA_BOUNDS.maxZ, c.z));
+    if (isSea(x, z)) return { x, z, blocked: x !== to.x || z !== to.z };
+  }
+  return { x: from.x, z: from.z, blocked: true };
+}
+// 一番近い島の船着き場（下船・切断時の戻り先）
+function nearestDockIsland(x, z) {
+  let best = null, bestD = Infinity;
+  for (const isl of ISLANDS) {
+    const d = dockPoint(isl);
+    const dist = Math.hypot(x - d.x, z - d.z);
+    if (dist < bestD) { bestD = dist; best = isl; }
+  }
+  return best ? { island: best, dist: bestD } : null;
+}
+const BOAT_MAX_PASSENGERS = 3; // 運転手＋同乗3人まで
+const BOAT_BOARD_DIST = 9; // 同乗できる距離（船着き場から船へ）
+const BOAT_DOCK_DIST = 9; // 下船できる船着き場までの距離
+// 同乗者の座席オフセット（船ローカル。船首=-z、運転手は原点）
+const BOAT_SEATS = [{ x: -0.55, z: 0.95 }, { x: 0.55, z: 0.95 }, { x: 0, z: 1.75 }];
+function seatPosition(boat, index) {
+  const seat = BOAT_SEATS[Math.min(index, BOAT_SEATS.length - 1)];
+  const cos = Math.cos(boat.rotY), sin = Math.sin(boat.rotY);
+  return {
+    x: boat.x + seat.x * cos + seat.z * sin,
+    z: boat.z - seat.x * sin + seat.z * cos,
+  };
 }
 function normalizeAngle(a) {
   while (a > Math.PI) a -= Math.PI * 2;
@@ -441,7 +558,7 @@ function soldAtIslands(kind, itemId) {
   const key = kind === 'rod' ? 'rods' : kind === 'bait' ? 'baits' : 'boats';
   return ISLANDS.filter((isl) => isl.shop && isl.shop[key].includes(itemId));
 }
-// テスト用に航海を速くする倍率（通常1）
+// テスト用に船の速度上限を上げる倍率（通常1）
 const BOAT_SPEED_MULT = Math.max(0.1, Number(process.env.FISHING_BOAT_SPEED_MULT || 1) || 1);
 function validRodId(id) { return Object.prototype.hasOwnProperty.call(RODS, id) ? id : 'wood'; }
 function validBaitId(id) { return Object.prototype.hasOwnProperty.call(BAITS, id) ? id : null; }
@@ -527,11 +644,12 @@ function publicPlayer(p) {
     rodId: p.rodId || 'wood', level: p.level || 1,
     boatId: p.boatId || null,
     island: hit ? hit.island.id : null,
-    sailing: p.sailing ? {
-      boatId: p.sailing.boatId, fromIsland: p.sailing.fromIsland,
-      toIsland: p.sailing.toIsland, from: p.sailing.from, to: p.sailing.to,
-      startAt: p.sailing.startAt, endsAt: p.sailing.endsAt,
+    // 操縦中の船（運転手のみ）。同乗者は riding に運転手IDが入る
+    boat: p.boat ? {
+      boatId: p.boat.boatId, x: p.boat.x, z: p.boat.z, rotY: p.boat.rotY,
+      passengers: p.boat.passengers.slice(),
     } : null,
+    riding: p.riding || null,
   };
 }
 
@@ -573,25 +691,85 @@ function clearTimers(p) {
   p.biteTimer = p.escapeTimer = p.reelTimer = null;
 }
 
-// 航海の終了（到着タイマー／到着申告のどちらでも一度だけ）
-function finishSail(p) {
-  if (!p.sailing) return false;
-  // 航海中に目的地の島が削除されていたらよりみち島へ上陸させる
-  const dest = islandById(p.sailing.toIsland) || islandById('home');
-  if (p.sailTimer) clearTimeout(p.sailTimer);
-  p.sailTimer = null;
-  p.sailing = null;
-  p.moving = false;
-  p.running = false;
-  if (dest) {
-    const spot = disembarkPoint(dest);
+// ---- 船（自分で操縦＋同乗） ----
+// 運転手は p.boat {boatId,x,z,rotY,passengers:[playerId]} を持ち、
+// p.x/z は船の位置と一致させる。同乗者は p.riding=運転手ID で、
+// p.x/z は座席位置に追従する。船の位置・速度上限・海上判定・
+// 乗船/下船の距離はすべてサーバーで検証する。
+function syncPassengers(driver) {
+  if (!driver.boat) return;
+  driver.boat.passengers.forEach((pid, i) => {
+    const q = players.get(pid);
+    if (!q) return;
+    const seat = seatPosition(driver.boat, i);
+    q.x = Math.round(seat.x * 100) / 100;
+    q.z = Math.round(seat.z * 100) / 100;
+    q.rotY = driver.boat.rotY;
+    q.moving = driver.moving;
+    q.running = false;
+  });
+}
+// 下船させる（船着き場の島へ）。運転手が降りたら同乗者も全員降りる
+function disembark(p, island) {
+  const spot = disembarkPoint(island);
+  if (p.boat) {
+    const passengerIds = p.boat.passengers.slice();
+    p.boat = null;
     p.x = spot.x; p.z = spot.z;
+    p.moving = false; p.running = false;
+    p.lastMoveAt = Date.now();
+    maybeSavePlayerPosition(p, true);
+    broadcast('state', publicPlayer(p));
+    for (const pid of passengerIds) {
+      const q = players.get(pid);
+      if (!q) continue;
+      q.riding = null;
+      q.x = spot.x + (Math.random() * 1.6 - 0.8);
+      q.z = spot.z + 0.8;
+      const resolved = resolveWalkMove(spot, { x: q.x, z: q.z });
+      q.x = resolved.x; q.z = resolved.z;
+      q.moving = false; q.running = false;
+      q.lastMoveAt = Date.now();
+      maybeSavePlayerPosition(q, true);
+      broadcast('state', publicPlayer(q));
+      sendTo(q, 'boat_left', { island: island.id, x: q.x, z: q.z, reason: 'driver' });
+    }
+    return;
   }
+  if (p.riding) {
+    const driver = players.get(p.riding);
+    if (driver && driver.boat) {
+      driver.boat.passengers = driver.boat.passengers.filter((id) => id !== p.id);
+      syncPassengers(driver);
+      broadcast('state', publicPlayer(driver));
+    }
+    p.riding = null;
+  }
+  p.x = spot.x; p.z = spot.z;
+  p.moving = false; p.running = false;
   p.lastMoveAt = Date.now();
-  maybeSavePlayerPosition(p, true); // 到着した島を最後の場所として保存
-  broadcast('sail_arrive', { id: p.id, island: dest ? dest.id : null, x: p.x, z: p.z });
+  maybeSavePlayerPosition(p, true);
   broadcast('state', publicPlayer(p));
-  return true;
+}
+// 運転手が切断・退室・置き換えされたとき、同乗者を最寄りの船着き場へ戻す
+function rescuePassengers(driver) {
+  if (!driver.boat || !driver.boat.passengers.length) return;
+  const near = nearestDockIsland(driver.boat.x, driver.boat.z);
+  const island = near ? near.island : islandById('home');
+  if (!island) return;
+  const spot = disembarkPoint(island);
+  for (const pid of driver.boat.passengers) {
+    const q = players.get(pid);
+    if (!q) continue;
+    q.riding = null;
+    q.x = spot.x; q.z = spot.z;
+    q.moving = false; q.running = false;
+    q.lastMoveAt = Date.now();
+    maybeSavePlayerPosition(q, true);
+    broadcast('state', publicPlayer(q));
+    sendTo(q, 'boat_left', { island: island.id, x: q.x, z: q.z, reason: 'driver_gone' });
+  }
+  driver.boat.passengers = [];
 }
 
 function setIdle(p) {
@@ -630,10 +808,21 @@ function scheduleBite(p) {
 function removePlayer(p, silent, replaced) {
   // 退室・切断・別端末置き換えのいずれでも最後の場所を保存する。
   // スペクテーター中でも p.x/z は通常位置のまま（飛行位置は保存されない）。
-  // 航海中は到着先の下船位置が保存される。
+  // 船の上なら最寄りの船着き場の下船位置が保存される。
   maybeSavePlayerPosition(p, true);
   clearTimers(p);
-  if (p.sailTimer) clearTimeout(p.sailTimer);
+  // 運転手が消えたら同乗者を最寄りの船着き場へ戻す（海上に取り残さない）
+  if (p.boat) rescuePassengers(p);
+  // 同乗者が消えたら運転手の同乗者リストから外す
+  if (p.riding) {
+    const driver = players.get(p.riding);
+    if (driver && driver.boat) {
+      driver.boat.passengers = driver.boat.passengers.filter((id) => id !== p.id);
+      syncPassengers(driver);
+      broadcast('state', publicPlayer(driver));
+    }
+    p.riding = null;
+  }
   if (p.sse) { try { p.sse.end(); } catch (_) {} p.sse = null; }
   players.delete(p.id);
   if (!silent) {
@@ -645,7 +834,7 @@ function removePlayer(p, silent, replaced) {
 }
 
 // 同じDiscordアカウントの別端末・別タブ入室で旧プレイヤーを切断する。
-// 釣り中・航海中でもタイマーを止めてから消すので、ウキや船の表示は
+// 釣り中・船の上でもタイマーを止めてから消すので、ウキや船の表示は
 // 他クライアント側でアバターごと消え、残らない。
 function kickPlayer(p) {
   const message = '別の端末でログインしたため切断されました';
@@ -1016,19 +1205,26 @@ function validateSavedPosition(raw) {
   if (!hit || !hit.island) return null;
   if (raw.island && raw.island !== hit.island.id) return null;
   if (raw.island && !islandById(raw.island)) return null;
+  // 障害物の中に保存されていたら外へ押し戻す（貫通したまま始まらない）
+  const resolved = resolveWalkMove({ x, z }, { x, z });
+  if (insideObstacle(resolved.x, resolved.z)) return null;
   const rotY = Number(raw.rotY);
   return {
     island: hit.island.id,
-    x: Math.round(x * 100) / 100,
-    z: Math.round(z * 100) / 100,
+    x: Math.round(resolved.x * 100) / 100,
+    z: Math.round(resolved.z * 100) / 100,
     rotY: Number.isFinite(rotY) ? Math.round(normalizeAngle(rotY) * 1000) / 1000 : 0,
   };
 }
-// プレイヤーの「安全な保存位置」。航海中は到着先（削除されていたら
-// よりみち島）の下船位置、歩行範囲外なら保存しない。
+// プレイヤーの「安全な保存位置」。船の上（運転・同乗）なら船の現在位置に
+// 最も近い島の船着き場の下船位置、歩行範囲外なら保存しない。
 function safePlayerPosition(p) {
-  if (p.sailing) {
-    const dest = islandById(p.sailing.toIsland) || islandById('home');
+  if (p.boat || p.riding) {
+    const driver = p.boat ? p : players.get(p.riding);
+    const bx = driver && driver.boat ? driver.boat.x : p.x;
+    const bz = driver && driver.boat ? driver.boat.z : p.z;
+    const near = nearestDockIsland(bx, bz);
+    const dest = (near && near.island) || islandById('home');
     if (!dest) return null;
     const spot = disembarkPoint(dest);
     return { island: dest.id, x: spot.x, z: spot.z, rotY: p.rotY || 0 };
@@ -2045,18 +2241,14 @@ const server = http.createServer(async (req, res) => {
           customIslands = customIslands.filter((i) => i.id !== id);
           delete customFish[id];
           rebuildWorld();
-          // その島にいる人・航海中の人はよりみち島へ戻す（宙に浮かせない）
+          // その島の陸地にいる人はよりみち島へ戻す（宙に浮かせない）。
+          // 船の上の人は海上なのでそのまま操縦を続けられる。
           const home = islandById('home');
           const spot = disembarkPoint(home);
           for (const p of players.values()) {
+            if (p.boat || p.riding) continue;
             const hit = islandAt(p.x, p.z);
-            const sailingThere = p.sailing && p.sailing.toIsland === id;
-            if (sailingThere) {
-              if (p.sailTimer) clearTimeout(p.sailTimer);
-              p.sailTimer = null;
-              p.sailing = null;
-            }
-            if (sailingThere || (!hit && !p.sailing) || (hit && hit.island.id === id)) {
+            if (!hit || hit.island.id === id) {
               if (p.state !== 'idle') setIdle(p);
               p.x = spot.x; p.z = spot.z;
               p.moving = false; p.running = false;
@@ -2154,10 +2346,14 @@ const server = http.createServer(async (req, res) => {
       // /api/wallet* はログイン必須
       const user = cfg.configured ? sessionUser(req) : null;
       if (!user) return sendJson(res, 401, { ok: false, error: 'ログインが必要です' });
-      // スペクテーター中は売却・購入不可（サーバーでも拒否）
+      // スペクテーター中・船の上（運転/同乗）は売却・購入不可（サーバーでも拒否）
       if ((url.pathname === '/api/wallet/sell' || url.pathname === '/api/wallet/buy')
           && [...players.values()].some((q) => q.discordId === user.id && q.spectator)) {
         return sendJson(res, 409, { ok: false, error: 'スペクテーター中は売買できない' });
+      }
+      if ((url.pathname === '/api/wallet/sell' || url.pathname === '/api/wallet/buy')
+          && [...players.values()].some((q) => q.discordId === user.id && (q.boat || q.riding))) {
+        return sendJson(res, 409, { ok: false, error: '船の上では売買できない' });
       }
       if (!store) return sendJson(res, 503, { ok: false, error: '財布が使えません' });
       try {
@@ -2251,7 +2447,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 503, { ok: false, error: '桟橋がいっぱいです（30人まで）' });
       }
       // 最後に辞めた場所から開始する。別端末入室で旧プレイヤーがいる場合は
-      // その現在位置（航海中なら到着先）を引き継ぐのが最も正確。
+      // その現在位置（船の上なら最寄りの船着き場）を引き継ぐのが最も正確。
       let restored = null;
       if (session && olds.length) {
         restored = validateSavedPosition(safePlayerPosition(olds[0]));
@@ -2280,6 +2476,11 @@ const server = http.createServer(async (req, res) => {
           if ([...players.values()].every((q) => Math.hypot(q.x - cx, q.z - cz) > 1.8)) break;
         }
       }
+      // 初期スポーン・復元位置が障害物の中なら外へ押し戻す
+      {
+        const resolved = resolveWalkMove({ x, z }, { x, z });
+        x = resolved.x; z = resolved.z;
+      }
       // レベル判定の種：ログイン中はTursoセーブ内のレベルを優先する
       // （読めなければクライアント申告。以後のレベルアップはprofile同期と
       // セーブ保存でサーバー側の値も更新される）
@@ -2306,7 +2507,7 @@ const server = http.createServer(async (req, res) => {
         name, color, x, z, rotY, moving: false, running: false,
         state: 'idle', fish: null, bobber: null,
         rodId: validRodId(body.rodId), level: joinLevel, shakeCount: 0,
-        boatId: validBoatId(body.boatId), sailing: null, sailTimer: null, spectator: false,
+        boatId: validBoatId(body.boatId), boat: null, riding: null, spectator: false,
         biteAt: 0, hookAt: 0, sse: null, lastSeen: Date.now(),
         lastMoveAt: Date.now(), rate: {},
         lastSavedPos: restored, lastPosSaveAt: restored ? Date.now() : 0,
@@ -2348,8 +2549,8 @@ const server = http.createServer(async (req, res) => {
           if (p.discordId !== ADMIN_DISCORD_ID) {
             return sendJson(res, 403, { ok: false, error: '管理者だけが使える' });
           }
-          if (p.state !== 'idle' || p.sailing) {
-            return sendJson(res, 409, { ok: false, error: '釣り・航海中はスペクテーターになれない' });
+          if (p.state !== 'idle' || p.boat || p.riding) {
+            return sendJson(res, 409, { ok: false, error: '釣り・船の上ではスペクテーターになれない' });
           }
           if (!p.spectator) {
             maybeSavePlayerPosition(p, true); // 飛行前の通常位置を保存
@@ -2374,6 +2575,10 @@ const server = http.createServer(async (req, res) => {
 
       if (type === 'move') {
         if (p.spectator) return sendJson(res, 200, { ok: true, spectator: true });
+        // 船の上では歩行moveを受け付けない（運転手はboat_move、同乗者は追従のみ）
+        if (p.boat || p.riding) {
+          return sendJson(res, 409, { ok: false, error: '船の上では歩けない', onBoat: true });
+        }
         const x = Number(body.x);
         const z = Number(body.z);
         const rotY = Number(body.rotY);
@@ -2383,41 +2588,13 @@ const server = http.createServer(async (req, res) => {
         if (p.state !== 'idle') {
           return sendJson(res, 409, { ok: false, error: 'fishing' });
         }
-        if (!rateOk(p, 'move', 40)) return sendJson(res, 200, { ok: true, dropped: true });
+        if (!rateOk(p, 'move', 40)) {
+          return sendJson(res, 200, { ok: true, dropped: true, x: p.x, z: p.z, rotY: p.rotY });
+        }
         const now = Date.now();
         const dt = Math.max(0.05, Math.min(0.35, (now - p.lastMoveAt) / 1000));
-        if (p.sailing) {
-          // 航海中は海上の移動を許可。航路（出発→到着の線分）の近くにクランプし、
-          // 船の速度＋猶予を上限にする（歩行速度上限では止まらない）
-          if (now >= p.sailing.endsAt + 3000) {
-            finishSail(p); // 到着時刻を過ぎたらサーバー側で上陸させる
-            return sendJson(res, 200, { ok: true, x: p.x, z: p.z, rotY: p.rotY, arrived: true });
-          }
-          const { from, to } = p.sailing;
-          const vx = to.x - from.x, vz = to.z - from.z;
-          const len2 = vx * vx + vz * vz || 1;
-          const t = Math.max(0, Math.min(1, ((x - from.x) * vx + (z - from.z) * vz) / len2));
-          const target = { x: from.x + vx * t, z: from.z + vz * t };
-          let dx = target.x - p.x;
-          let dz = target.z - p.z;
-          const dist = Math.hypot(dx, dz);
-          const boatSpeed = BOATS[p.sailing.boatId].speed * BOAT_SPEED_MULT;
-          const maxDist = boatSpeed * 1.4 * dt + 0.8;
-          if (dist > maxDist) { dx *= maxDist / dist; dz *= maxDist / dist; }
-          p.x = Math.round((p.x + dx) * 100) / 100;
-          p.z = Math.round((p.z + dz) * 100) / 100;
-          if (Number.isFinite(rotY)) p.rotY = Math.round(normalizeAngle(rotY) * 1000) / 1000;
-          p.moving = true;
-          p.running = false;
-          p.lastMoveAt = now;
-          broadcast('move', {
-            id: p.id, x: p.x, z: p.z, rotY: p.rotY,
-            moving: true, running: false, rodId: p.rodId, level: p.level,
-            boatId: p.boatId, sailing: true,
-          });
-          return sendJson(res, 200, { ok: true, x: p.x, z: p.z, rotY: p.rotY, sailing: true });
-        }
-        // 歩行可能範囲へクランプし、最大速度でテレポートを防ぐ
+        // 歩行可能範囲へクランプし、最大速度でテレポートを防ぐ。
+        // 障害物（木・ベンチ・屋台等）には押し戻し判定を適用する。
         const target = clampToWalkArea(x, z);
         let dx = target.x - p.x;
         let dz = target.z - p.z;
@@ -2427,7 +2604,7 @@ const server = http.createServer(async (req, res) => {
           dx *= maxDist / dist;
           dz *= maxDist / dist;
         }
-        const next = clampToWalkArea(p.x + dx, p.z + dz);
+        const next = resolveWalkMove({ x: p.x, z: p.z }, { x: p.x + dx, z: p.z + dz });
         p.x = Math.round(next.x * 100) / 100;
         p.z = Math.round(next.z * 100) / 100;
         if (Number.isFinite(rotY)) {
@@ -2442,68 +2619,177 @@ const server = http.createServer(async (req, res) => {
         broadcast('move', {
           id: p.id, x: p.x, z: p.z, rotY: p.rotY,
           moving: p.moving, running: p.running, rodId: p.rodId, level: p.level,
-          boatId: p.boatId, sailing: false,
+          boatId: p.boatId, boat: null, riding: null,
         });
         return sendJson(res, 200, { ok: true, x: p.x, z: p.z, rotY: p.rotY });
       }
 
-      if (type === 'sail') {
+      // 船を出す（船着き場で自分の船に乗り込む。操縦はboat_move）
+      if (type === 'boat_launch') {
         if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は船に乗れない' });
-        // 船で別の島へ。現在地の島は位置からサーバーが判定する。
-        // 船の所有チェックはクライアント保存のため行わない（竿と同じ扱い）。
-        if (p.state !== 'idle' || p.sailing) {
-          return sendJson(res, 409, { ok: false, error: 'いまは船に乗れない' });
+        if (p.state !== 'idle' || p.boat || p.riding) {
+          return sendJson(res, 409, { ok: false, error: 'いまは船を出せない' });
         }
-        const dest = islandById(body.toIsland);
         const boatId = validBoatId(body.boatId);
-        if (!dest) return sendJson(res, 400, { ok: false, error: '行き先が分からない' });
         if (!boatId) return sendJson(res, 400, { ok: false, error: '船を持っていない' });
         const hit = islandAt(p.x, p.z);
         if (!hit) return sendJson(res, 409, { ok: false, error: '船着き場へ行こう' });
         const fromIsland = hit.island;
-        if (dest.id === fromIsland.id) {
-          return sendJson(res, 409, { ok: false, error: 'そこは今いる島だよ' });
-        }
         const dock = dockPoint(fromIsland);
         if (Math.hypot(p.x - dock.x, p.z - dock.z) > 4.5) {
           return sendJson(res, 409, { ok: false, error: '桟橋の船着き場へ行こう' });
         }
-        if (!rateOk(p, 'sail', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
-        const from = boatPoint(fromIsland);
-        const to = boatPoint(dest);
-        const dist = Math.hypot(to.x - from.x, to.z - from.z);
-        const durationMs = Math.round(dist / (BOATS[boatId].speed * BOAT_SPEED_MULT) * 1000);
-        const startAt = Date.now();
+        if (!rateOk(p, 'boat_launch', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        // 出船位置（桟橋東端の沖）。他の船と重なる場合は少しずらす
+        let spot = boatPoint(fromIsland);
+        for (let i = 0; i < 12; i++) {
+          const clash = [...players.values()].some((q) => q.boat
+            && Math.hypot(q.boat.x - spot.x, q.boat.z - spot.z) < 3.2);
+          if (!clash && isSea(spot.x, spot.z)) break;
+          spot = { x: spot.x + 1.8, z: spot.z - 2.2 };
+        }
+        if (!isSea(spot.x, spot.z)) {
+          return sendJson(res, 409, { ok: false, error: '船を出す場所がない' });
+        }
         p.boatId = boatId;
-        p.sailing = {
-          boatId, fromIsland: fromIsland.id, toIsland: dest.id,
-          from, to, startAt, endsAt: startAt + durationMs, durationMs,
+        p.boat = {
+          boatId, x: spot.x, z: spot.z,
+          rotY: Math.round(normalizeAngle(-Math.PI / 2) * 1000) / 1000, // 東向き
+          passengers: [],
         };
-        p.x = from.x; p.z = from.z;
-        p.rotY = Math.round(normalizeAngle(Math.atan2(-(to.x - from.x), -(to.z - from.z))) * 1000) / 1000;
-        p.moving = true;
-        p.running = false;
-        p.lastMoveAt = startAt;
-        p.sailTimer = setTimeout(() => {
-          if (players.has(p.id)) finishSail(p);
-        }, durationMs + 400);
-        const info = {
-          id: p.id, boatId, fromIsland: fromIsland.id, toIsland: dest.id,
-          from, to, startAt, endsAt: p.sailing.endsAt, durationMs,
-        };
-        broadcast('sail', info);
+        p.x = spot.x; p.z = spot.z; p.rotY = p.boat.rotY;
+        p.moving = false; p.running = false;
+        p.lastMoveAt = Date.now();
+        broadcast('boat_launch', {
+          id: p.id, boatId, island: fromIsland.id, x: spot.x, z: spot.z, rotY: p.boat.rotY,
+        });
         broadcast('state', publicPlayer(p));
-        return sendJson(res, 200, { ok: true, ...info });
+        return sendJson(res, 200, {
+          ok: true, boatId, island: fromIsland.id,
+          x: spot.x, z: spot.z, rotY: p.boat.rotY,
+          speed: BOATS[boatId].speed,
+        });
       }
 
-      if (type === 'sail_arrive') {
-        // クライアントの到着申告（到着時刻の少し前からは受け付ける）
-        if (!p.sailing) return sendJson(res, 200, { ok: true, arrived: false });
-        if (Date.now() < p.sailing.endsAt - 600) {
-          return sendJson(res, 409, { ok: false, error: 'まだ航海中' });
+      // 船の操縦移動（運転手のみ。速度上限・海上判定はサーバーで検証）
+      if (type === 'boat_move') {
+        if (!p.boat) return sendJson(res, 409, { ok: false, error: '船を操縦していない' });
+        const x = Number(body.x);
+        const z = Number(body.z);
+        const rotY = Number(body.rotY);
+        if (!Number.isFinite(x) || !Number.isFinite(z)) {
+          return sendJson(res, 400, { ok: false, error: 'bad position' });
         }
-        finishSail(p);
-        return sendJson(res, 200, { ok: true, arrived: true, x: p.x, z: p.z });
+        if (!rateOk(p, 'move', 40)) {
+          return sendJson(res, 200, {
+            ok: true, dropped: true,
+            x: p.boat.x, z: p.boat.z, rotY: p.boat.rotY, blocked: false,
+          });
+        }
+        const now = Date.now();
+        const dt = Math.max(0.05, Math.min(0.35, (now - p.lastMoveAt) / 1000));
+        let dx = x - p.boat.x;
+        let dz = z - p.boat.z;
+        const dist = Math.hypot(dx, dz);
+        const boatSpeed = BOATS[p.boat.boatId].speed * BOAT_SPEED_MULT;
+        const maxDist = boatSpeed * 1.4 * dt + 0.8;
+        if (dist > maxDist) { dx *= maxDist / dist; dz *= maxDist / dist; }
+        // 陸地・岩場には乗り上げられない（海岸沿いに滑る）
+        const next = resolveBoatMove(
+          { x: p.boat.x, z: p.boat.z },
+          { x: p.boat.x + dx, z: p.boat.z + dz });
+        p.boat.x = Math.round(next.x * 100) / 100;
+        p.boat.z = Math.round(next.z * 100) / 100;
+        if (Number.isFinite(rotY)) {
+          // 旋回速度にも上限（1秒あたり約2.2rad＋猶予）
+          const want = normalizeAngle(rotY);
+          const diff = normalizeAngle(want - p.boat.rotY);
+          const maxTurn = 2.2 * dt + 0.15;
+          const applied = Math.max(-maxTurn, Math.min(maxTurn, diff));
+          p.boat.rotY = Math.round(normalizeAngle(p.boat.rotY + applied) * 1000) / 1000;
+        }
+        p.x = p.boat.x; p.z = p.boat.z; p.rotY = p.boat.rotY;
+        p.moving = body.moving === true;
+        p.running = false;
+        p.lastMoveAt = now;
+        syncPassengers(p);
+        broadcast('move', {
+          id: p.id, x: p.x, z: p.z, rotY: p.rotY,
+          moving: p.moving, running: false, rodId: p.rodId, level: p.level,
+          boatId: p.boatId,
+          boat: {
+            boatId: p.boat.boatId, x: p.boat.x, z: p.boat.z,
+            rotY: p.boat.rotY, passengers: p.boat.passengers.slice(),
+          },
+          riding: null,
+        });
+        for (const pid of p.boat.passengers) {
+          const q = players.get(pid);
+          if (!q) continue;
+          broadcast('move', {
+            id: q.id, x: q.x, z: q.z, rotY: q.rotY,
+            moving: q.moving, running: false, rodId: q.rodId, level: q.level,
+            boatId: q.boatId, boat: null, riding: p.id,
+          });
+        }
+        return sendJson(res, 200, {
+          ok: true, x: p.boat.x, z: p.boat.z, rotY: p.boat.rotY,
+          blocked: next.blocked,
+        });
+      }
+
+      // 他の人の船に同乗する（船着き場の近くで、船が近くにあるとき）
+      if (type === 'boat_board') {
+        if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は船に乗れない' });
+        if (p.state !== 'idle' || p.boat || p.riding) {
+          return sendJson(res, 409, { ok: false, error: 'いまは船に乗れない' });
+        }
+        const driver = typeof body.driverId === 'string' ? players.get(body.driverId) : null;
+        if (!driver || !driver.boat || driver.id === p.id) {
+          return sendJson(res, 404, { ok: false, error: 'その船はないよ' });
+        }
+        if (driver.boat.passengers.length >= BOAT_MAX_PASSENGERS) {
+          return sendJson(res, 409, { ok: false, error: 'その船は満員だよ' });
+        }
+        if (Math.hypot(p.x - driver.boat.x, p.z - driver.boat.z) > BOAT_BOARD_DIST) {
+          return sendJson(res, 409, { ok: false, error: '船の近くへ行こう' });
+        }
+        if (!rateOk(p, 'boat_board', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        driver.boat.passengers.push(p.id);
+        p.riding = driver.id;
+        p.moving = false; p.running = false;
+        p.lastMoveAt = Date.now();
+        syncPassengers(driver);
+        broadcast('state', publicPlayer(driver));
+        broadcast('state', publicPlayer(p));
+        sendTo(driver, 'boat_passenger', { id: p.id, name: p.name, count: driver.boat.passengers.length });
+        return sendJson(res, 200, {
+          ok: true, driverId: driver.id, boatId: driver.boat.boatId,
+          x: p.x, z: p.z, rotY: p.rotY,
+        });
+      }
+
+      // 下船（船着き場の近くのみ。運転手が降りたら同乗者も全員降りる）
+      if (type === 'boat_leave') {
+        if (!p.boat && !p.riding) {
+          return sendJson(res, 409, { ok: false, error: '船に乗っていない' });
+        }
+        const driver = p.boat ? p : players.get(p.riding);
+        const bx = driver && driver.boat ? driver.boat.x : p.x;
+        const bz = driver && driver.boat ? driver.boat.z : p.z;
+        const near = nearestDockIsland(bx, bz);
+        if (!near || near.dist > BOAT_DOCK_DIST) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: '船着き場の近くで降りられるよ',
+            nearestIsland: near ? near.island.id : null,
+            nearestDist: near ? Math.round(near.dist) : null,
+          });
+        }
+        if (!rateOk(p, 'boat_leave', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        const island = near.island;
+        disembark(p, island);
+        return sendJson(res, 200, { ok: true, island: island.id, x: p.x, z: p.z });
       }
 
       if (type === 'profile') {
@@ -2518,7 +2804,7 @@ const server = http.createServer(async (req, res) => {
 
       if (type === 'cast') {
         if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は釣りができない' });
-        if (p.state !== 'idle' || p.sailing) return sendJson(res, 409, { ok: false, error: 'not idle' });
+        if (p.state !== 'idle' || p.boat || p.riding) return sendJson(res, 409, { ok: false, error: '船の上では釣りができない' });
         // どの島の桟橋かは位置からサーバーが判定し、その島の魚プールで抽選する
         const castIsland = islandAtPier(p.x, p.z);
         if (!castIsland) {
@@ -2714,6 +3000,8 @@ module.exports = {
   get FISH() { return allFishDefs(); },
   worldDef, validateIslandDef, validateFishDef, ensureWorldLoaded,
   inWalkArea, clampToWalkArea, islandAt, islandAtPier, islandById,
+  resolveWalkMove, insideObstacle, isSea, resolveBoatMove, nearestDockIsland,
+  get OBSTACLES() { return OBSTACLES; },
   authConfig, signSession, verifySession, validateSaveData,
   walletSell, walletBuy, walletInit, walletView, memoryStore, BAG_MAX,
 };
