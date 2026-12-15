@@ -661,29 +661,6 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     transition: opacity .25s, transform .25s;
   }
   #levelup.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
-  /* 👑 運営の竿の釣り上げ演出 */
-  #adminflash {
-    position: fixed; inset: 0; z-index: 39; pointer-events: none;
-    background: radial-gradient(circle, rgba(255,215,0,0.55), rgba(255,215,0,0) 70%);
-    opacity: 0; transition: opacity .45s;
-  }
-  #adminflash.show { opacity: 1; transition: opacity .06s; }
-  #adminbanner {
-    position: fixed; left: 50%; top: 30%; transform: translate(-50%,-50%) scale(.7) rotate(-3deg);
-    z-index: 41; padding: 14px 36px; text-align: center; opacity: 0; pointer-events: none;
-    font-size: 34px; font-weight: 900; color: #FFD700;
-    text-shadow: 0 2px 0 #8a6b08, 0 4px 18px rgba(255,215,0,.8);
-    transition: opacity .2s, transform .2s;
-  }
-  #adminbanner.show { opacity: 1; transform: translate(-50%,-50%) scale(1) rotate(-2deg); }
-  .confetti {
-    position: fixed; top: -4vh; z-index: 40; pointer-events: none;
-    width: 9px; height: 15px; border-radius: 2px;
-    animation: confetti-fall linear forwards;
-  }
-  @keyframes confetti-fall {
-    to { transform: translateY(112vh) rotate(720deg); opacity: .85; }
-  }
   /* ショップ・バッグ */
   .overlay { touch-action: pan-y; }
   .panel.wide {
@@ -906,8 +883,6 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 <button class="flybtn" id="flyupbtn" title="上昇（Space）" aria-label="上昇">⬆</button>
 <button class="flybtn" id="flydownbtn" title="下降（C）" aria-label="下降">⬇</button>
 <div id="levelup" class="glass"></div>
-<div id="adminflash"></div>
-<div id="adminbanner" class="glass">👑 運営の竿！</div>
 
 <div id="result" class="glass">
   <div class="rare" id="resultrare"></div>
@@ -1305,7 +1280,7 @@ let RODS = [
   { id: 'ice',      name: '氷の竿',       price: 22000, level: 16, luck: 140, lure: 70, control: 44, resilience: 56, maxKg: 2000, color: 0x9fd8f2, emissive: 0x2a6b9a, desc: '氷の結晶が瞬く雪原島の竿' },
   { id: 'sakura',   name: '桜の竿',       price: 34000, level: 20, luck: 165, lure: 78, control: 48, resilience: 64, maxKg: 3000, color: 0xff8fb8, emissive: 0x9a2a5a, desc: '桜色に光るしなやかな竿' },
   { id: 'ryu',      name: '竜の竿',       price: 60000, level: 28, luck: 200, lure: 90, control: 55, resilience: 75, maxKg: 5000, color: 0x2fbf8f, emissive: 0x0a5e42, desc: '竜の力を宿す最強の竿' },
-  { id: 'admin',    name: '👑 運営の竿',   price: 0,     level: 1,  luck: 220, lure: 95, control: 60, resilience: 85, maxKg: 9999, color: 0xffd700, emissive: 0x8a6b08, desc: '運営だけが持てる王冠の竿。釣り上げると演出付き' },
+  { id: 'admin',    name: '👑 運営の竿',   price: 0,     level: 1,  luck: 220, lure: 95, control: 60, resilience: 85, maxKg: 9999, color: 0xffd700, emissive: 0x8a6b08, desc: '運営だけが持てる王冠の竿。釣り上げると釣った場所に雷が落ちる' },
 ];
 const rodById = (id) => RODS.find((r) => r.id === id) || RODS[0];
 // 船カタログ（安い船は遅く、高い船は速い）
@@ -2450,6 +2425,35 @@ const sfx = {
   buy: () => { beep(880, 0.12, 'triangle', 0.1); setTimeout(() => beep(1320, 0.18, 'triangle', 0.1), 100); },
   sell: () => [1320, 1100, 880].forEach((f, i) => setTimeout(() => beep(f, 0.14, 'triangle', 0.1), i * 80)),
   levelup: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.26, 'triangle', 0.12), i * 120)),
+  // 雷鳴：ノイズの破裂音＋低音のうなり（運営の竿の落雷演出用）
+  thunder: () => {
+    if (store.muted || !audioSettings.seOn) return;
+    try {
+      if (!ensureAudio()) return;
+      const t0 = audioCtx.currentTime;
+      const dur = 1.4;
+      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < data.length; i++) {
+        const white = Math.random() * 2 - 1;
+        last = (last + 0.08 * white) / 1.08; // 低音寄りのうなり
+        const k = i / data.length;
+        const crack = i < audioCtx.sampleRate * 0.05 ? white * (1 - i / (audioCtx.sampleRate * 0.05)) : 0;
+        data[i] = crack * 0.9 + last * 2.6 * Math.pow(1 - k, 1.6);
+      }
+      const src = audioCtx.createBufferSource(); src.buffer = buf;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(3200, t0);
+      filter.frequency.exponentialRampToValueAtTime(90, t0 + dur);
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.55, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      src.connect(filter).connect(g).connect(seGain);
+      src.start(t0);
+    } catch (_) {}
+  },
 };
 
 // ---- 音設定UI（⚙ボタンとパネル） ----
@@ -2525,7 +2529,7 @@ document.addEventListener('visibilitychange', () => {
 // ================= 3Dシーン =================
 let THREE = null, renderer, scene, camera, clock, sunLight, hemiLight, sunMesh, moonMesh, starPoints;
 const avatars = new Map(); // id -> avatar object
-let seaMesh, seaBase, clouds = [], ripples = [], splashes = [], jumpers = [];
+let seaMesh, seaBase, clouds = [], ripples = [], splashes = [], jumpers = [], lightnings = [];
 let whirlpoolGroup = null, deepCrystal = null, deepBubbles = [], deepLook = false;
 const merchantGroups = [];
 // 三人称カメラ: yaw=0で海向き（カメラはキャラの後ろ=+Z側）
@@ -3980,6 +3984,65 @@ function spawnJump(fish, fromX, fromZ, toX, toZ) {
   spawnSplash(fromX, fromZ, 22, 1.4);
 }
 
+// 👑 運営の竿：釣った場所（ウキの水面）に空から雷を落とす
+function spawnLightning(x, y, z) {
+  const group = new THREE.Group();
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0x8a7dff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+  const seg = (a, b, rCore, rGlow) => {
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = dir.length();
+    const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+    for (const [r, m] of [[rGlow, glowMat], [rCore, coreMat]]) {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 5), m);
+      mesh.position.copy(mid);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      group.add(mesh);
+    }
+  };
+  // 本体の稲妻：上空から落雷点へジグザグに。下へ行くほどブレを小さくして着地点を合わせる
+  const topY = y + 17, steps = 10;
+  const pts = [];
+  let px = x + (Math.random() - 0.5) * 3, pz = z + (Math.random() - 0.5) * 3;
+  for (let i = 0; i <= steps; i++) {
+    const k = i / steps;
+    if (i === steps) { px = x; pz = z; }
+    else if (i > 0) {
+      const jitter = 1.5 * (1 - k) + 0.25;
+      px += (x - px) * 0.22 + (Math.random() - 0.5) * 2 * jitter;
+      pz += (z - pz) * 0.22 + (Math.random() - 0.5) * 2 * jitter;
+    }
+    pts.push(new THREE.Vector3(px, topY - (topY - y) * k, pz));
+  }
+  for (let i = 0; i < steps; i++) seg(pts[i], pts[i + 1], 0.07, 0.19);
+  // 枝分かれ2本
+  for (const from of [3, 6]) {
+    let a = pts[from].clone();
+    const dx = (Math.random() - 0.5) * 2.4, dz = (Math.random() - 0.5) * 2.4;
+    for (let i = 1; i <= 3; i++) {
+      const b = new THREE.Vector3(
+        a.x + dx + (Math.random() - 0.5) * 0.8,
+        a.y - (1.6 + Math.random() * 1.2),
+        a.z + dz + (Math.random() - 0.5) * 0.8);
+      seg(a, b, 0.035, 0.1);
+      a = b;
+    }
+  }
+  // 落雷点の閃光
+  const flashMat = new THREE.MeshBasicMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), flashMat);
+  flash.position.set(x, y + 0.25, z);
+  group.add(flash);
+  const light = new THREE.PointLight(0xbfe3ff, 90, 42, 1.8);
+  light.position.set(x, y + 1.6, z);
+  group.add(light);
+  scene.add(group);
+  lightnings.push({ group, coreMat, glowMat, flash, flashMat, light, life: 0 });
+  spawnSplash(x, z, 30, 2.0, y);
+  spawnRipple(x, z, true, y);
+  setTimeout(() => spawnRipple(x, z, true, y), 160);
+}
+
 // ================= ゲーム状態・通信 =================
 let me = null; // {playerId, token, name, color}
 let myState = 'idle'; // idle | waiting | bite | reeling
@@ -4567,9 +4630,15 @@ function connectEvents() {
   });
   on('catch', (d) => {
     const av = avatars.get(d.id);
-    if (av && av.bobberTarget) spawnJump(d.fish, av.bobberTarget.x, av.bobberTarget.z, av.x, av.z);
+    const bt = av && av.bobberTarget;
+    if (bt) spawnJump(d.fish, bt.x, bt.z, av.x, av.z);
     if (av) { av.state = 'idle'; av.bang.visible = false; av.bobberTarget = null; av.castAnim = null; }
-    if (av && av.rodId === 'admin') spawnAdminBurst(av); // 👑 運営の竿は金の粒子でお祝い（全員に見える）
+    if (av && av.rodId === 'admin') {
+      // 👑 運営の竿：釣った場所（ウキの水面）に雷が落ちる（全員に見える）
+      const lx = bt ? bt.x : av.x, lz = bt ? bt.z : av.z;
+      spawnLightning(lx, bt && bt.y !== undefined ? bt.y : 0.12, lz);
+      if (d.id === me.playerId || Math.hypot(lx - myPos.x, lz - myPos.z) < 70) sfx.thunder();
+    }
     if (d.id !== me.playerId) addFeed((av && av.rodId === 'admin' ? '👑 ' : '') + catchFeedText(d), d.color); // 自分の釣果は結果カードで表示
     if (d.id === me.playerId) onMyCatch(d.fish);
     else sfx.splash();
@@ -4911,60 +4980,13 @@ function endReel() {
   $('reelwrap').classList.remove('show');
 }
 
-// 👑 運営の竿で釣り上げたときの派手な演出（自分の画面）
-function adminCatchEffect() {
-  const flash = $('adminflash');
-  flash.classList.add('show');
-  setTimeout(() => flash.classList.remove('show'), 90);
-  const banner = $('adminbanner');
-  banner.classList.add('show');
-  clearTimeout(adminCatchEffect._t);
-  adminCatchEffect._t = setTimeout(() => banner.classList.remove('show'), 2200);
-  const cols = ['#FFD700', '#FF8FB8', '#55D6F5', '#8CE99A', '#B197FC', '#FFA94D'];
-  for (let i = 0; i < 70; i++) {
-    const p = document.createElement('div');
-    p.className = 'confetti';
-    p.style.left = (Math.random() * 100) + 'vw';
-    p.style.background = cols[i % cols.length];
-    p.style.animationDuration = (1.4 + Math.random() * 1.6) + 's';
-    p.style.animationDelay = (Math.random() * 0.5) + 's';
-    if (Math.random() < 0.4) p.style.borderRadius = '50%';
-    document.body.appendChild(p);
-    setTimeout(() => p.remove(), 3800);
-  }
-  sfx.levelup();
-  setTimeout(() => sfx.catch(), 350);
-  setTimeout(() => sfx.levelup(), 700);
-  if (navigator.vibrate) navigator.vibrate([60, 40, 60, 40, 120]);
-}
-// 他プレイヤーにも見える金の粒子バースト（アバター周り）
-let adminBurstGeo = null, adminBurstMat = null;
-function spawnAdminBurst(av) {
-  if (!adminBurstGeo) {
-    adminBurstGeo = new THREE.OctahedronGeometry(0.09, 0);
-    adminBurstMat = new THREE.MeshBasicMaterial({ color: 0xffd700 });
-  }
-  for (let i = 0; i < 42; i++) {
-    const drop = new THREE.Mesh(adminBurstGeo, adminBurstMat);
-    drop.scale.setScalar(0.7 + Math.random() * 0.9);
-    drop.position.set(av.x, 1.4, av.z);
-    splashes.push({
-      mesh: drop,
-      vx: (Math.random() - 0.5) * 4.5, vy: 2.6 + Math.random() * 3.4,
-      vz: (Math.random() - 0.5) * 4.5, life: 0,
-    });
-    scene.add(drop);
-  }
-  spawnRipple(av.x, av.z, true, 0.12);
-}
 function onMyCatch(fish) {
   endReel();
   hideShake();
   myState = 'idle';
   updateActionBtn();
   sfx.catch();
-  if (save.rodId === 'admin') adminCatchEffect();
-  if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
+  if (navigator.vibrate) navigator.vibrate(save.rodId === 'admin' ? [70, 40, 110] : [40, 60, 40]);
   save.count += 1;
   const entry = save.book[fish.name] || { n: 0, max: 0 };
   entry.n += 1; entry.max = Math.max(entry.max, fish.size);
@@ -7634,6 +7656,19 @@ function animateFrame() {
       for (const m of j.model.userData.mats) { m.color.copy(c); m.emissive.copy(c).multiplyScalar(0.45); }
     }
     if (k >= 1) { scene.remove(j.model); disposeObject(j.model); return false; }
+    return true;
+  });
+  lightnings = lightnings.filter((L) => {
+    L.life += dt;
+    // 二度打ちの明滅：強く光る→一瞬消える→弱く再点灯→フェードアウト
+    const k = L.life < 0.13 ? 1 : L.life < 0.19 ? 0.08 : L.life < 0.34 ? 0.75 : Math.max(0, 0.75 - (L.life - 0.34) * 2.6);
+    L.coreMat.opacity = k;
+    L.glowMat.opacity = 0.5 * k;
+    const fs = 1 + L.life * 7;
+    L.flash.scale.set(fs, fs * 0.55, fs);
+    L.flashMat.opacity = Math.max(0, 0.95 - L.life * 2.4);
+    L.light.intensity = 90 * k * Math.max(0, 1 - L.life * 1.6);
+    if (L.life > 0.65) { scene.remove(L.group); disposeObject(L.group); return false; }
     return true;
   });
 

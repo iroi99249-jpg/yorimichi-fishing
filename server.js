@@ -1019,7 +1019,7 @@ const RODS = {
   ryu:      { name: '竜の竿',       price: 60000, level: 28, luck: 200, lure: 90, control: 55, resilience: 75, maxKg: 5000, color: '#2fbf8f', emissive: '#0a5e42', desc: '竜の力を宿す最強の竿' },
   // 管理者限定竿：どの島のショップ品揃えにも入れない（購入不可）。
   // 管理者で入室したクライアントへ自動で所有付与される
-  admin:    { name: '👑 運営の竿',   price: 0,     level: 1,  luck: 220, lure: 95, control: 60, resilience: 85, maxKg: 9999, color: '#ffd700', emissive: '#8a6b08', desc: '運営だけが持てる王冠の竿。釣り上げると演出付き' },
+  admin:    { name: '👑 運営の竿',   price: 0,     level: 1,  luck: 220, lure: 95, control: 60, resilience: 85, maxKg: 9999, color: '#ffd700', emissive: '#8a6b08', desc: '運営だけが持てる王冠の竿。釣り上げると釣った場所に雷が落ちる' },
 };
 // 餌カタログ（1個あたりの価格。購入は5個単位）
 const BAITS = {
