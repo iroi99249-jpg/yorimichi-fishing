@@ -367,11 +367,42 @@ const DEEP_ISLAND = {
   fish: [], pondFish: [],
 };
 const WHIRLPOOL = { x: -330, z: -385, r: 4.5 }; // 潜れる渦（遠い海域の隅。目印はほぼなし）
+// 深海エリア（公開）。沖の潜水ブイから船で潜れる。隠しの水中エリアとは別物で、
+// コンパス・図鑑・ヘルプに出してよい。海底の足場から周りの深海へ投げて釣る。
+const ABYSS_BUOY = { x: 170, z: 190, r: 6 }; // 潜水ブイ（南東の沖）
+const ABYSS_FISH = [
+  fishDef('深海アンコウ', 220, 26, 30, 70, 'コモン', 14, '#4a5a7d', 'angler'),
+  fishDef('デメニギス', 300, 20, 10, 20, 'アンコモン', 6, '#7dc9a8', 'fish'),
+  fishDef('リュウグウノツカイ', 650, 12, 200, 400, 'レア', 10, '#c9d6e8', 'long'),
+  fishDef('深海クラゲ', 900, 8, 30, 80, 'エピック', 8, '#b197fc', 'round'),
+  fishDef('ダイオウイカ', 2400, 3.5, 300, 600, 'レジェンダリー', 12, '#e05a7d', 'squid'),
+  fishDef('深海クマ魚', 20000, 0.1, 50, 50, 'シークレット', 20, '#3a9ad8', 'bear'),
+];
+const ABYSS_ISLAND = {
+  id: '__abyss', name: '深海', icon: '🌊', ox: 220, oz: 400, requiredLevel: 10,
+  merchant: '', merchantColor: '#2a6b9a', merchantHat: '#ffffff',
+  desc: '沖の潜水ブイから潜れる深海。発光する魚たちが棲む（Lv10〜）',
+  shop: { rods: [], baits: [], boats: [] },
+  theme: {
+    sand: '#8a94a8', grass: '#1c3a5e', path: '#6b7d94', pierWood: '#4a5a6b', pierDark: '#33424f',
+    leaves: ['#2fbf8f', '#ff8fa3', '#3a9ad8'], leafEmissive: '#0a3a4a',
+    lamp: '#9fe8ff', stallRoofs: ['#2a6b9a', '#2a6b9a'], stallLabels: ['', ''],
+    flowers: ['#ff8fa3', '#9fe8ff', '#ffffff', '#b197fc'], rock: '#33424f', glow: true,
+  },
+  fish: ABYSS_FISH, pondFish: [],
+};
+const ABYSS_SPAWN = { x: 220, z: 410 };
+// 深海の足場（歩ける台）。この外側は深海の水面で、投げると深海魚が釣れる
+const ABYSS_PLATFORM = { minX: 204, maxX: 236, minZ: 394, maxZ: 418 };
+const inAbyssZone = (x, z) => x >= ABYSS_ISLAND.ox - 34 && x <= ABYSS_ISLAND.ox + 34
+  && z >= ABYSS_ISLAND.oz - 24 && z <= ABYSS_ISLAND.oz + 24;
 const DEEP_ALTAR = { x: 0, z: 400 }; // エンチャントできる祭壇
 const DEEP_SPAWN = { x: 0, z: 410 };
 const islandById = (id) => (id === DEEP_ISLAND.id
   ? DEEP_ISLAND
-  : ISLANDS.find((i) => i.id === id) || null);
+  : id === ABYSS_ISLAND.id
+    ? ABYSS_ISLAND
+    : ISLANDS.find((i) => i.id === id) || null);
 const inDeepZone = (x, z) => x >= DEEP_ISLAND.ox - 34 && x <= DEEP_ISLAND.ox + 34
   && z >= DEEP_ISLAND.oz - 24 && z <= DEEP_ISLAND.oz + 24;
 const dockPoint = (isl) => ({ x: isl.ox + DOCK_LOCAL.x, z: isl.oz + DOCK_LOCAL.z });
@@ -513,6 +544,16 @@ function rebuildWorld() {
     minX: DEEP_ISLAND.ox - 34, maxX: DEEP_ISLAND.ox + 34,
     minZ: DEEP_ISLAND.oz - 24, maxZ: DEEP_ISLAND.oz + 24,
   });
+  // 深海エリア（公開。歩行範囲は足場まわり）
+  WALK_RECTS.push({
+    island: ABYSS_ISLAND.id, pier: false,
+    minX: ABYSS_ISLAND.ox - 34, maxX: ABYSS_ISLAND.ox + 34,
+    minZ: ABYSS_ISLAND.oz - 24, maxZ: ABYSS_ISLAND.oz + 24,
+  });
+  OBSTACLES.push(
+    { x: 208, z: 398, r: 1.2 }, { x: 232, z: 400, r: 1.3 },
+    { x: 210, z: 414, r: 1.0 }, { x: 230, z: 415, r: 1.0 },
+  );
   OBSTACLES.push(
     { x: DEEP_ALTAR.x, z: DEEP_ALTAR.z, r: 1.7 }, // 祭壇
     { x: -12, z: 392, r: 1.1 }, { x: 13, z: 394, r: 1.3 },
@@ -707,6 +748,12 @@ function isSea(x, z) {
 // 水面の判定（釣り用）: ため池か海か。陸地（桟橋・島の土台）なら null
 function waterAt(x, z) {
   if (inDeepZone(x, z)) return null; // 水中では釣れない
+  if (inAbyssZone(x, z)) {
+    // 深海: 足場の外は深海の水面（深海魚プール）
+    if (x >= ABYSS_PLATFORM.minX && x <= ABYSS_PLATFORM.maxX
+        && z >= ABYSS_PLATFORM.minZ && z <= ABYSS_PLATFORM.maxZ) return null;
+    return { kind: 'abyss', island: ABYSS_ISLAND, y: 0.12 };
+  }
   const pond = pondEllipse(x, z);
   if (pond) return { kind: 'pond', island: pond.island, y: POND_WATER_Y };
   if (x < SEA_BOUNDS.minX || x > SEA_BOUNDS.maxX
@@ -831,10 +878,117 @@ function normalizeAngle(a) {
   return a;
 }
 function allFishDefs() {
-  return ISLANDS.flatMap((isl) => isl.fish.concat(isl.pondFish || []));
+  return ISLANDS.flatMap((isl) => isl.fish.concat(isl.pondFish || []))
+    .concat(ABYSS_FISH);
 }
 function worldDef() {
-  return { version: worldVersion, islands: ISLANDS, catalog: catalogDef() };
+  return {
+    version: worldVersion, islands: ISLANDS, catalog: catalogDef(),
+    weather: weatherAt(),
+    npcs: npcDefs(),
+    abyss: {
+      buoy: ABYSS_BUOY, island: ABYSS_ISLAND, fish: ABYSS_FISH,
+    },
+  };
+}
+
+// ---- 天候（全員同期。3分スロットを時刻から決定的に決める） ----
+// クライアントも同じ式で計算するので、サーバー配信なしでも全員同じ天候になる。
+// 効果はキャスト時にサーバーが加算する（水中・深海では無効）。
+const WEATHERS = {
+  sunny: { id: 'sunny', name: '晴れ', icon: '☀️', luck: 0, lure: 0 },
+  cloudy: { id: 'cloudy', name: '曇り', icon: '☁️', luck: 5, lure: 0 },
+  rain: { id: 'rain', name: '雨', icon: '🌧️', luck: 15, lure: 5 },
+  storm: { id: 'storm', name: '嵐', icon: '⛈️', luck: 35, lure: 0 },
+  fog: { id: 'fog', name: '霧', icon: '🌫️', luck: 5, lure: 15 },
+};
+const WEATHER_SLOT_MS = 3 * 60 * 1000;
+function weatherAt(now = Date.now()) {
+  const forced = (process.env.FISHING_WEATHER || '').trim();
+  const slot = Math.floor(now / WEATHER_SLOT_MS);
+  let id = forced;
+  if (!WEATHERS[id]) {
+    let h = (slot * 2654435761) >>> 0;
+    h ^= h >> 13; h = (h * 2246822519) >>> 0; h ^= h >> 15;
+    const r = (h >>> 0) / 4294967296;
+    id = r < 0.45 ? 'sunny' : r < 0.70 ? 'cloudy'
+      : r < 0.88 ? 'rain' : r < 0.95 ? 'fog' : 'storm';
+  }
+  return { ...WEATHERS[id], endsAt: (slot + 1) * WEATHER_SLOT_MS };
+}
+
+// ---- 住人NPC（各島1〜2人。商人とは別。位置・セリフは全員同じ） ----
+// quest=true の住人は小クエストの受注先にもなる。
+const NPC_TABLE = {
+  home: [
+    { name: '釣り人げん', role: 'ベテラン釣り人', color: '#7d5a3a', hat: '#e8d9a0', x: 8, z: 12, quest: true,
+      lines: ['桟橋の先は魚影が濃いぞ。遠くへ投げるほど良い魚が来るってもんだ。',
+        '雨の日は魚の警戒が緩む。Luckが上がるって噂だよ。',
+        'バッグの魚は🔒で保存できる。間違えて売らなくて済むぞ。'] },
+    { name: 'みなと', role: '港の子', color: '#55a8d8', hat: '#ffffff', x: -6, z: 16, quest: false,
+      lines: ['沖の南東に潜水ブイがあるんだって！船で近づくと深海に潜れるらしいよ。',
+        '霧の日はアタリが早いんだって。ほんとかな？',
+        'ため池の錦鯉、すごくきれいだよね。'] },
+  ],
+  yunagi: [
+    { name: '夕凪の老人', role: '物知り', color: '#b3543f', hat: '#f2e3c2', x: 6, z: 14, quest: true,
+      lines: ['夕凪タイはこの島の誇りじゃ。ミシック級の味がする。',
+        '嵐の日は大物が寄る。危険じゃが、釣り人にはご褒美じゃな。'] },
+  ],
+  hoshikuzu: [
+    { name: 'ほしくず研究員', role: '研究員', color: '#3a3f7d', hat: '#9fe8ff', x: -8, z: 14, quest: true,
+      lines: ['星屑プランクトンはLuck+40。研究の成果です！',
+        'シーラカンスは生きている化石。釣れたら図鑑を自慢できますよ。'] },
+  ],
+  sango: [
+    { name: 'サンゴ職人', role: '職人', color: '#e05a7d', hat: '#ffffff', x: 7, z: 15, quest: true,
+      lines: ['珊瑚の竿は粘りが強い。リール戦で頼りになるよ。',
+        'ナポレオンフィッシュ、顔がでかいんだ。見たら笑うよ。'] },
+  ],
+  kazan: [
+    { name: '溶岩鍛冶', role: '鍛冶屋', color: '#8a3a2a', hat: '#ffd166', x: -7, z: 15, quest: true,
+      lines: ['火山の竿は溶岩の熱を宿してる。Luckも高いぞ。',
+        '池の火山錦鯉はシークレット級だ。狙うなら雨の日だな。'] },
+  ],
+  yuki: [
+    { name: '雪原の猟師', role: '猟師', color: '#5a8ab8', hat: '#ffffff', x: 6, z: 13, quest: true,
+      lines: ['雪虫はLuck+65。寒い島の餌は強いんだ。',
+        'オヒョウは平たいくせに高く売れる。'] },
+  ],
+  sakura: [
+    { name: '桜守', role: '桜の番人', color: '#d86a9a', hat: '#ffe3ee', x: -6, z: 14, quest: true,
+      lines: ['桜エビはこの島だけの餌。Luck+75は伊達じゃないよ。',
+        '桜クマ魚を見た人は幸せになるって言い伝えがあるの。'] },
+  ],
+  kinoko: [
+    { name: 'きのこ博士', role: '博士', color: '#a8543a', hat: '#f2e3c2', x: 7, z: 14, quest: true,
+      lines: ['クロマグロはミシック。重さも値段も桁違いだよ。',
+        '霧の日はLureが上がる。きのこもよく育つ。'] },
+  ],
+  rai: [
+    { name: '雷使い', role: '謎の人', color: '#4a4a8a', hat: '#ffd166', x: -7, z: 14, quest: true,
+      lines: ['嵐の日はLuck+35。雷の島では常識さ。',
+        'シロワニ…あれは海の王者だ。'] },
+  ],
+  ryu: [
+    { name: '竜の巫女', role: '巫女', color: '#2f7d5a', hat: '#ffd166', x: 6, z: 14, quest: true,
+      lines: ['竜島はシークレットが2種棲む唯一の島です。',
+        '深海の底にも、クマの気配がするとか…。'] },
+  ],
+};
+function npcDefs() {
+  const out = [];
+  for (const isl of ISLANDS) {
+    const list = NPC_TABLE[isl.id] || [];
+    list.forEach((n, i) => {
+      out.push({
+        id: `${isl.id}-npc${i}`, islandId: isl.id, name: n.name, role: n.role,
+        color: n.color, hat: n.hat, x: isl.ox + n.x, z: isl.oz + n.z,
+        quest: !!n.quest, lines: n.lines,
+      });
+    });
+  }
+  return out;
 }
 
 // ---- ワールド定義の検証（不正な定義でクライアントを壊さない） ----
@@ -1191,6 +1345,26 @@ function fishPower(fish) {
 }
 function minReelMs(fish) {
   return Math.round(1500 + fishPower(fish) * 1200);
+}
+// 実際に適用する最低リール時間。クライアントの進捗は開始値
+// （35＋開始進捗エンチャント、上限95）から重なり続けて
+// +24/秒（gainMult倍・耐荷重オーバーで0.8倍、レベル不足時は
+// +2.5/秒）で満タンになる。これより長い最低時間を課すと、
+// 進捗が満タン近く（97で頭打ち）に張り付いたまま釣れない
+// 状態になるため、最低時間は「満タンまでの最短時間」を上限とする。
+// 高額魚ほど最低時間が長くなる性質は、その範囲で維持される。
+function effectiveMinReelMs(p) {
+  const ench = (p && p.castEnchant) || {};
+  const rod = (p && p.castRod) || RODS.wood;
+  const startProgress = Math.min(95, 35 + (ench.startProgress || 0));
+  const heavy = p && p.fish && p.fish.weightKg > rod.maxKg * (1 + (ench.maxKgPct || 0))
+    && !ench.heavyIgnore;
+  const gain = (p && p.castUnderLevel)
+    ? 2.5 * (ench.gainMult || 1)
+    : 24 * (ench.gainMult || 1) * (heavy ? 0.8 : 1);
+  const fillMs = ((100 - startProgress) / gain) * 1000;
+  if (p && p.castUnderLevel) return Math.round(fillMs);
+  return Math.round(Math.min(minReelMs(p.fish), fillMs));
 }
 // レアリティの段階（リール難易度用。魚名は伏せてティア数値だけクライアントへ渡す）
 const RARITY_TIER = {
@@ -2119,6 +2293,13 @@ const memoryStore = {
       if (rec && rec.discord_id === uid && !rec.sold_at) rec.sold_at = Date.now();
     }
   },
+  async updateBag(uid, id, fish, price) {
+    const rec = memoryWalletStore.bag.get(id);
+    if (!rec || rec.discord_id !== uid || rec.sold_at) return false;
+    rec.fish_json = JSON.stringify(fish);
+    rec.price = price;
+    return true;
+  },
   async pendingDelta(uid) {
     let sum = 0;
     for (const e of memoryWalletStore.ledger.values()) {
@@ -2256,6 +2437,13 @@ function tursoStore(cfg) {
           [Date.now(), id, uid]);
       }
     },
+    async updateBag(uid, id, fish, price) {
+      const out = await exec(
+        `UPDATE fishing_bag SET fish_json = ?, price = ?
+         WHERE id = ? AND discord_id = ? AND sold_at IS NULL`,
+        [JSON.stringify(fish), price, id, uid]);
+      return true;
+    },
     async pendingDelta(uid) {
       const out = await exec(
         `SELECT COALESCE(SUM(delta), 0) FROM fishing_ledger
@@ -2351,6 +2539,7 @@ function publicBagFish(rec) {
     variant: f.variant, variantMult: f.variantMult,
     size: f.size, sizeFactor: f.sizeFactor, value: f.value,
     weightKg: f.weightKg, price: rec.price, at: rec.created_at,
+    locked: !!f.locked, appraised: f.appraised || 0,
   };
 }
 async function walletView(store, user) {
@@ -2393,18 +2582,22 @@ async function walletSell(store, user, body) {
     const bag = await store.listBag(user.id);
     let targets;
     if (body.all === true) {
-      targets = bag;
+      // 保存（ロック）中の魚は「全て売る」でも売られない
+      targets = bag.filter((r) => !(r.fish && r.fish.locked));
     } else if (Array.isArray(body.fishIds) && body.fishIds.length) {
       const ids = [...new Set(body.fishIds.filter((x) => typeof x === 'string'))];
       targets = ids.map((id) => bag.find((r) => r.id === id));
       if (targets.some((t) => !t)) {
         return { status: 400, data: { ok: false, error: '記録のない魚は売れないよ' } };
       }
+      if (targets.some((t) => t.fish && t.fish.locked)) {
+        return { status: 409, data: { ok: false, error: '保存中の魚は売れないよ（🔒を外してね）' } };
+      }
     } else {
       return { status: 400, data: { ok: false, error: '売る魚が指定されていない' } };
     }
     if (!targets.length) {
-      return { status: 400, data: { ok: false, error: 'バッグは空っぽだよ' } };
+      return { status: 400, data: { ok: false, error: bag.length ? '売れる魚がないよ（保存中の魚だけ）' : 'バッグは空っぽだよ' } };
     }
     const total = targets.reduce((sum, r) => sum + r.price, 0);
     const before = await walletView(store, user);
@@ -2422,6 +2615,7 @@ async function walletSell(store, user, body) {
       detail, created_at: Date.now(), synced_at: null,
       result_json: JSON.stringify(result),
     });
+    await questProgress(user.id, { sellCoins: total }).catch(() => {});
     return { status: 200, data: result };
   });
 }
@@ -2542,6 +2736,472 @@ async function walletInit(store, user, body) {
     return {
       status: 200,
       data: { ...view, migratedCoins: coins, migratedFish: movedFish },
+    };
+  });
+}
+
+// ================= クエスト・鑑定・贈り物・保存ロック =================
+// クエストと贈り物（受け取り箱）はサーバー保存（Turso / テスト用メモリ）。
+// 報酬コインは売却と同じ台帳経由でDiscordコインへ同期される。
+const QUEST_MAX_ACTIVE = 3;
+const memoryFeatureStore = { quests: new Map(), gifts: new Map() };
+let featureTablesReady = null;
+function ensureFeatureTables(cfg) {
+  if (!featureTablesReady) {
+    featureTablesReady = (async () => {
+      await ensureWalletTables(cfg);
+      await ensureAccountsTable(cfg);
+      await tursoExec(cfg,
+        `CREATE TABLE IF NOT EXISTS fishing_quests (
+           id TEXT PRIMARY KEY, discord_id TEXT, quest_json TEXT,
+           status TEXT, created_at INTEGER, updated_at INTEGER
+         )`, []);
+      await tursoExec(cfg,
+        `CREATE TABLE IF NOT EXISTS fishing_gifts (
+           id TEXT PRIMARY KEY, from_id TEXT, from_name TEXT,
+           to_id TEXT, to_name TEXT, message TEXT, fish_json TEXT,
+           price INTEGER, created_at INTEGER, claimed_at INTEGER
+         )`, []);
+    })().catch((err) => { featureTablesReady = null; throw err; });
+  }
+  return featureTablesReady;
+}
+function featureStore(cfg) {
+  const kind = walletStoreKind(cfg);
+  if (!kind) return null;
+  if (kind === 'memory') {
+    return {
+      async listQuests(uid) {
+        return [...memoryFeatureStore.quests.values()]
+          .filter((q) => q.discord_id === uid && q.status === 'active')
+          .sort((a, b) => a.created_at - b.created_at)
+          .map((q) => ({ ...q }));
+      },
+      async addQuest(q) { memoryFeatureStore.quests.set(q.id, { ...q }); },
+      async updateQuest(q) {
+        const cur = memoryFeatureStore.quests.get(q.id);
+        if (cur) Object.assign(cur, q, { updated_at: Date.now() });
+      },
+      async listGifts(uid) {
+        return [...memoryFeatureStore.gifts.values()]
+          .filter((g) => g.to_id === uid && !g.claimed_at)
+          .sort((a, b) => a.created_at - b.created_at)
+          .map((g) => ({ ...g, fish: JSON.parse(g.fish_json) }));
+      },
+      async addGift(g) { memoryFeatureStore.gifts.set(g.id, { ...g }); },
+      async claimGift(id, uid) {
+        const g = memoryFeatureStore.gifts.get(id);
+        if (!g || g.to_id !== uid || g.claimed_at) return null;
+        g.claimed_at = Date.now();
+        return { ...g, fish: JSON.parse(g.fish_json) };
+      },
+      async searchAccounts(query, excludeId) {
+        const out = new Map();
+        for (const w of memoryWalletStore.wallets.values()) {
+          if (w.discord_id !== excludeId && w.name
+              && w.name.toLowerCase().includes(query.toLowerCase())) {
+            out.set(w.discord_id, { id: w.discord_id, name: w.name });
+          }
+        }
+        for (const [id, rec] of memoryAccountSaves) {
+          if (id !== excludeId && rec.name
+              && rec.name.toLowerCase().includes(query.toLowerCase())) {
+            out.set(id, { id, name: rec.name });
+          }
+        }
+        return [...out.values()].slice(0, 10);
+      },
+      async accountName(id) {
+        const w = memoryWalletStore.wallets.get(id);
+        if (w && w.name) return w.name;
+        const rec = memoryAccountSaves.get(id);
+        return rec && rec.name ? rec.name : null;
+      },
+    };
+  }
+  const exec = async (sql, args) => {
+    await ensureFeatureTables(cfg);
+    return tursoExec(cfg, sql, args);
+  };
+  return {
+    async listQuests(uid) {
+      const out = await exec(
+        `SELECT quest_json FROM fishing_quests
+         WHERE discord_id = ? AND status = 'active' ORDER BY created_at ASC`,
+        [uid]);
+      return out.rows.map((r) => { try { return JSON.parse(r[0]); } catch (_) { return null; } })
+        .filter(Boolean);
+    },
+    async addQuest(q) {
+      await exec(
+        `INSERT INTO fishing_quests (id, discord_id, quest_json, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [q.id, q.discord_id, JSON.stringify(q), q.status, q.created_at, q.created_at]);
+    },
+    async updateQuest(q) {
+      await exec(
+        `UPDATE fishing_quests SET quest_json = ?, status = ?, updated_at = ?
+         WHERE id = ? AND discord_id = ?`,
+        [JSON.stringify(q), q.status, Date.now(), q.id, q.discord_id]);
+    },
+    async listGifts(uid) {
+      const out = await exec(
+        `SELECT id, from_id, from_name, to_id, to_name, message, fish_json, price, created_at
+         FROM fishing_gifts WHERE to_id = ? AND claimed_at IS NULL
+         ORDER BY created_at ASC`, [uid]);
+      return out.rows.map((r) => {
+        let fish = {};
+        try { fish = JSON.parse(r[6]); } catch (_) { fish = {}; }
+        return {
+          id: r[0], from_id: r[1], from_name: r[2], to_id: r[3],
+          to_name: r[4], message: r[5], fish, fish_json: r[6],
+          price: r[7], created_at: r[8], claimed_at: null,
+        };
+      });
+    },
+    async addGift(g) {
+      await exec(
+        `INSERT INTO fishing_gifts
+           (id, from_id, from_name, to_id, to_name, message, fish_json, price, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [g.id, g.from_id, g.from_name, g.to_id, g.to_name, g.message,
+         g.fish_json, g.price, g.created_at]);
+    },
+    async claimGift(id, uid) {
+      const gifts = await this.listGifts(uid);
+      const g = gifts.find((x) => x.id === id);
+      if (!g) return null;
+      await exec(
+        `UPDATE fishing_gifts SET claimed_at = ?
+         WHERE id = ? AND to_id = ? AND claimed_at IS NULL`,
+        [Date.now(), id, uid]);
+      return g;
+    },
+    async searchAccounts(query, excludeId) {
+      const like = '%' + query.replace(/[%_]/g, '') + '%';
+      const out = await exec(
+        `SELECT discord_id, name FROM fishing_accounts
+         WHERE name LIKE ? AND discord_id != ? LIMIT 10`, [like, excludeId]);
+      const map = new Map(out.rows.map((r) => [r[0], { id: r[0], name: r[1] }]));
+      const wout = await exec(
+        `SELECT discord_id, name FROM fishing_wallets
+         WHERE name LIKE ? AND discord_id != ? LIMIT 10`, [like, excludeId]);
+      for (const r of wout.rows) {
+        if (!map.has(r[0]) && r[1]) map.set(r[0], { id: r[0], name: r[1] });
+      }
+      return [...map.values()].slice(0, 10);
+    },
+    async accountName(id) {
+      const out = await exec(
+        'SELECT name FROM fishing_accounts WHERE discord_id = ?', [id]);
+      if (out.rows[0] && out.rows[0][0]) return out.rows[0][0];
+      const wout = await exec(
+        'SELECT name FROM fishing_wallets WHERE discord_id = ?', [id]);
+      return wout.rows[0] && wout.rows[0][0] ? wout.rows[0][0] : null;
+    },
+  };
+}
+function publicQuest(q) {
+  return {
+    id: q.id, type: q.type, title: q.title, desc: q.desc,
+    giver: q.giver, islandId: q.island_id, need: q.need,
+    progress: Math.min(q.progress, q.need),
+    rewardCoins: q.reward_coins, rewardXp: q.reward_xp,
+    done: q.progress >= q.need,
+  };
+}
+// 島・レベルに応じたクエスト生成（受注時にサーバーが決める）
+function generateQuest(user, giver, island, level) {
+  const isl = island || islandById('home');
+  const pool = (isl.fish || []).filter((f) => (RARITY_TIER[f.rarity] ?? 0) <= 3);
+  const kinds = ['fish', 'rarity', 'sell', 'count'];
+  const type = kinds[Math.floor(Math.random() * kinds.length)];
+  const scale = 1 + (isl.requiredLevel || 1) / 6 + level / 25;
+  let q;
+  if (type === 'fish' && pool.length) {
+    const def = pool[Math.floor(Math.random() * pool.length)];
+    const need = 2 + Math.floor(Math.random() * 3);
+    q = {
+      type, target_name: def.name, need,
+      title: `${def.name}を${need}匹`,
+      desc: `${isl.name}で${def.name}を${need}匹釣ってきてほしい`,
+      reward_coins: Math.round((def.value * need * 0.8 + 60) * scale),
+      reward_xp: Math.round(30 * scale + need * 8),
+    };
+  } else if (type === 'rarity') {
+    const need = 3 + Math.floor(Math.random() * 3);
+    q = {
+      type, target_tier: 2, need,
+      title: `レア以上を${need}匹`,
+      desc: `レア以上の魚を${need}匹釣ってきてほしい`,
+      reward_coins: Math.round(220 * scale),
+      reward_xp: Math.round(45 * scale),
+    };
+  } else if (type === 'sell') {
+    const need = Math.round((300 + Math.random() * 500) * scale / 10) * 10;
+    q = {
+      type, need,
+      title: `合計${need}コイン分売る`,
+      desc: `魚を売って合計${need}コイン稼いでほしい`,
+      reward_coins: Math.round(need * 0.25 + 50),
+      reward_xp: Math.round(35 * scale),
+    };
+  } else {
+    const need = 5 + Math.floor(Math.random() * 6);
+    q = {
+      type: 'count', need,
+      title: `魚を${need}匹釣る`,
+      desc: `どんな魚でもいいから${need}匹釣ってきてほしい`,
+      reward_coins: Math.round(150 * scale),
+      reward_xp: Math.round(40 * scale),
+    };
+  }
+  return {
+    id: 'q' + crypto.randomBytes(8).toString('hex'),
+    discord_id: user.id, giver: sanitizeText(giver, 24) || '商人',
+    island_id: isl.id, progress: 0, status: 'active',
+    created_at: Date.now(), ...q,
+  };
+}
+async function questProgress(discordId, ev) {
+  if (!discordId) return;
+  const fs2 = featureStore(authConfig());
+  if (!fs2) return;
+  const quests = await fs2.listQuests(discordId);
+  for (const q of quests) {
+    let add = 0;
+    if (ev.fish) {
+      if (q.type === 'count') add = 1;
+      else if (q.type === 'fish' && ev.fish.name === q.target_name) add = 1;
+      else if (q.type === 'rarity'
+        && (RARITY_TIER[ev.fish.rarity] ?? 0) >= (q.target_tier ?? 2)) add = 1;
+    }
+    if (ev.sellCoins && q.type === 'sell') add = ev.sellCoins;
+    if (add > 0 && q.progress < q.need) {
+      q.progress = Math.min(q.need, q.progress + add);
+      await fs2.updateQuest(q);
+      if (q.progress >= q.need) {
+        for (const p of players.values()) {
+          if (p.discordId === discordId) {
+            sendTo(p, 'quest_done', { quest: publicQuest(q) });
+          }
+        }
+      }
+    }
+  }
+}
+async function questAccept(store, fs2, user, body, ctx) {
+  return withWalletLock(user.id, async () => {
+    const active = await fs2.listQuests(user.id);
+    if (active.length >= QUEST_MAX_ACTIVE) {
+      return { status: 409, data: { ok: false, error: `クエストは同時に${QUEST_MAX_ACTIVE}つまでだよ` } };
+    }
+    const island = ctx && ctx.islandId ? islandById(ctx.islandId) : islandById('home');
+    const q = generateQuest(user, body.giver, island, ctx ? ctx.level : 1);
+    await fs2.addQuest(q);
+    return {
+      status: 200,
+      data: { ok: true, quest: publicQuest(q), quests: [...active, q].map(publicQuest) },
+    };
+  });
+}
+async function questClaim(store, fs2, user, body) {
+  return withWalletLock(user.id, async () => {
+    const active = await fs2.listQuests(user.id);
+    const q = active.find((x) => x.id === body.questId);
+    if (!q) return { status: 404, data: { ok: false, error: 'そのクエストはないよ' } };
+    if (q.progress < q.need) {
+      return { status: 409, data: { ok: false, error: 'まだ達成していないよ', quest: publicQuest(q) } };
+    }
+    q.status = 'claimed';
+    await fs2.updateQuest(q);
+    const txId = 'quest:' + q.id;
+    const before = await walletView(store, user);
+    await store.insertLedger({
+      tx_id: txId, discord_id: user.id, delta: q.reward_coins,
+      kind: 'quest', detail: `クエスト「${q.title}」報酬`,
+      created_at: Date.now(), synced_at: null, result_json: null,
+    });
+    const rest = (await fs2.listQuests(user.id)).map(publicQuest);
+    return {
+      status: 200,
+      data: {
+        ...before, balance: before.balance + q.reward_coins,
+        pendingDelta: before.pendingDelta + q.reward_coins,
+        rewardCoins: q.reward_coins, rewardXp: q.reward_xp,
+        quest: publicQuest(q), quests: rest,
+      },
+    };
+  });
+}
+async function questAbandon(fs2, user, body) {
+  return withWalletLock(user.id, async () => {
+    const active = await fs2.listQuests(user.id);
+    const q = active.find((x) => x.id === body.questId);
+    if (!q) return { status: 404, data: { ok: false, error: 'そのクエストはないよ' } };
+    q.status = 'abandoned';
+    await fs2.updateQuest(q);
+    return {
+      status: 200,
+      data: { ok: true, quests: (await fs2.listQuests(user.id)).map(publicQuest) },
+    };
+  });
+}
+// 鑑定: 料金は価格の5%（最低10）。確率で変異が付く/1段階上がる。
+// なし→良型25%・大物10%・発光5%・黄金2%・虹色0.5%（残りは変化なし）。
+// 変異ありは35%で1段階アップ。虹色は対象外。
+function appraiseFee(price) { return Math.max(10, Math.ceil(price * 0.05)); }
+async function walletAppraise(store, user, body) {
+  const txId = validTxId(body.txId) || ('appraise:' + crypto.randomBytes(8).toString('hex'));
+  return withWalletLock(user.id, async () => {
+    const dup = await storedTxResult(store, txId, user.id);
+    if (dup) return { status: 200, data: dup };
+    const bag = await store.listBag(user.id);
+    const rec = bag.find((r) => r.id === body.fishId);
+    if (!rec) return { status: 400, data: { ok: false, error: '記録のない魚は鑑定できないよ' } };
+    if (rec.fish && rec.fish.locked) {
+      return { status: 409, data: { ok: false, error: '保存中の魚は鑑定できないよ（🔒を外してね）' } };
+    }
+    const curName = (rec.fish && (rec.fish.mutation || rec.fish.variant)) || 'なし';
+    const curIdx = VARIANTS.findIndex((v) => v[0] === curName);
+    if (curIdx >= VARIANTS.length - 1) {
+      return { status: 409, data: { ok: false, error: '虹色の魚はもう鑑定できないよ' } };
+    }
+    const fee = appraiseFee(rec.price);
+    const before = await walletView(store, user);
+    if (before.balance < fee) {
+      return { status: 400, data: { ok: false, error: 'コインが足りないよ', balance: before.balance, price: fee } };
+    }
+    let nextIdx = curIdx;
+    const r = Math.random();
+    if (curIdx <= 0) {
+      if (r < 0.005) nextIdx = 5;
+      else if (r < 0.025) nextIdx = 4;
+      else if (r < 0.075) nextIdx = 3;
+      else if (r < 0.175) nextIdx = 2;
+      else if (r < 0.425) nextIdx = 1;
+    } else if (r < 0.35) {
+      nextIdx = curIdx + 1;
+    }
+    const fish = { ...rec.fish };
+    const oldMult = VARIANTS[Math.max(0, curIdx)][1];
+    const next = VARIANTS[nextIdx];
+    fish.variant = next[0]; fish.variantMult = next[1];
+    fish.mutation = next[0]; fish.mutationMult = next[1];
+    fish.appraised = (fish.appraised || 0) + 1;
+    const newPrice = Math.max(1, Math.round(rec.price * next[1] / oldMult));
+    fish.price = newPrice;
+    await store.updateBag(user.id, rec.id, fish, newPrice);
+    const result = {
+      ...before, balance: before.balance - fee,
+      pendingDelta: before.pendingDelta - fee,
+      bag: before.bag.map((f) => (f.id === rec.id
+        ? { ...f, mutation: next[0], mutationMult: next[1], variant: next[0], variantMult: next[1], price: newPrice, appraised: fish.appraised }
+        : f)),
+      fee, changed: nextIdx !== curIdx,
+      fromMutation: VARIANTS[Math.max(0, curIdx)][0], toMutation: next[0],
+      fishId: rec.id, txId,
+    };
+    await store.insertLedger({
+      tx_id: txId, discord_id: user.id, delta: -fee, kind: 'appraise',
+      detail: `鑑定 ${fish.name}`, created_at: Date.now(),
+      synced_at: null, result_json: JSON.stringify(result),
+    });
+    return { status: 200, data: result };
+  });
+}
+// 保存（ロック）切替
+async function walletSetLock(store, user, body) {
+  return withWalletLock(user.id, async () => {
+    const bag = await store.listBag(user.id);
+    const rec = bag.find((r) => r.id === body.fishId);
+    if (!rec) return { status: 400, data: { ok: false, error: 'その魚はバッグにいないよ' } };
+    const fish = { ...rec.fish, locked: body.locked === true };
+    await store.updateBag(user.id, rec.id, fish, rec.price);
+    const view = await walletView(store, user);
+    return { status: 200, data: { ...view, fishId: rec.id, locked: fish.locked } };
+  });
+}
+// 贈り物（手紙）: 自分のサーバーバッグから相手の受け取り箱へ移管
+async function giftSend(store, fs2, user, body) {
+  const toId = typeof body.toId === 'string' ? body.toId : '';
+  if (!/^\d{5,25}$/.test(toId)) {
+    return { status: 400, data: { ok: false, error: '送り先が見つからないよ' } };
+  }
+  if (toId === user.id) {
+    return { status: 400, data: { ok: false, error: '自分には送れないよ' } };
+  }
+  const toName = await fs2.accountName(toId);
+  if (!toName) {
+    return { status: 404, data: { ok: false, error: 'その人はまだ釣り場に来ていないよ' } };
+  }
+  const message = sanitizeText(body.message, 80);
+  return withWalletLock(user.id, async () => {
+    const bag = await store.listBag(user.id);
+    const rec = bag.find((r) => r.id === body.fishId);
+    if (!rec) return { status: 400, data: { ok: false, error: 'その魚はバッグにいないよ' } };
+    if (rec.fish && rec.fish.locked) {
+      return { status: 409, data: { ok: false, error: '保存中の魚は送れないよ（🔒を外してね）' } };
+    }
+    const fish = { ...rec.fish };
+    delete fish.locked;
+    const gift = {
+      id: 'g' + crypto.randomBytes(8).toString('hex'),
+      from_id: user.id, from_name: user.name,
+      to_id: toId, to_name: toName, message,
+      fish_json: JSON.stringify(fish), price: rec.price,
+      created_at: Date.now(), claimed_at: null,
+    };
+    await fs2.addGift(gift);
+    await store.markSold(user.id, [rec.id]);
+    for (const p of players.values()) {
+      if (p.discordId === toId) {
+        sendTo(p, 'gift_received', {
+          fromName: user.name, fishName: fish.name, message,
+        });
+      }
+    }
+    const view = await walletView(store, user);
+    return {
+      status: 200,
+      data: { ...view, sentTo: toName, fishName: fish.name },
+    };
+  });
+}
+function publicGift(g) {
+  const f = g.fish || {};
+  return {
+    id: g.id, fromName: g.from_name, message: g.message || '',
+    at: g.created_at, price: g.price,
+    fish: {
+      name: f.name, rarity: f.rarity,
+      mutation: f.mutation || f.variant, size: f.size,
+      weightKg: f.weightKg, price: g.price,
+    },
+  };
+}
+async function giftClaim(store, fs2, user, body) {
+  return withWalletLock(user.id, async () => {
+    const gifts = await fs2.listGifts(user.id);
+    const g = gifts.find((x) => x.id === body.giftId);
+    if (!g) return { status: 404, data: { ok: false, error: 'その贈り物はないよ' } };
+    const bag = await store.listBag(user.id);
+    if (bag.length >= BAG_MAX) {
+      return { status: 409, data: { ok: false, error: 'バッグが満杯だよ。先に売って空けてね' } };
+    }
+    const claimed = await fs2.claimGift(g.id, user.id);
+    if (!claimed) return { status: 409, data: { ok: false, error: 'その贈り物はもう受け取り済みだよ' } };
+    const fish = { ...claimed.fish, price: claimed.price };
+    delete fish.locked;
+    const rec = await store.addBag(user.id, fish);
+    if (!rec) return { status: 409, data: { ok: false, error: 'バッグが満杯だよ' } };
+    const view = await walletView(store, user);
+    return {
+      status: 200,
+      data: {
+        ...view, claimedFish: publicBagFish(rec),
+        gifts: (await fs2.listGifts(user.id)).map(publicGift),
+      },
     };
   });
 }
@@ -3364,7 +4024,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- コイン統一（財布・売却・購入・Bot同期） ----
-    if (url.pathname.startsWith('/api/wallet') || url.pathname.startsWith('/api/coin-sync')) {
+    if (url.pathname.startsWith('/api/wallet') || url.pathname.startsWith('/api/coin-sync')
+        || url.pathname.startsWith('/api/quests') || url.pathname.startsWith('/api/gifts')) {
       const cfg = authConfig();
       const store = walletStore(cfg);
       if (url.pathname.startsWith('/api/coin-sync')) {
@@ -3416,11 +4077,14 @@ const server = http.createServer(async (req, res) => {
       const user = cfg.configured ? sessionUser(req) : null;
       if (!user) return sendJson(res, 401, { ok: false, error: 'ログインが必要です' });
       // スペクテーター中・船の上（運転/同乗）は売却・購入不可（サーバーでも拒否）
-      if ((url.pathname === '/api/wallet/sell' || url.pathname === '/api/wallet/buy')
+      const tradePath = ['/api/wallet/sell', '/api/wallet/buy',
+        '/api/wallet/appraise', '/api/quests/accept', '/api/quests/claim']
+        .includes(url.pathname);
+      if (tradePath
           && [...players.values()].some((q) => q.discordId === user.id && q.spectator)) {
         return sendJson(res, 409, { ok: false, error: 'スペクテーター中は売買できない' });
       }
-      if ((url.pathname === '/api/wallet/sell' || url.pathname === '/api/wallet/buy')
+      if (tradePath
           && [...players.values()].some((q) => q.discordId === user.id && (q.boat || q.riding))) {
         return sendJson(res, 409, { ok: false, error: '船の上では売買できない' });
       }
@@ -3452,6 +4116,72 @@ const server = http.createServer(async (req, res) => {
           const ctx = buyer && hit
             ? { islandId: hit.island.id, level: buyer.level } : null;
           const out = await walletBuy(store, user, body || {}, ctx);
+          return sendJson(res, out.status, out.data);
+        }
+        // 鑑定・保存ロック
+        if (req.method === 'POST' && url.pathname === '/api/wallet/appraise') {
+          const body = await readBody(req);
+          const out = await walletAppraise(store, user, body || {});
+          return sendJson(res, out.status, out.data);
+        }
+        if (req.method === 'POST' && url.pathname === '/api/wallet/lock') {
+          const body = await readBody(req);
+          const out = await walletSetLock(store, user, body || {});
+          return sendJson(res, out.status, out.data);
+        }
+        // クエスト・贈り物
+        const fs2 = featureStore(cfg);
+        if (!fs2) return sendJson(res, 503, { ok: false, error: 'クエストが使えません' });
+        const myCtx = () => {
+          const me = [...players.values()]
+            .find((q) => q.discordId === user.id && !q.spectator);
+          const hit = me ? islandAt(me.x, me.z) : null;
+          return me && hit && hit.island.id !== DEEP_ISLAND.id
+            && hit.island.id !== ABYSS_ISLAND.id
+            ? { islandId: hit.island.id, level: me.level } : null;
+        };
+        if (req.method === 'GET' && url.pathname === '/api/quests') {
+          const quests = await fs2.listQuests(user.id);
+          return sendJson(res, 200, {
+            ok: true, quests: quests.map(publicQuest), max: QUEST_MAX_ACTIVE,
+          });
+        }
+        if (req.method === 'POST' && url.pathname === '/api/quests/accept') {
+          const body = await readBody(req);
+          const ctx = myCtx();
+          if (!ctx) return sendJson(res, 409, { ok: false, error: '島にいるときに依頼を受けよう' });
+          const out = await questAccept(store, fs2, user, body || {}, ctx);
+          return sendJson(res, out.status, out.data);
+        }
+        if (req.method === 'POST' && url.pathname === '/api/quests/claim') {
+          const body = await readBody(req);
+          if (!myCtx()) return sendJson(res, 409, { ok: false, error: '島の商人・住人に報告しよう' });
+          const out = await questClaim(store, fs2, user, body || {});
+          return sendJson(res, out.status, out.data);
+        }
+        if (req.method === 'POST' && url.pathname === '/api/quests/abandon') {
+          const body = await readBody(req);
+          const out = await questAbandon(fs2, user, body || {});
+          return sendJson(res, out.status, out.data);
+        }
+        if (req.method === 'GET' && url.pathname === '/api/gifts') {
+          const gifts = await fs2.listGifts(user.id);
+          return sendJson(res, 200, { ok: true, gifts: gifts.map(publicGift) });
+        }
+        if (req.method === 'GET' && url.pathname === '/api/gifts/search') {
+          const q = sanitizeText(url.searchParams.get('q') || '', 32);
+          if (!q) return sendJson(res, 200, { ok: true, accounts: [] });
+          const accounts = await fs2.searchAccounts(q, user.id);
+          return sendJson(res, 200, { ok: true, accounts });
+        }
+        if (req.method === 'POST' && url.pathname === '/api/gifts/send') {
+          const body = await readBody(req);
+          const out = await giftSend(store, fs2, user, body || {});
+          return sendJson(res, out.status, out.data);
+        }
+        if (req.method === 'POST' && url.pathname === '/api/gifts/claim') {
+          const body = await readBody(req);
+          const out = await giftClaim(store, fs2, user, body || {});
           return sendJson(res, out.status, out.data);
         }
       } catch (_) {
@@ -4159,9 +4889,11 @@ p.enchantLevel = enchRef? enchRef.glow: 0;
 p.hookWindowMs = ench.hookWindowMs || 0;
 p.castControl = rod.control + (ench.control || 0);
 p.castResilience = rod.resilience + bait.resilience + (ench.resilience || 0);
+const weather = castIsland.id === ABYSS_ISLAND.id
+  ? WEATHERS.sunny : weatherAt(); // 深海・水中では天候効果なし
 const luck = rod.luck + bait.luck + (ench.luck || 0)
-+ (power >= 75? 10: 0); // 遠投ボーナス
-const lure = rod.lure + bait.lure + (ench.lure || 0);
++ (power >= 75? 10: 0) + weather.luck; // 遠投＋天候ボーナス
+const lure = Math.max(0, rod.lure + bait.lure + (ench.lure || 0) + weather.lure);
         // ウキの方向を向く（池でも海でも）
         p.rotY = Math.round(normalizeAngle(
           Math.atan2(-(castTarget.x - p.x), -(castTarget.z - p.z))) * 1000) / 1000;
@@ -4194,7 +4926,7 @@ mutationMult: ench.mutationMult, sizeBias: ench.sizeBias, auto: autoCast,
           ok: true, bobber: p.bobber, rodId, baitId, power,
           biteInMs: delay, island: castIsland.id, water: castTarget.kind,
           underLevel, auto: autoCast, requiredLevel: castIsland.requiredLevel || 1,
-          level: p.level || 1,
+          level: p.level || 1, weather: weather.id,
         });
       }
 
@@ -4241,7 +4973,7 @@ mutationMult: ench.mutationMult, sizeBias: ench.sizeBias, auto: autoCast,
 const ench = p.castEnchant || { };
 return sendJson(res, 200, {
 ok: true, hooked: true,
-power: fishPower(p.fish), minReelMs: minReelMs(p.fish),
+power: fishPower(p.fish), minReelMs: effectiveMinReelMs(p),
 tier: RARITY_TIER[p.fish.rarity]?? 0,
 heavy: p.fish.weightKg > rod.maxKg * (1 + (ench.maxKgPct || 0)),
 control: p.castControl?? rod.control,
@@ -4266,13 +4998,7 @@ heavyIgnore:!!ench.heavyIgnore,
           // 開始進捗（35＋startProgress、上限95）から満タンまでの最短時間
           // より早い成功申告はあり得ないとして拒否する。十分な時間を
           // かけて満タンにすれば釣れる（極めて難しいが不可能ではない）。
-          let minMs = minReelMs(p.fish);
-          if (p.castUnderLevel) {
-            const ench0 = p.castEnchant || {};
-            const startProgress = Math.min(95, 35 + (ench0.startProgress || 0));
-            const underGain = 2.5 * (ench0.gainMult || 1);
-            minMs = Math.max(minMs, ((100 - startProgress) / underGain) * 1000);
-          }
+          const minMs = effectiveMinReelMs(p);
           if (elapsed < minMs * 0.85) {
             return sendJson(res, 400, { ok: false, error: 'too fast' });
           }
@@ -4306,6 +5032,9 @@ if (ench.xpMult) fish.xp = Math.round(fish.xp * ench.xpMult);
           // エンチャント石（0.5%。海・池・全島共通、魚とは別枠）
            fish.enchantStone = Math.random()
 < Math.min(1, STONE_RATE * (ench.stoneMult || 1));
+          if (p.discordId && fish.bagged) {
+            await questProgress(p.discordId, { fish }).catch(() => {});
+          }
           const entry = {
             id: p.id, name: p.name, color: p.color, fish,
             at: Date.now(),
@@ -4319,6 +5048,39 @@ if (ench.xpMult) fish.xp = Math.round(fish.xp * ench.xpMult);
         }
         escape(p, body.reason === 'break' ? 'break' : 'escaped');
         return sendJson(res, 200, { ok: true, caught: false });
+      }
+
+      // 深海へ潜る（公開エリア。潜水ブイの近くで船から。同乗者も一緒に潜る）
+      if (type === 'dive_abyss') {
+        if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は潜れない' });
+        if (p.state !== 'idle' || (!p.boat && !p.riding)) {
+          return sendJson(res, 409, { ok: false, error: 'いまは潜れない' });
+        }
+        const driver = p.boat ? p : players.get(p.riding);
+        if (!driver || !driver.boat) {
+          return sendJson(res, 409, { ok: false, error: 'いまは潜れない' });
+        }
+        if (Math.hypot(driver.boat.x - ABYSS_BUOY.x, driver.boat.z - ABYSS_BUOY.z) > ABYSS_BUOY.r) {
+          return sendJson(res, 409, { ok: false, error: '潜水ブイの近くへ行こう' });
+        }
+        if (!rateOk(p, 'dive', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        const occupants = [driver, ...driver.boat.passengers
+          .map((id) => players.get(id)).filter(Boolean)];
+        driver.boat = null;
+        occupants.forEach((q, i) => {
+          q.holding = null;
+          q.boat = null;
+          q.riding = null;
+          q.x = ABYSS_SPAWN.x + (i - (occupants.length - 1) / 2) * 1.6;
+          q.z = ABYSS_SPAWN.z;
+          q.rotY = 0;
+          q.moving = false; q.running = false;
+          q.lastMoveAt = Date.now();
+          maybeSavePlayerPosition(q, true);
+          broadcast('state', publicPlayer(q));
+          if (q.id !== p.id) sendTo(q, 'dived', { x: q.x, z: q.z, abyss: true });
+        });
+        return sendJson(res, 200, { ok: true, x: p.x, z: p.z, rotY: p.rotY, abyss: true });
       }
 
       // 渦に潜る（隠し要素。船で渦の近くにいるときだけ。同乗者も一緒に潜る）
@@ -4357,13 +5119,17 @@ if (ench.xpMult) fish.xp = Math.round(fish.xp * ench.xpMult);
       // 水中から浮上する（船を持っていれば渦の上に船を出し、無ければ桟橋へ）
       if (type === 'surface') {
         if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は使えない' });
-        if (p.state !== 'idle' || p.boat || p.riding || !inDeepZone(p.x, p.z)) {
+        const fromAbyss = inAbyssZone(p.x, p.z);
+        if (p.state !== 'idle' || p.boat || p.riding
+            || (!inDeepZone(p.x, p.z) && !fromAbyss)) {
           return sendJson(res, 409, { ok: false, error: 'いまは浮上できない' });
         }
         if (!rateOk(p, 'surface', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
         const boatId = usableBoatId(p.discordId, body.boatId);
         if (boatId) {
-          let spot = { x: WHIRLPOOL.x, z: WHIRLPOOL.z };
+          let spot = fromAbyss
+            ? { x: ABYSS_BUOY.x, z: ABYSS_BUOY.z }
+            : { x: WHIRLPOOL.x, z: WHIRLPOOL.z };
           for (let i = 0; i < 12; i++) {
             const clash = [...players.values()].some((q) => q.boat
               && Math.hypot(q.boat.x - spot.x, q.boat.z - spot.z) < 3.2);
@@ -4439,6 +5205,9 @@ glow,
           const rec = bag.find((r) => r.id === body.fishId);
           if (!rec) {
             return sendJson(res, 409, { ok: false, error: 'その魚はバッグにいないよ' });
+          }
+          if (rec.fish && rec.fish.locked) {
+            return sendJson(res, 409, { ok: false, error: '保存中の魚は手に持てないよ（🔒を外してね）' });
           }
           p.holding = { bagId: rec.id, fish: rec.fish };
         } else {
@@ -4576,8 +5345,12 @@ glow,
         const doTransfer = async () => {
           if (giverStore) {
             const bag = await giverStore.listBag(p.discordId);
-            if (!bag.some((r) => r.id === p.holding.bagId)) {
+            const rec = bag.find((r) => r.id === p.holding.bagId);
+            if (!rec) {
               return { status: 409, error: 'その魚はもうバッグにいないよ' };
+            }
+            if (rec.fish && rec.fish.locked) {
+              return { status: 409, error: '保存中の魚はあげられないよ（🔒を外してね）' };
             }
           }
           if (targetStore) {
@@ -4670,4 +5443,6 @@ module.exports = {
   get OBSTACLES() { return OBSTACLES; },
   authConfig, signSession, verifySession, validateSaveData,
   walletSell, walletBuy, walletInit, walletView, memoryStore, BAG_MAX,
+  weatherAt, WEATHERS, npcDefs, ABYSS_ISLAND, ABYSS_BUOY, ABYSS_FISH,
+  inAbyssZone, generateQuest, appraiseFee,
 };

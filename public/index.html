@@ -51,6 +51,25 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     font-size: 12px; font-weight: 900; color: #fff;
     text-shadow: 0 1px 4px rgba(0,0,0,.85); white-space: nowrap;
   }
+  #questtracker { margin-top: 6px; display: none; }
+  #questtracker.show { display: block; }
+  #questtracker .qline {
+    font-size: 12px; font-weight: 800; line-height: 1.45;
+    color: #ffe9a8; text-shadow: 0 1px 3px rgba(0,0,0,.6);
+  }
+  #questtracker .qline.done { color: #8CE99A; }
+  .card.lockedfish { outline: 2px solid rgba(255,209,102,.75); }
+  .card .actrow { display: flex; flex-wrap: wrap; gap: 6px; }
+  .card .actrow .shopbtn { flex: 1 1 auto; }
+  #npcmsg, #giftmsg { min-height: 20px; font-weight: 800; margin: 8px 0; }
+  #npcline { font-size: 16px; line-height: 1.7; font-weight: 700; margin: 10px 0 16px; }
+  .giftsearchrow { display: flex; gap: 8px; margin: 10px 0; }
+  .giftsearchrow input {
+    flex: 1; min-width: 0; font-size: 16px; padding: 10px 12px;
+    border-radius: 10px; border: 1px solid rgba(255,255,255,.3);
+    background: rgba(10,14,20,.6); color: #fff; font-family: inherit;
+  }
+  #giftmessage { width: 100%; box-sizing: border-box; }
   .chip {
     background: rgba(10,14,20,0.72); border: 1px solid rgba(255,255,255,0.16);
     border-radius: 6px; padding: 5px 9px;
@@ -156,6 +175,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   #objective.collapsed { width: auto; padding: 4px 10px; border-radius: 999px; }
   #objective.collapsed .objhead,
   #objective.collapsed .objbody,
+  #objective.collapsed #questtracker,
   #objective.collapsed #cloudstatus,
   #objective.collapsed #coinstatus { display: none; }
   #objective.collapsed #objmini { display: block; }
@@ -838,6 +858,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   <div id="objective">
     <div class="objhead"><span>目標</span><button id="objtoggle" title="目標を隠す（バッグ匹数だけ表示）" aria-label="目標を隠す">－</button></div>
     <div class="objbody" id="objbody">水辺で魚を釣ろう（海・ため池）</div>
+    <div id="questtracker"></div>
     <div id="cloudstatus"></div>
     <div id="coinstatus"></div>
     <button id="objmini" title="目標を表示する" aria-label="目標を表示する">🎒 0/40</button>
@@ -947,6 +968,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
       <button data-tab="rods">🎣 竿</button>
       <button data-tab="bait">🪱 餌</button>
       <button data-tab="boats">⛵ 船</button>
+      <button data-tab="quest">📜 依頼</button>
     </div>
     <div id="shopmsg"></div>
     <div id="shopcontent"></div>
@@ -982,6 +1004,33 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   </div>
 </div>
 
+<div class="overlay hidden" id="npcoverlay">
+  <div class="panel glass">
+    <h2 id="npctitle">💬 住人</h2>
+    <div id="npcline"></div>
+    <div id="npcmsg"></div>
+    <div id="npccontent"></div>
+    <button class="bigbtn closebtn" data-close="npcoverlay">閉じる</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="giftoverlay">
+  <div class="panel glass wide">
+    <h2>🎁 魚を送る</h2>
+    <div id="giftfishname"></div>
+    <div class="giftsearchrow">
+      <input id="giftsearch" maxlength="32" placeholder="送り先のDiscord名で検索" autocomplete="off">
+      <button class="shopbtn" id="giftsearchbtn">検索</button>
+    </div>
+    <div id="giftresults"></div>
+    <div class="giftsearchrow">
+      <input id="giftmessage" maxlength="80" placeholder="手紙メッセージ（任意・80文字まで）" autocomplete="off">
+    </div>
+    <div id="giftmsg"></div>
+    <button class="bigbtn closebtn" data-close="giftoverlay">閉じる</button>
+  </div>
+</div>
+
 <div class="overlay hidden" id="helpoverlay">
   <div class="panel glass">
     <h2>遊び方</h2>
@@ -992,6 +1041,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     <p>釣った魚はバッグ（40匹まで）に入る。バッグの魚は<b>手に持つ</b>ことができ、手に持った状態で他のプレイヤーに近づくと「あげる」ボタンが出て、その魚を相手のバッグへ渡せるよ（相手のバッグが満杯だと渡せない。もらった魚は図鑑にも記録される）。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
     <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から船を出して<b>自分で操縦</b>できる。PCはW/S（前進・後退）とA/D（旋回）、矢印キーでもOK。スマホは左下スティック（上が前進、左右で旋回）。安い船は遅く、高い船は速い。島の陸地には乗り上げられないので、島の近くまで寄せれば、船着き場じゃなくても海岸のどこからでも「降りる」ボタンで下船できるよ。島に柵は無く、海岸の砂地を歩いて一周できる（崖は滑り降りられるけど登れない場所もあるよ）。操縦中はコンパスに島のアイコンが出るよ。<b>他の人の船に同乗</b>もできる（船が近くに来たら海岸などどこでも「○○の船に乗る」。運転手＋3人まで）。船の上では釣りと買い物はできない。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜、雪原島Lv15〜、桜島Lv18〜、きのこ島Lv22〜、雷島Lv26〜、竜島Lv30〜）。レベルが足りない島でも投げることはできるけど、リールゲージは魚に重ねている間ほんの少しだけ進み、外れるとすぐ減るよ（満タンは極めて難しい）（移動と商人の利用はできる）。新しい島や魚がプレイ中に追加されることもある。</p>
     <p>桟橋と後ろの大きな島（丘やため池があるよ）を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りは水がある場所ならどこでもできるよ（海でも南西のため池でも。池では淡水魚が釣れる）。急な斜面は登れないけど、滑り降りたり斜面沿いに歩いたりはできるよ。池の中には入れない。ハマって動けなくなったら、右上の⚙設定から「広場に戻る」で今いる島の広場へ戻れるよ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。左の「目標」は<b>－ボタン</b>で隠せて、バッグ匹数（n/40）だけの表示になるよ（タップで戻る）。</p>
+    <p><b>天候</b>：晴れ・曇り・雨・嵐・霧が3分ごとに切り替わるよ（全員同じ）。雨はLuck+15、嵐はLuck+35、霧はLure+15。コンパスの下に表示されるよ。<b>依頼（クエスト）</b>：商人のお店の「📜 依頼」タブや、島の住人から依頼を受けられる（同時に3つまで）。達成したら商人か住人に報告してコイン＋XPをもらおう。<b>鑑定</b>：バッグの魚を鑑定料（価格の5%・最低10コイン）で鑑定すると、確率で変異が付いたり1段階上がったりするよ。<b>保存</b>：バッグの魚に🔒を付けると「全て売る」でも売られず、鑑定・送る・手に持つもできなくなる（誤操作防止）。<b>贈り物</b>：バッグの魚をDiscord名で検索して、オフラインの人にも手紙付きで送れるよ。届いた贈り物はバッグの「🎁 受け取り箱」から受け取ってね。<b>深海</b>：南東の沖にある潜水ブイ（コンパスの🌊）に船で近づくと深海へ潜れるよ（Lv10〜）。足場の縁から投げると深海魚が釣れる。浮上ボタンでブイに戻れるよ。<b>住人</b>：各島に住人がいて、話しかけるとヒントや依頼をくれるよ。</p>
     <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。BGMと効果音の音量は右上の⚙から調整でき、島ごとにBGMの雰囲気が変わるよ。右上の🔊は全体ミュート。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
     <button class="bigbtn closebtn" data-close="helpoverlay">閉じる</button>
@@ -1188,11 +1238,17 @@ function normalizeIslandDef(raw) {
 let threeReady = false; // initThree完了後に島グループを組み立てる
 let worldUiReady = false; // boot完了後に追加のお知らせを出す
 const islandGroups = new Map(); // islandId -> {root, merchant}
+let islandAnim = []; // 島装飾のアニメーション（風車・煙・花びら等）
 // サーバー定義を適用する。追加された島はその場で組み立て、削除された島は
 // 片付ける。テーマ等が変わった島は作り直す。再読み込みは不要。
 function applyWorld(world, opts = {}) {
   if (!world || !Array.isArray(world.islands) || !world.islands.length) return;
   if (world.catalog) applyCatalog(world.catalog);
+  if (Array.isArray(world.npcs)) NPCS = world.npcs;
+  if (world.abyss && Array.isArray(world.abyss.fish)) {
+    ABYSS_FISH = world.abyss.fish;
+    if (world.abyss.buoy) ABYSS_BUOY = world.abyss.buoy;
+  }
   const prevById = new Map(ISLANDS.map((i) => [i.id, i]));
   const prevFishNames = new Set(FISH_DEFS.keys());
   const next = world.islands.map(normalizeIslandDef);
@@ -1203,6 +1259,7 @@ function applyWorld(world, opts = {}) {
     for (const f of isl.fish) FISH_DEFS.set(f.name, f);
     for (const f of (isl.pondFish || [])) FISH_DEFS.set(f.name, f);
   }
+  for (const f of ABYSS_FISH) FISH_DEFS.set(f.name, f);
   rebuildWalkData();
   if (threeReady) {
     const nextIds = new Set(next.map((i) => i.id));
@@ -1213,12 +1270,14 @@ function applyWorld(world, opts = {}) {
         disposeObject(entry.root);
         const mi = merchantGroups.indexOf(entry.merchant);
         if (mi >= 0) merchantGroups.splice(mi, 1);
+        islandAnim = islandAnim.filter((a) => a.islandId !== id);
         islandGroups.delete(id);
       }
     }
     for (const isl of next) {
       if (!islandGroups.has(isl.id)) buildIslandGroup(isl);
     }
+    buildNpcs();
     void nextIds;
   }
   if (worldUiReady && !opts.silent) {
@@ -1343,12 +1402,58 @@ const DEEP_ISLAND = normalizeIslandDef({
   fish: [], pondFish: [],
 });
 const WHIRLPOOL = { x: -330, z: -385, r: 4.5 }; // 潜れる渦（遠い海域の隅。サーバーと同一）
+// 深海エリア（公開）。沖の潜水ブイから潜れる。図鑑・コンパスに出してよい。
+let ABYSS_BUOY = { x: 170, z: 190, r: 6 };
+let ABYSS_FISH = [
+  { name: '深海アンコウ', value: 220, weight: 26, minCm: 30, maxCm: 70, rarity: 'コモン', weightCoef: 14, color: '#4a5a7d', model: 'angler' },
+  { name: 'デメニギス', value: 300, weight: 20, minCm: 10, maxCm: 20, rarity: 'アンコモン', weightCoef: 6, color: '#7dc9a8', model: 'fish' },
+  { name: 'リュウグウノツカイ', value: 650, weight: 12, minCm: 200, maxCm: 400, rarity: 'レア', weightCoef: 10, color: '#c9d6e8', model: 'long' },
+  { name: '深海クラゲ', value: 900, weight: 8, minCm: 30, maxCm: 80, rarity: 'エピック', weightCoef: 8, color: '#b197fc', model: 'round' },
+  { name: 'ダイオウイカ', value: 2400, weight: 3.5, minCm: 300, maxCm: 600, rarity: 'レジェンダリー', weightCoef: 12, color: '#e05a7d', model: 'squid' },
+  { name: '深海クマ魚', value: 20000, weight: 0.1, minCm: 50, maxCm: 50, rarity: 'シークレット', weightCoef: 20, color: '#3a9ad8', model: 'bear' },
+];
+const ABYSS_ISLAND = normalizeIslandDef({
+  id: '__abyss', name: '深海', icon: '🌊', ox: 220, oz: 400, requiredLevel: 10,
+  merchant: '', desc: '沖の潜水ブイから潜れる深海（Lv10〜）',
+  shop: { rods: [], baits: [], boats: [] },
+  theme: {
+    sand: '#8a94a8', grass: '#1c3a5e', path: '#6b7d94', pierWood: '#4a5a6b', pierDark: '#33424f',
+    leaves: ['#2fbf8f', '#ff8fa3', '#3a9ad8'], leafEmissive: '#0a3a4a', lamp: '#9fe8ff',
+    stallRoofs: ['#2a6b9a', '#2a6b9a'], stallLabels: ['', ''],
+    flowers: ['#ff8fa3', '#9fe8ff', '#ffffff', '#b197fc'], rock: '#33424f', glow: true,
+  },
+  fish: ABYSS_FISH, pondFish: [],
+});
+const ABYSS_PLATFORM = { minX: 204, maxX: 236, minZ: 394, maxZ: 418 };
+const inAbyssZone = (x, z) => x >= ABYSS_ISLAND.ox - 34 && x <= ABYSS_ISLAND.ox + 34
+  && z >= ABYSS_ISLAND.oz - 24 && z <= ABYSS_ISLAND.oz + 24;
+let NPCS = []; // 住人NPC（サーバー定義。全員同じ位置・セリフ）
+// 天候（全員同期。サーバーと同じ式で時刻から決める）
+const WEATHERS = {
+  sunny: { id: 'sunny', name: '晴れ', icon: '☀️', luck: 0, lure: 0 },
+  cloudy: { id: 'cloudy', name: '曇り', icon: '☁️', luck: 5, lure: 0 },
+  rain: { id: 'rain', name: '雨', icon: '🌧️', luck: 15, lure: 5 },
+  storm: { id: 'storm', name: '嵐', icon: '⛈️', luck: 35, lure: 0 },
+  fog: { id: 'fog', name: '霧', icon: '🌫️', luck: 5, lure: 15 },
+};
+const WEATHER_SLOT_MS = 3 * 60 * 1000;
+function weatherAt(now = Date.now()) {
+  const slot = Math.floor(now / WEATHER_SLOT_MS);
+  let h = (slot * 2654435761) >>> 0;
+  h ^= h >> 13; h = (h * 2246822519) >>> 0; h ^= h >> 15;
+  const r = (h >>> 0) / 4294967296;
+  const id = r < 0.45 ? 'sunny' : r < 0.70 ? 'cloudy'
+    : r < 0.88 ? 'rain' : r < 0.95 ? 'fog' : 'storm';
+  return WEATHERS[id];
+}
 const DEEP_ALTAR = { x: 0, z: 400 };
 const inDeepZone = (x, z) => x >= DEEP_ISLAND.ox - 34 && x <= DEEP_ISLAND.ox + 34
   && z >= DEEP_ISLAND.oz - 24 && z <= DEEP_ISLAND.oz + 24;
 const islandById = (id) => (id === DEEP_ISLAND.id
   ? DEEP_ISLAND
-  : ISLANDS.find((i) => i.id === id) || ISLANDS[0]);
+  : id === ABYSS_ISLAND.id
+    ? ABYSS_ISLAND
+    : ISLANDS.find((i) => i.id === id) || ISLANDS[0]);
 const MERCHANT_LOCAL = { x: -11, z: 21.0, talkDist: 3.6 };
 const DOCK_LOCAL = { x: 13.5, z: 1.5 }; // 船着き場（桟橋東端）
 const BOAT_LOCAL = { x: 19.5, z: -2.5 }; // 船を出す位置（海上、桟橋東端の沖）
@@ -1439,6 +1544,11 @@ function inPond(x, z) {
 // 水面の判定（サーバーと同一）: ため池か海か。陸地なら null
 function waterAt(x, z) {
   if (inDeepZone(x, z)) return null; // 水中では釣れない
+  if (inAbyssZone(x, z)) {
+    if (x >= ABYSS_PLATFORM.minX && x <= ABYSS_PLATFORM.maxX
+        && z >= ABYSS_PLATFORM.minZ && z <= ABYSS_PLATFORM.maxZ) return null;
+    return { kind: 'abyss', island: ABYSS_ISLAND, y: 0.12 };
+  }
   const pond = pondEllipse(x, z);
   if (pond) return { kind: 'pond', island: pond.island, y: POND_WATER_Y };
   if (x < SEA_BOUNDS.minX || x > SEA_BOUNDS.maxX
@@ -1526,6 +1636,16 @@ function rebuildWalkData() {
     minX: DEEP_ISLAND.ox - 34, maxX: DEEP_ISLAND.ox + 34,
     minZ: DEEP_ISLAND.oz - 24, maxZ: DEEP_ISLAND.oz + 24,
   });
+  // 深海エリア（公開。サーバーと同一）
+  WALK_RECTS.push({
+    island: ABYSS_ISLAND.id, pier: false,
+    minX: ABYSS_ISLAND.ox - 34, maxX: ABYSS_ISLAND.ox + 34,
+    minZ: ABYSS_ISLAND.oz - 24, maxZ: ABYSS_ISLAND.oz + 24,
+  });
+  OBSTACLES.push(
+    { x: 208, z: 398, r: 1.2 }, { x: 232, z: 400, r: 1.3 },
+    { x: 210, z: 414, r: 1.0 }, { x: 230, z: 415, r: 1.0 },
+  );
   OBSTACLES.push(
     { x: DEEP_ALTAR.x, z: DEEP_ALTAR.z, r: 1.7 },
     { x: -12, z: 392, r: 1.1 }, { x: 13, z: 394, r: 1.3 },
@@ -2063,6 +2183,8 @@ async function initWallet() {
   const data = await res.json().catch(() => null);
   if (!res.ok || !data || !data.ok) throw new Error('wallet init failed');
   applyWallet(data);
+  refreshQuests();
+  refreshGifts();
   // 移行済み（または移行不要）なのでローカルの旧コイン・旧バッグは消す
   if (save.coins || save.bag.length) {
     save.coins = 0;
@@ -2586,6 +2708,7 @@ async function initThree() {
   for (const isl of ISLANDS) buildIslandGroup(isl);
   buildIslandAndLighthouse(); buildClouds();
   buildWhirlpool(); buildDeepZone();
+  buildAbyssBuoy(); buildAbyssZone(); buildNpcs(); buildRain();
   onResize();
   window.addEventListener('resize', onResize);
   renderer.setAnimationLoop(animate);
@@ -2712,11 +2835,11 @@ function buildPlaza(isl, parent) {
     const geo = baseGeo.toNonIndexed();
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
-    const cGrass = new THREE.Color(th.grass).lerp(new THREE.Color(0x5da85f), 0.45);
+    const cGrass = new THREE.Color(th.grass).lerp(new THREE.Color(0x5da85f), 0.16);
     const cGrassDry = cGrass.clone().lerp(new THREE.Color(0xa8b86b), 0.45);
-    const cSand = new THREE.Color(th.sand).lerp(new THREE.Color(0xe8d9a0), 0.55);
-    const cPath = new THREE.Color(th.path).lerp(new THREE.Color(0xd9c9a3), 0.5);
-    const cRock = new THREE.Color(th.rock).lerp(new THREE.Color(0x8a8f94), 0.7);
+    const cSand = new THREE.Color(th.sand).lerp(new THREE.Color(0xe8d9a0), 0.22);
+    const cPath = new THREE.Color(th.path).lerp(new THREE.Color(0xd9c9a3), 0.22);
+    const cRock = new THREE.Color(th.rock).lerp(new THREE.Color(0x8a8f94), 0.32);
     const cPondBed = new THREE.Color(0x2e5f5a);
     const tmp = new THREE.Color();
     for (let f = 0; f < pos.count; f += 3) {
@@ -2852,23 +2975,82 @@ function buildPlaza(isl, parent) {
   // 島の周りに柵は無く、海岸のどこからでも上陸・移動できる
   const woodDark = mat(th.pierDark);
 
-  // 木（障害物と位置を合わせる）
+  // 木（障害物と位置を合わせる）。樹冠の形は島ごとに変える
   const trunkMat = mat(th.pierDark);
   const leafMats = th.leaves.map((c) => mat(c, th.leafEmissive));
+  const canopy = (x, gy, z) => {
+    const lm = leafMats[Math.floor(Math.random() * leafMats.length)];
+    const put = (geo, m, dx, dy, dz, rz = 0, rx = 0) => {
+      const mesh = add(new THREE.Mesh(geo, m), x + dx, gy + dy, z + dz);
+      mesh.rotation.z = rz; mesh.rotation.x = rx;
+      return mesh;
+    };
+    switch (isl.id) {
+      case 'yuki': // 針葉樹＋雪
+        put(new THREE.ConeGeometry(1.5, 2.2, 9), mat(0x2e6b5a), 0, 2.9, 0);
+        put(new THREE.ConeGeometry(1.1, 1.8, 9), mat(0x35755f), 0, 4.0, 0);
+        put(new THREE.ConeGeometry(0.62, 1.0, 9), mat(0xf4fafd), 0, 4.95, 0);
+        break;
+      case 'sango': // ヤシ
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const frond = put(new THREE.ConeGeometry(0.34, 2.5, 5), mat(0x2fbf8f),
+            Math.cos(a) * 1.0, 3.55, Math.sin(a) * 1.0);
+          frond.rotation.set(Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15);
+          frond.scale.z = 0.35;
+        }
+        put(new THREE.SphereGeometry(0.3, 8, 6), mat(0x8a6238), 0.25, 3.15, 0.1);
+        put(new THREE.SphereGeometry(0.26, 8, 6), mat(0x8a6238), -0.28, 3.1, -0.15);
+        break;
+      case 'kinoko': // きのこの傘
+        put(new THREE.SphereGeometry(1.65, 14, 9), lm, 0, 3.15, 0).scale.y = 0.52;
+        put(new THREE.SphereGeometry(0.22, 8, 6), mat(0xfff6e8), 0.7, 3.75, 0.3).scale.y = 0.4;
+        put(new THREE.SphereGeometry(0.16, 8, 6), mat(0xfff6e8), -0.8, 3.62, -0.4).scale.y = 0.4;
+        put(new THREE.SphereGeometry(0.13, 8, 6), mat(0xfff6e8), 0.1, 3.95, -0.7).scale.y = 0.4;
+        break;
+      case 'kazan': // 枯れ木＋火の粉
+        for (const [rz, rx, len] of [[0.7, 0, 1.9], [-0.8, 0.3, 1.6], [0.2, -0.8, 1.5], [-0.3, 0.7, 1.3]]) {
+          put(new THREE.CylinderGeometry(0.05, 0.11, len, 6), mat(0x2e2018),
+            Math.sin(rz) * len * 0.32, 2.6 + len * 0.32, Math.sin(rx) * len * 0.32, rz, rx);
+        }
+        put(new THREE.SphereGeometry(0.13, 8, 6),
+          new THREE.MeshBasicMaterial({ color: 0xff8a3c }), 0.75, 3.6, 0.1);
+        put(new THREE.SphereGeometry(0.1, 8, 6),
+          new THREE.MeshBasicMaterial({ color: 0xffc93c }), -0.8, 3.35, 0.4);
+        break;
+      case 'rai': // 黒い針葉樹＋電気の玉
+        put(new THREE.ConeGeometry(1.35, 3.1, 8), mat(0x24304a), 0, 3.5, 0);
+        put(new THREE.SphereGeometry(0.2, 8, 6),
+          new THREE.MeshBasicMaterial({ color: 0xffe95a }), 0, 5.25, 0);
+        break;
+      case 'hoshikuzu': // 紫の結晶樹
+        put(new THREE.ConeGeometry(1.3, 3.0, 7), lm, 0, 3.5, 0);
+        put(new THREE.OctahedronGeometry(0.34),
+          new THREE.MeshBasicMaterial({ color: 0x9fe8ff }), 0, 5.3, 0);
+        break;
+      case 'ryu': // 竜の木（金色の実）
+        put(new THREE.SphereGeometry(1.55, 12, 10), lm, 0, 3.0, 0);
+        put(new THREE.SphereGeometry(1.0, 10, 8), lm, 0.9, 2.4, 0.4);
+        for (const [dx, dy, dz] of [[1.1, 3.2, 0.6], [-1.2, 2.9, -0.3], [0.2, 4.3, -0.7]]) {
+          put(new THREE.SphereGeometry(0.17, 8, 6),
+            new THREE.MeshBasicMaterial({ color: 0xffd166 }), dx, dy, dz);
+        }
+        break;
+      default: // 丸い樹冠（よりみち・夕凪・桜など。色はテーマ次第）
+        put(new THREE.SphereGeometry(1.55, 12, 10), lm, 0, 3.0, 0);
+        put(new THREE.SphereGeometry(1.05, 10, 8), lm, 0.9, 2.4, 0.4);
+        put(new THREE.SphereGeometry(0.9, 10, 8), lm, -0.85, 2.55, -0.35);
+    }
+  };
   for (const [x, z] of [[-13, 8.5], [-9, 20], [13, 19], [16, 8], [-16, 16], [8, 9]]) {
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 2.2, 8), trunkMat), x, 2.15, z);
-    const lm = leafMats[Math.floor(Math.random() * leafMats.length)];
-    add(new THREE.Mesh(new THREE.SphereGeometry(1.55, 12, 10), lm), x, 4.1, z);
-    add(new THREE.Mesh(new THREE.SphereGeometry(1.05, 10, 8), lm), x + 0.9, 3.45, z + 0.4);
-    add(new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), lm), x - 0.85, 3.6, z - 0.35);
+    canopy(x, GROUND_Y, z);
   }
   // 外側の木・岩（丘の上など。障害物と位置を合わせ、地形の高さに沿わせる）
   for (const [x, z] of [[-24, 10], [24, 10.5], [27, 20], [-27.5, 24], [21, 33], [6, 35], [-8, 38]]) {
     const y = GROUND_Y + terrainHeightLocal(x, z);
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 2.2, 8), trunkMat), x, y + 1.05, z);
-    const lm = leafMats[Math.floor(Math.random() * leafMats.length)];
-    add(new THREE.Mesh(new THREE.SphereGeometry(1.55, 12, 10), lm), x, y + 3.0, z);
-    add(new THREE.Mesh(new THREE.SphereGeometry(1.0, 10, 8), lm), x + 0.9, y + 2.35, z + 0.4);
+    canopy(x, y, z);
   }
   {
     const rock = add(new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 0),
@@ -2987,6 +3169,346 @@ function buildPlaza(isl, parent) {
 }
 
 
+// 島ごとのランドマーク装飾（組み込み10島のみ。カスタム島は従来の見た目）。
+// 見た目だけの追加で、歩行・当たり判定・商人/NPC位置・船着き場・ため池は不変更。
+// 広場中央（商人・NPC・屋台のある一帯）は避け、丘や島の縁に置く。
+function buildIslandDecor(isl, parent) {
+  const KNOWN = ['home', 'yunagi', 'hoshikuzu', 'sango', 'kazan',
+    'yuki', 'sakura', 'kinoko', 'rai', 'ryu'];
+  if (!KNOWN.includes(isl.id)) return;
+  const g = new THREE.Group();
+  const gy = (x, z) => GROUND_Y + terrainHeightLocal(x, z);
+  const matCache = new Map();
+  const M = (c, e = 0x000000) => {
+    const k = c + '/' + e;
+    if (!matCache.has(k)) {
+      matCache.set(k, new THREE.MeshLambertMaterial({
+        color: c, emissive: e, flatShading: true, side: THREE.DoubleSide,
+      }));
+    }
+    return matCache.get(k);
+  };
+  const B = (c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide });
+  const add = (geo, material, x, y, z, o = {}) => {
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.position.set(x, y, z);
+    if (o.rx) mesh.rotation.x = o.rx;
+    if (o.ry) mesh.rotation.y = o.ry;
+    if (o.rz) mesh.rotation.z = o.rz;
+    if (o.s) mesh.scale.set(o.s[0], o.s[1], o.s[2]);
+    mesh.castShadow = o.shadow !== false;
+    mesh.receiveShadow = true;
+    (o.parent || g).add(mesh);
+    return mesh;
+  };
+  const anim = (kind, obj, extra = {}) =>
+    islandAnim.push({ islandId: isl.id, kind, obj, phase: Math.random() * 10, ...extra });
+  // 決定的な疑似乱数（島ごとに散らし方を変える）
+  let seed = [...isl.id].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7);
+  const rnd = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  // 島の縁の散らし位置（広場中央とため池を避ける）
+  const edgeSpots = (n) => {
+    const spots = [];
+    for (let i = 0; i < n * 3 && spots.length < n; i++) {
+      const side = rnd() < 0.5 ? -1 : 1;
+      const x = side * (20.5 + rnd() * 8);
+      const z = 7.5 + rnd() * 33;
+      if (x < -10 && z > 24) continue; // ため池まわり
+      spots.push([x, z]);
+    }
+    return spots;
+  };
+  const crystal = (x, z, h, color) => {
+    const y = gy(x, z);
+    add(new THREE.ConeGeometry(h * 0.22, h, 6), M(color, color), x, y + h / 2 - 0.15, z,
+      { rz: (rnd() - 0.5) * 0.35 });
+    add(new THREE.ConeGeometry(h * 0.13, h * 0.55, 6), M(color, color),
+      x + h * 0.22, y + h * 0.24, z + 0.2, { rz: -0.45 });
+  };
+  const spike = (x, z, h, color) =>
+    add(new THREE.ConeGeometry(h * 0.3, h, 7), M(color), x, gy(x, z) + h / 2 - 0.2, z,
+      { rz: (rnd() - 0.5) * 0.3, ry: rnd() * 3 });
+  const house = (x, z, wall, roof, ry = 0) => {
+    const y = gy(x, z);
+    const h = new THREE.Group();
+    h.position.set(x, y, z); h.rotation.y = ry; g.add(h);
+    add(new THREE.BoxGeometry(3.6, 2.4, 3.0), M(wall), 0, 1.2, 0, { parent: h });
+    add(new THREE.ConeGeometry(3.0, 1.7, 4), M(roof), 0, 3.25, 0,
+      { parent: h, ry: Math.PI / 4, s: [1.15, 1, 0.95] });
+    add(new THREE.BoxGeometry(0.8, 1.5, 0.1), M(0x6b4a32), 0, 0.75, -1.53, { parent: h });
+    add(new THREE.BoxGeometry(0.7, 0.7, 0.1), B(0xffe9a8), -1.05, 1.5, -1.53, { parent: h });
+    add(new THREE.BoxGeometry(0.7, 0.7, 0.1), B(0xffe9a8), 1.05, 1.5, -1.53, { parent: h });
+    add(new THREE.BoxGeometry(0.45, 1.1, 0.45), M(0x9a8a7a), 1.1, 3.6, 0.6, { parent: h });
+  };
+  const torii = (x, z, color, scale = 1, ry = 0) => {
+    const y = gy(x, z);
+    const t = new THREE.Group();
+    t.position.set(x, y, z); t.rotation.y = ry; t.scale.setScalar(scale); g.add(t);
+    for (const dx of [-1.7, 1.7]) {
+      add(new THREE.CylinderGeometry(0.24, 0.28, 4.6, 10), M(color), dx, 2.3, 0, { parent: t });
+    }
+    add(new THREE.BoxGeometry(5.6, 0.42, 0.5), M(color), 0, 4.85, 0, { parent: t });
+    add(new THREE.BoxGeometry(4.6, 0.34, 0.42), M(color), 0, 3.9, 0, { parent: t });
+    add(new THREE.BoxGeometry(0.34, 1.1, 0.4), M(color), 0, 4.35, 0, { parent: t });
+  };
+  const stoneLantern = (x, z) => {
+    const y = gy(x, z);
+    add(new THREE.CylinderGeometry(0.16, 0.22, 1.1, 8), M(0x9a9a92), x, y + 0.55, z);
+    add(new THREE.BoxGeometry(0.55, 0.5, 0.55), B(0xffd9a0), x, y + 1.35, z);
+    add(new THREE.ConeGeometry(0.62, 0.45, 4), M(0x8a8a82), x, y + 1.82, z, { ry: Math.PI / 4 });
+  };
+  const mushroom = (x, z, h, capColor) => {
+    const y = gy(x, z);
+    add(new THREE.CylinderGeometry(h * 0.16, h * 0.24, h, 10), M(0xf2e3c2), x, y + h / 2, z);
+    add(new THREE.SphereGeometry(h * 0.52, 14, 9), M(capColor), x, y + h, z, { s: [1, 0.52, 1] });
+    for (let i = 0; i < 4; i++) {
+      const a = rnd() * Math.PI * 2, r = h * (0.2 + rnd() * 0.25);
+      add(new THREE.SphereGeometry(h * 0.07, 8, 6), M(0xfff6e8),
+        x + Math.cos(a) * r, y + h + h * 0.2, z + Math.sin(a) * r, { s: [1, 0.4, 1] });
+    }
+  };
+  const points = (n, color, size, area) => {
+    const pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = area.x + (rnd() - 0.5) * area.w;
+      pos[i * 3 + 1] = area.y + rnd() * area.h;
+      pos[i * 3 + 2] = area.z + (rnd() - 0.5) * area.d;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({
+      color, size, transparent: true, opacity: 0.9, depthWrite: false,
+    }));
+    g.add(pts);
+    return pts;
+  };
+
+  switch (isl.id) {
+    case 'home': { // 木造の家々と花畑
+      house(24, 30, 0xf3e3c2, 0xb3543f, -0.5);
+      house(-25, 12, 0xf7ecd4, 0x2f7d6b, 0.6);
+      house(26, 15, 0xf3e3c2, 0x55a8d8, -0.9);
+      for (const [x, z] of edgeSpots(10)) { // 丸い茂み
+        add(new THREE.SphereGeometry(0.55 + rnd() * 0.4, 10, 8),
+          M([0x4e9e57, 0x5da85f, 0x74c476][Math.floor(rnd() * 3)]), x, gy(x, z) + 0.45, z);
+      }
+      break;
+    }
+    case 'yunagi': { // 風車と干し草、夕焼け色の岩
+      const x = 24, z = 30, y = gy(x, z);
+      add(new THREE.CylinderGeometry(1.1, 1.7, 6.4, 10), M(0xf2e3c2), x, y + 3.2, z);
+      add(new THREE.ConeGeometry(1.7, 1.6, 10), M(0xb3543f), x, y + 7.2, z);
+      const blades = new THREE.Group();
+      blades.position.set(x, y + 5.6, z - 1.35);
+      g.add(blades);
+      for (let i = 0; i < 4; i++) {
+        const blade = add(new THREE.BoxGeometry(0.55, 3.1, 0.08), M(0xfff6e8),
+          0, 1.85, 0, { parent: blades });
+        const holder = new THREE.Group();
+        holder.rotation.z = (i / 4) * Math.PI * 2;
+        blades.add(holder); holder.add(blade);
+      }
+      add(new THREE.SphereGeometry(0.34, 10, 8), M(0x8a6238), 0, 0, 0, { parent: blades });
+      anim('spin', blades, { speed: 0.55 });
+      for (const [hx, hz] of [[-25, 12], [25, 14], [-23, 20], [21, 24]]) { // 干し草ロール
+        add(new THREE.CylinderGeometry(0.85, 0.85, 1.1, 12), M(0xe8c96b),
+          hx, gy(hx, hz) + 0.85, hz, { rz: Math.PI / 2, ry: rnd() * 3 });
+      }
+      for (const [rx, rz] of edgeSpots(8)) spike(rx, rz, 1.4 + rnd() * 1.6, 0xc97a52);
+      break;
+    }
+    case 'hoshikuzu': { // 光る結晶と浮かぶ星
+      crystal(24, 30, 6.5, 0x6b4a9a);
+      crystal(21.5, 27, 3.6, 0x2a8ab8);
+      crystal(-25, 12, 4.6, 0x3a5a9a);
+      const star = add(new THREE.OctahedronGeometry(1.15), B(0xffe95a), 24, gy(24, 30) + 8.6, 30,
+        { s: [1, 1.7, 1], shadow: false });
+      anim('bobspin', star, { baseY: star.position.y });
+      add(new THREE.TorusGeometry(2.6, 0.16, 8, 24, Math.PI), M(0x9fe8ff, 0x14405e),
+        -24, gy(-24, 18) + 0.2, 18, { ry: 0.7 }); // 月のアーチ
+      for (const [cx, cz] of edgeSpots(12)) {
+        crystal(cx, cz, 1.0 + rnd() * 2.0, [0x9fe8ff, 0xb197fc, 0x74c0fc][Math.floor(rnd() * 3)]);
+      }
+      break;
+    }
+    case 'sango': { // 大きな珊瑚と貝殻、浅瀬
+      const coralBranch = (x, z, h, color) => {
+        const y = gy(x, z);
+        add(new THREE.CylinderGeometry(0.16, 0.3, h, 7), M(color), x, y + h / 2, z);
+        for (const [rz, ry] of [[0.65, 0], [-0.6, 1.2], [0.5, 2.4], [-0.75, 3.6]]) {
+          add(new THREE.CylinderGeometry(0.07, 0.14, h * 0.55, 6), M(color),
+            x + Math.sin(rz) * h * 0.2, y + h * 0.82, z + Math.cos(ry) * 0.2, { rz, ry });
+        }
+        add(new THREE.SphereGeometry(0.2, 8, 6), M(0xffe3ee), x, y + h + 0.1, z);
+      };
+      coralBranch(24, 30, 4.6, 0xff8fa3);
+      coralBranch(21, 27.5, 3.0, 0xffb26b);
+      coralBranch(-25, 12, 3.6, 0xf783ac);
+      for (const [cx, cz] of edgeSpots(12)) {
+        if (rnd() < 0.55) coralBranch(cx, cz, 1.1 + rnd() * 1.6,
+          [0xff8fa3, 0xffb26b, 0xf783ac, 0x63e6be][Math.floor(rnd() * 4)]);
+        else { // 貝殻
+          add(new THREE.SphereGeometry(0.5 + rnd() * 0.35, 10, 7),
+            M([0xffe3ee, 0xfff3b0, 0xffd6e8][Math.floor(rnd() * 3)]),
+            cx, gy(cx, cz) + 0.18, cz, { s: [1, 0.45, 0.8], ry: rnd() * 3 });
+        }
+      }
+      // 浅瀬の水色（島の縁の海面。船の当たり判定は不変更）
+      for (const [sx, sz] of [[-31, 14], [31, 18], [-31, 30], [31, 34], [0, 47]]) {
+        const disc = add(new THREE.CircleGeometry(5.5, 24),
+          new THREE.MeshBasicMaterial({
+            color: 0x63e6d8, transparent: true, opacity: 0.4, depthWrite: false,
+          }), sx, 0.16, sz, { rx: -Math.PI / 2, shadow: false });
+        disc.renderOrder = 1;
+      }
+      break;
+    }
+    case 'kazan': { // 火山と溶岩、煙
+      const x = 24, z = 30, y = gy(x, z);
+      add(new THREE.ConeGeometry(5.2, 7.5, 11), M(0x3a2e2a), x, y + 3.4, z);
+      add(new THREE.CylinderGeometry(1.5, 1.9, 0.7, 11), B(0xff6a2a), x, y + 7.15, z,
+        { shadow: false }); // 火口の溶岩
+      for (const a of [0.4, 2.2, 3.9, 5.4]) { // 溶岩の流れ
+        add(new THREE.BoxGeometry(0.55, 6.4, 0.18), B(0xff8a3c),
+          x + Math.cos(a) * 2.7, y + 3.9, z + Math.sin(a) * 2.7,
+          { rz: Math.cos(a) * 0.62, rx: -Math.sin(a) * 0.62, shadow: false });
+      }
+      for (let i = 0; i < 4; i++) { // 煙
+        const puff = add(new THREE.SphereGeometry(0.9 + i * 0.35, 10, 8),
+          new THREE.MeshLambertMaterial({
+            color: 0x8a8a92, transparent: true, opacity: 0.5, flatShading: true,
+          }), x, y + 8 + i * 1.5, z, { shadow: false });
+        anim('smoke', puff, { baseY: y + 7.8, off: i * 0.25 });
+      }
+      for (const [ox, oz] of edgeSpots(11)) spike(ox, oz, 1.2 + rnd() * 2.2, 0x2e2422);
+      for (const [lx, lz] of [[-25, 12], [25, 14]]) { // 溶岩池
+        add(new THREE.CircleGeometry(1.7, 18), B(0xff6a2a), lx, gy(lx, lz) + 0.07, lz,
+          { rx: -Math.PI / 2, shadow: false });
+      }
+      break;
+    }
+    case 'yuki': { // かまくらと氷の柱、雪だるま
+      const x = 24, z = 30, y = gy(x, z);
+      add(new THREE.SphereGeometry(3.1, 16, 11), M(0xf4fafd), x, y + 0.4, z, { s: [1, 0.78, 1] });
+      add(new THREE.BoxGeometry(1.3, 1.5, 1.6), M(0xe8f2f8), x, y + 0.75, z - 3.0);
+      add(new THREE.BoxGeometry(0.85, 1.15, 0.2), M(0x3a4a5a), x, y + 0.58, z - 3.82);
+      const snowman = (sx, sz) => {
+        const sy = gy(sx, sz);
+        add(new THREE.SphereGeometry(0.85, 12, 10), M(0xffffff), sx, sy + 0.75, sz);
+        add(new THREE.SphereGeometry(0.55, 12, 10), M(0xffffff), sx, sy + 1.95, sz);
+        add(new THREE.ConeGeometry(0.13, 0.55, 7), M(0xe8875a), sx, sy + 1.95, sz - 0.7,
+          { rx: -Math.PI / 2 });
+        add(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 12), M(0x2e3440), sx, sy + 2.42, sz);
+        add(new THREE.CylinderGeometry(0.3, 0.3, 0.45, 12), M(0x2e3440), sx, sy + 2.66, sz);
+      };
+      snowman(-25, 12); snowman(25, 14);
+      for (const [ix, iz] of edgeSpots(12)) {
+        crystal(ix, iz, 1.2 + rnd() * 2.4, 0x9fd8f2); // 氷の柱
+      }
+      break;
+    }
+    case 'sakura': { // 鳥居と石灯籠、花びら
+      torii(24, 30, 0xd83a3a, 1.25, -0.5);
+      torii(-25, 12, 0xd83a3a, 0.8, 0.7);
+      for (const [lx, lz] of [[20, 26], [28, 34], [-22, 16], [25, 14], [-27, 20], [21, 22]]) {
+        stoneLantern(lx, lz);
+      }
+      const petals = points(130, 0xffb7d5, 0.22, { x: 4, y: 3, z: 22, w: 52, h: 7, d: 34 });
+      anim('petals', petals);
+      break;
+    }
+    case 'kinoko': { // 巨大きのこと胞子の光
+      mushroom(24, 30, 6.2, 0xc95a3a);
+      mushroom(20.5, 26.5, 3.6, 0xe8875a);
+      mushroom(-25, 12, 4.6, 0xa8543a);
+      mushroom(26, 15, 2.8, 0xe8b86b);
+      for (const [mx, mz] of edgeSpots(13)) {
+        mushroom(mx, mz, 0.8 + rnd() * 1.7,
+          [0xc95a3a, 0xe8875a, 0xe8b86b, 0x7fb069][Math.floor(rnd() * 4)]);
+      }
+      const spores = points(110, 0xd8ffb0, 0.16, { x: 0, y: 2.2, z: 22, w: 54, h: 5, d: 34 });
+      anim('petals', spores);
+      break;
+    }
+    case 'rai': { // 避雷針の塔と電気、黒い岩
+      const x = 24, z = 30, y = gy(x, z);
+      add(new THREE.CylinderGeometry(0.5, 1.5, 7.6, 8), M(0x333a4a), x, y + 3.8, z);
+      for (let i = 0; i < 3; i++) {
+        add(new THREE.TorusGeometry(1.05 - i * 0.22, 0.13, 8, 18), M(0xb87333),
+          x, y + 5.2 + i * 1.05, z, { rx: Math.PI / 2 });
+      }
+      add(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6), M(0xd8dee8), x, y + 8.8, z);
+      const orb = add(new THREE.SphereGeometry(0.42, 12, 10), B(0xffe95a), x, y + 10.2, z,
+        { shadow: false });
+      anim('flicker', orb);
+      const arcMat = new THREE.MeshBasicMaterial({
+        color: 0xfff3b0, transparent: true, opacity: 0.9,
+      });
+      for (const a of [0.3, 2.4, 4.4]) { // 稲妻のアーク
+        let px = x, py = y + 10.0, pz = z;
+        for (let seg = 0; seg < 4; seg++) {
+          const nx = px + Math.cos(a + seg * 0.7) * 1.15;
+          const ny = py - 1.35;
+          const nz = pz + Math.sin(a + seg * 0.7) * 1.15;
+          const len = Math.hypot(nx - px, ny - py, nz - pz);
+          const bolt = add(new THREE.CylinderGeometry(0.045, 0.045, len, 5), arcMat,
+            (px + nx) / 2, (py + ny) / 2, (pz + nz) / 2, { shadow: false });
+          bolt.lookAt(nx, ny, nz);
+          bolt.rotateX(Math.PI / 2);
+          anim('arc', bolt, { mat: arcMat });
+          px = nx; py = ny; pz = nz;
+        }
+      }
+      for (const [rx, rz] of edgeSpots(11)) spike(rx, rz, 1.4 + rnd() * 2.6, 0x3d4454);
+      break;
+    }
+    case 'ryu': { // 竜の像と宝珠、骨のアーチ
+      const x = 24, z = 30, y = gy(x, z);
+      add(new THREE.DodecahedronGeometry(2.6, 0), M(0x5a6b62), x, y + 0.7, z, { s: [1, 0.6, 1] });
+      const bodyMat = M(0x2f8a6b, 0x0a2e22);
+      for (let i = 0; i < 5; i++) { // とぐろを巻く胴
+        const a = i * 1.15;
+        add(new THREE.SphereGeometry(1.05 - i * 0.1, 12, 10), bodyMat,
+          x + Math.cos(a) * 1.7, y + 1.7 + i * 0.62, z + Math.sin(a) * 1.7);
+      }
+      const hx = x + Math.cos(4 * 1.15) * 1.7, hz = z + Math.sin(4 * 1.15) * 1.7;
+      add(new THREE.BoxGeometry(1.15, 0.95, 1.5), bodyMat, hx, y + 4.9, hz, { ry: 0.8 });
+      add(new THREE.BoxGeometry(0.8, 0.55, 0.9), M(0xf2e3c2), hx - 0.55, y + 4.65, hz - 0.75,
+        { ry: 0.8 }); // 顎
+      for (const dx of [-0.4, 0.4]) { // 角
+        add(new THREE.ConeGeometry(0.16, 1.15, 7), M(0xffd166),
+          hx + dx, y + 5.85, hz + 0.35, { rx: 0.55 });
+      }
+      for (const dx of [-0.42, 0.42]) { // 目
+        add(new THREE.SphereGeometry(0.14, 8, 6), B(0xff5252), hx + dx - 0.25, y + 5.15, hz - 0.62,
+          { shadow: false });
+      }
+      for (const side of [-1, 1]) { // 翼
+        const wing = add(new THREE.ConeGeometry(1.5, 3.6, 6), M(0x1f8a6b, 0x0a2e22),
+          x + side * 2.5, y + 3.9, z + 0.8, { rz: side * 1.15 });
+        wing.scale.z = 0.28;
+      }
+      const orb = add(new THREE.SphereGeometry(0.62, 16, 12), B(0xff5252),
+        x - 2.6, y + 3.4, z - 2.4, { shadow: false });
+      anim('bobspin', orb, { baseY: orb.position.y });
+      add(new THREE.TorusGeometry(0.95, 0.09, 8, 24), M(0xffd166, 0x5e4a10),
+        x - 2.6, y + 3.4, z - 2.4, { rx: Math.PI / 2.4 });
+      for (let i = 0; i < 4; i++) { // 竜の骨のアーチ（南の丘）
+        add(new THREE.TorusGeometry(2.0 - i * 0.22, 0.14, 7, 16, Math.PI), M(0xf2ead8),
+          -4 + i * 3.4, gy(-4 + i * 3.4, 39) + 0.1, 39, { ry: Math.PI / 2 });
+      }
+      torii(-25, 12, 0x2f7d5a, 0.85, 0.7);
+      for (const [rx, rz] of edgeSpots(8)) spike(rx, rz, 1.2 + rnd() * 2.0, 0x8a4a3a);
+      break;
+    }
+  }
+  g.position.set(isl.ox, 0, isl.oz);
+  parent.add(g);
+}
+
 // 商人（各島の広場の屋台。魚の売却・竿/餌/船の購入）
 function buildMerchant(isl, parent) {
   const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
@@ -3025,6 +3547,7 @@ function buildIslandGroup(isl) {
   const root = new THREE.Group();
   buildPier(isl, root);
   buildPlaza(isl, root);
+  buildIslandDecor(isl, root);
   const merchant = buildMerchant(isl, root);
   scene.add(root);
   islandGroups.set(isl.id, { root, merchant });
@@ -3189,6 +3712,228 @@ function buildDeepZone() {
   }
   g.position.set(DEEP_ISLAND.ox, 0, DEEP_ISLAND.oz);
   scene.add(g);
+}
+
+// 潜水ブイ（深海への入口。公開エリアなので目印あり）
+let abyssBuoyGroup = null, abyssJellies = [], abyssBubbles = [], npcGroups = [];
+function buildAbyssBuoy() {
+  const g = new THREE.Group();
+  const mat = (c, e) => new THREE.MeshLambertMaterial({ color: c, emissive: e || 0x000000 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.42, 10, 28), mat(0xff8fa3));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.35;
+  g.add(ring);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.2, 8, 28), mat(0xffffff));
+  ring2.rotation.x = Math.PI / 2;
+  ring2.position.y = 0.62;
+  g.add(ring2);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.4, 8), mat(0x4a5a6b));
+  pole.position.y = 2.0;
+  g.add(pole);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0x9fe8ff }));
+  lamp.position.y = 3.9;
+  g.add(lamp);
+  const flag = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.7, 0.06), mat(0x55d6f5, 0x1a6b84));
+  flag.position.set(0.8, 3.3, 0);
+  g.add(flag);
+  const label = textSprite('🌊 深海', { color: '#9fe8ff', worldH: 0.8 });
+  label.position.y = 5.0;
+  g.add(label);
+  g.position.set(ABYSS_BUOY.x, 0, ABYSS_BUOY.z);
+  scene.add(g);
+  abyssBuoyGroup = g;
+}
+// 深海ゾーン（海底の足場・発光サンゴ・クラゲ・泡）
+function buildAbyssZone() {
+  const g = new THREE.Group();
+  const mat = (c, e) => new THREE.MeshLambertMaterial({ color: c, emissive: e || 0x000000 });
+  // 足場（台）
+  const platform = new THREE.Mesh(new THREE.BoxGeometry(32, 1.1, 24),
+    mat(0x33424f));
+  platform.position.set(0, GROUND_Y - 0.55, 6);
+  platform.receiveShadow = true;
+  g.add(platform);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(32.4, 0.18, 24.4),
+    mat(0x4a6b8a, 0x0a2a3a));
+  top.position.set(0, GROUND_Y - 0.02, 6);
+  top.receiveShadow = true;
+  g.add(top);
+  // 足場の縁の発光ライン
+  for (const [x, z, w, d] of [[0, -6.2, 32.4, 0.3], [0, 18.2, 32.4, 0.3],
+    [-16.2, 6, 0.3, 24.4], [16.2, 6, 0.3, 24.4]]) {
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d),
+      new THREE.MeshBasicMaterial({ color: 0x55d6f5 }));
+    edge.position.set(x, GROUND_Y + 0.1, z);
+    g.add(edge);
+  }
+  // 海底の床（足場の外、深い青）
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(68, 48),
+    mat(0x123a5e, 0x06182a));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -1.6;
+  g.add(floor);
+  // 発光サンゴ・岩（障害物位置に合わせる）
+  const corals = [
+    [-12, -2, 0xff8fa3], [12, 0, 0x3a9ad8], [-10, 14, 0x2fbf8f],
+    [10, 15, 0xb197fc], [-24, 6, 0xffa94d], [24, 8, 0xff8fa3],
+    [-20, -12, 0x55d6f5], [21, -13, 0x2fbf8f],
+  ];
+  for (const [lx, lz, color] of corals) {
+    for (let i = 0; i < 5; i++) {
+      const h = 1.0 + Math.random() * 1.8;
+      const branch = new THREE.Mesh(new THREE.ConeGeometry(0.24, h, 6),
+        mat(color, color));
+      branch.material.emissiveIntensity = 0.45;
+      branch.position.set(lx + (Math.random() - 0.5) * 1.6,
+        GROUND_Y + h / 2, lz + (Math.random() - 0.5) * 1.6);
+      branch.rotation.z = (Math.random() - 0.5) * 0.5;
+      g.add(branch);
+    }
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), mat(0x33424f));
+    rock.position.set(lx, GROUND_Y + 0.3, lz);
+    rock.scale.y = 0.6;
+    g.add(rock);
+  }
+  // クラゲ（ゆっくり漂う発光体）
+  for (let i = 0; i < 14; i++) {
+    const jelly = new THREE.Group();
+    const color = [0xff8fa3, 0x9fe8ff, 0xb197fc, 0x8ce99a][i % 4];
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 }));
+    jelly.add(bell);
+    for (let k = 0; k < 5; k++) {
+      const tent = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.02, 1.1, 5),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6 }));
+      tent.position.set((k - 2) * 0.18, -0.55, (k % 2 - 0.5) * 0.2);
+      jelly.add(tent);
+    }
+    jelly.position.set((Math.random() - 0.5) * 56, 3.5 + Math.random() * 5,
+      (Math.random() - 0.5) * 38);
+    jelly.userData = { phase: Math.random() * 10, baseY: jelly.position.y };
+    g.add(jelly);
+    abyssJellies.push(jelly);
+  }
+  // 泡
+  const bubbleMat = new THREE.MeshBasicMaterial({
+    color: 0xdff6ff, transparent: true, opacity: 0.5,
+  });
+  for (let i = 0; i < 36; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.07 + Math.random() * 0.13, 8, 6), bubbleMat);
+    b.position.set((Math.random() - 0.5) * 58, 1.4 + Math.random() * 8, (Math.random() - 0.5) * 40);
+    b.userData.speed = 0.5 + Math.random() * 0.9;
+    g.add(b);
+    abyssBubbles.push(b);
+  }
+  const label = textSprite('🌊 深海（Lv10〜）', { color: '#9fe8ff', worldH: 0.9 });
+  label.position.set(0, GROUND_Y + 4.2, 6);
+  g.add(label);
+  g.position.set(ABYSS_ISLAND.ox, 0, ABYSS_ISLAND.oz);
+  scene.add(g);
+}
+// 住人NPC（商人と同じ体型で色・名前違い。全員同じ位置）
+function buildNpcs() {
+  for (const entry of npcGroups) {
+    scene.remove(entry.group);
+    disposeObject(entry.group);
+  }
+  npcGroups = [];
+  if (!scene) return;
+  const mat = (c) => new THREE.MeshLambertMaterial({ color: hexNum(c, 0x7d5a3a) });
+  for (const npc of NPCS) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.44, 0.85, 12), mat(npc.color));
+    body.position.y = 1.0; body.castShadow = true;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.33, 16, 12), mat('#ffd9b3'));
+    head.position.y = 1.82; head.castShadow = true;
+    const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.24, 14), mat(npc.hat));
+    hat.position.y = 2.1;
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.05, 16), mat(npc.hat));
+    brim.position.y = 2.0;
+    g.add(body, head, hat, brim);
+    for (const dx of [-0.46, 0.46]) {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.62, 8), mat(npc.color));
+      arm.position.set(dx, 1.05, -0.12);
+      arm.rotation.x = -0.5; arm.rotation.z = dx < 0 ? 0.25 : -0.25;
+      g.add(arm);
+    }
+    const nameSpr = textSprite(npc.name, { color: '#bfe9ff', worldH: 0.42 });
+    nameSpr.position.y = 2.68;
+    g.add(nameSpr);
+    g.position.set(npc.x, GROUND_Y + terrainHeightAt(npc.x, npc.z), npc.z);
+    g.userData.phase = Math.random() * 10;
+    scene.add(g);
+    npcGroups.push({ npc, group: g });
+  }
+}
+// 雨粒子（上限固定・再利用。カメラ周りに降らせる）
+let rainPoints = null;
+const RAIN_COUNT = 900;
+function buildRain() {
+  const pos = new Float32Array(RAIN_COUNT * 3);
+  for (let i = 0; i < RAIN_COUNT; i++) {
+    pos[i * 3] = (Math.random() - 0.5) * 70;
+    pos[i * 3 + 1] = Math.random() * 30;
+    pos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  rainPoints = new THREE.Points(geo, new THREE.PointsMaterial({
+    color: 0xbfe9ff, size: 0.22, transparent: true, opacity: 0.75,
+  }));
+  rainPoints.visible = false;
+  rainPoints.frustumCulled = false;
+  scene.add(rainPoints);
+}
+function updateWeatherFx(dt, t, deepHere, abyssHere) {
+  const w = weatherAt();
+  const wet = !deepHere && !abyssHere && (w.id === 'rain' || w.id === 'storm');
+  if (rainPoints) {
+    rainPoints.visible = wet;
+    if (wet) {
+      const fx = camFocus ? camFocus.x : myPos.x;
+      const fz = camFocus ? camFocus.z : myPos.z;
+      rainPoints.position.set(fx, 0, fz);
+      const pos = rainPoints.geometry.attributes.position;
+      const fall = (w.id === 'storm' ? 34 : 24) * dt;
+      const wind = (w.id === 'storm' ? 9 : 2.5) * dt;
+      for (let i = 0; i < RAIN_COUNT; i++) {
+        let y = pos.array[i * 3 + 1] - fall;
+        let x = pos.array[i * 3] + wind;
+        if (y < 0) y += 30;
+        if (x > 35) x -= 70;
+        pos.array[i * 3] = x;
+        pos.array[i * 3 + 1] = y;
+      }
+      pos.needsUpdate = true;
+      // 水面の波紋（間引いて出す）
+      if (joined && Math.random() < dt * (w.id === 'storm' ? 14 : 8)) {
+        const rx = myPos.x + (Math.random() - 0.5) * 36;
+        const rz = myPos.z + (Math.random() - 0.5) * 36;
+        if (waterAt(rx, rz)) spawnRipple(rx, rz, false, 0.12);
+      }
+    }
+  }
+  if (abyssBuoyGroup) {
+    abyssBuoyGroup.position.y = Math.sin(t * 1.6) * 0.18;
+    abyssBuoyGroup.rotation.y = Math.sin(t * 0.4) * 0.2;
+  }
+  for (const jelly of abyssJellies) {
+    jelly.position.y = jelly.userData.baseY
+      + Math.sin(t * 0.8 + jelly.userData.phase) * 0.7;
+    jelly.rotation.y += dt * 0.3;
+  }
+  for (const b of abyssBubbles) {
+    b.position.y += dt * b.userData.speed;
+    if (b.position.y > 10) b.position.y = 1.4;
+  }
+  for (const entry of npcGroups) {
+    const g = entry.group;
+    const baseY = GROUND_Y + terrainHeightAt(entry.npc.x, entry.npc.z);
+    g.position.y = baseY + Math.sin(t * 1.7 + g.userData.phase) * 0.035;
+    g.rotation.y = Math.sin(t * 0.45 + g.userData.phase) * 0.22;
+  }
+  return w;
 }
 
 function buildClouds() {
@@ -4630,9 +5375,23 @@ function connectEvents() {
       av.boat = null; av.riding = null;
       av.x = myPos.x; av.z = myPos.z; av.targetX = myPos.x; av.targetZ = myPos.z;
     }
-    setHint('🫧 水中だ…！中央の祭壇が光ってる');
+    setHint(d.abyss
+      ? '🌊 深海だ…！足場の縁から投げると深海魚が釣れるよ（Lv10〜）'
+      : '🫧 水中だ…！中央の祭壇が光ってる');
     updateActionBtn();
     updateChips();
+  });
+  on('quest_done', (d) => {
+    addFeed(`📜 クエスト「${d.quest.title}」達成！商人か住人に報告しよう`, '#8CE99A');
+    setHint(`📜 クエスト達成！${d.quest.giver}に報告して報酬をもらおう`);
+    sfx.catch();
+    refreshQuests();
+  });
+  on('gift_received', (d) => {
+    addFeed(`🎁 ${d.fromName} から${d.fishName}が届いた！バッグの受け取り箱を見てね`, '#8CE99A');
+    setHint(`🎁 ${d.fromName} から贈り物が届いたよ！バッグの受け取り箱から受け取ってね`);
+    sfx.catch();
+    refreshGifts();
   });
   on('boat_passenger', (d) => {
     setHint(`🧑 ${d.name} が船に乗った（同乗${d.count}人）`);
@@ -4732,7 +5491,7 @@ function connectEvents() {
       if (d.id === me.playerId || Math.hypot(lx - myPos.x, lz - myPos.z) < 70) sfx.chime();
     }
     if (d.id !== me.playerId) addFeed((av && av.rodId === 'admin' ? '👑 ' : '') + catchFeedText(d), d.color); // 自分の釣果は結果カードで表示
-    if (d.id === me.playerId) onMyCatch(d.fish);
+    if (d.id === me.playerId) { onMyCatch(d.fish); setTimeout(refreshQuests, 400); }
     else sfx.splash();
   });
   on('fish_gift', (d) => {
@@ -5054,17 +5813,56 @@ reel.progress = Math.min(95, 35 + (data.startProgress || 0));
 
 async function finishReel(success, reason) {
   if (!reel || reel.done) return;
+  const myReel = reel;
   reel.done = true;
-  const { status, data } = await action('reel_result', { success, reason });
+  // 通信失敗（status 0）で申告が失われると、進捗マックスでも
+  // 釣れない／サーバー側が reeling のまま残るため数回再送する。
+  // サーバーは状態で二重処理を防ぐので再送しても二重には釣れない。
+  let status = 0, data = {};
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 600));
+    if (reel !== myReel) return; // catch/escape イベントで確定済み
+    ({ status, data } = await action('reel_result', { success, reason }));
+    if (status !== 0) break;
+  }
+  if (reel !== myReel) return;
   if (success && status === 400) {
     // 最低時間未満で弾かれたら少し巻き直し（通常はクライアント側で防いでいる）
     reel.done = false;
     reel.progress = 88;
     return;
   }
+  if (status === 0) {
+    // 再送しても届かない: 成功申告ならリールを再開して巻き直せる
+    // ように戻す（サーバー側はまだ reeling のはず）。
+    if (success) {
+      reel.done = false;
+      reel.progress = 88;
+      setHint('通信が不安定…もう少し巻いて！');
+      return;
+    }
+    endReel();
+    myState = 'idle';
+    updateActionBtn();
+    return;
+  }
   endReel();
-  if (!success) { myState = 'idle'; updateActionBtn(); }
-  // 成功時は catch イベントで結果表示
+  if (!success || data.caught === false || status === 409) {
+    // 逃走確定・時間切れ・サーバー側で既に終了していた場合は
+    // reeling のまま固まらないよう待機状態へ戻す
+    myState = 'idle';
+    updateActionBtn();
+    if (success && data.caught === false) setHint('逃げられた…');
+    return;
+  }
+  // 成功時は catch イベントで結果表示。ただしSSEを取りこぼすと
+  // reeling のまま固まるため、少し待って来なければ応答の魚で表示する
+  if (success && data.caught && data.fish) {
+    const fish = data.fish;
+    setTimeout(() => {
+      if (myState === 'reeling' && !reel) onMyCatch(fish);
+    }, 1500);
+  }
 }
 
 function endReel() {
@@ -5181,6 +5979,10 @@ function updateChips() {
     $('objbody').textContent = '⛵ 船に同乗中（島の近くで降りられる）';
   } else if (isl.id === DEEP_ISLAND.id) {
     $('objbody').textContent = '🫧 水中を探索中…';
+  } else if (isl.id === ABYSS_ISLAND.id) {
+    $('objbody').textContent = save.level < ABYSS_ISLAND.requiredLevel
+      ? `🌊 深海はLv${ABYSS_ISLAND.requiredLevel}〜。レベル不足だとゲージがほんの少ししか進まないよ（今Lv${save.level}）`
+      : '🌊 深海の足場の縁から投げて深海魚を釣ろう';
   } else if (bagNow().length) {
     $('objbody').textContent = `魚を${isl.merchant}に売ろう（${bagNow().length}/${BAG_MAX}）`;
   } else if (false) {
@@ -5298,7 +6100,7 @@ function updateCompass(now) {
     if (box.children.length) box.innerHTML = '';
     return;
   }
-  if (box.children.length !== ISLANDS.length) {
+  if (box.children.length !== ISLANDS.length + 1) {
     box.innerHTML = '';
     for (const isl of ISLANDS) {
       const el = document.createElement('span');
@@ -5307,10 +6109,16 @@ function updateCompass(now) {
       el.title = isl.name;
       box.appendChild(el);
     }
+    const buoy = document.createElement('span');
+    buoy.className = 'compassisland';
+    buoy.textContent = '🌊';
+    buoy.title = '深海（潜水ブイ）';
+    box.appendChild(buoy);
   }
-  ISLANDS.forEach((isl, i) => {
+  const compassTargets = ISLANDS.map((isl) => dockPos(isl))
+    .concat([{ x: ABYSS_BUOY.x, z: ABYSS_BUOY.z }]);
+  compassTargets.forEach((d, i) => {
     const el = box.children[i];
-    const d = dockPos(isl);
     const bearing = Math.atan2(d.x - myPos.x, -(d.z - myPos.z)) * 180 / Math.PI;
     let rel = (bearing - heading) % 360;
     if (rel > 180) rel -= 360;
@@ -5978,12 +6786,19 @@ function bindInput() {
   $('shakebtn').addEventListener('contextmenu', (e) => e.preventDefault());
   $('talkbtn').addEventListener('click', () => {
     const isl = nearMerchantIsland();
-    if (isl) openShop('sell', '', isl);
+    if (isl) { openShop('sell', '', isl); return; }
+    const npc = nearNpcDef();
+    if (npc) openNpc(npc);
   });
   $('boatbtn').addEventListener('click', () => openSailPanel());
   $('deepbtn').addEventListener('click', () => {
-    if (inDeepZone(myPos.x, myPos.z)) surfaceBoat();
+    if (inDeepZone(myPos.x, myPos.z) || inAbyssZone(myPos.x, myPos.z)) surfaceBoat();
+    else if (nearAbyssBuoy()) diveAbyss();
     else diveBoat();
+  });
+  $('giftsearchbtn').addEventListener('click', searchGiftAccounts);
+  $('giftsearch').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') searchGiftAccounts();
   });
   $('altarbtn').addEventListener('click', () => openEnchant());
   $('givebtn').addEventListener('click', () => giveFish());
@@ -6085,6 +6900,11 @@ function renderBook() {
     const pool = isl.fish.concat(isl.pondFish || []);
     return { isl, found: pool.filter((f) => book[f.name]).length, total: pool.length };
   });
+  islandStats.push({
+    isl: ABYSS_ISLAND,
+    found: ABYSS_FISH.filter((f) => book[f.name]).length,
+    total: ABYSS_FISH.length,
+  });
   const totalFound = islandStats.reduce((a, x) => a + x.found, 0);
   const totalAll = islandStats.reduce((a, x) => a + x.total, 0);
   // 全体の進捗
@@ -6100,7 +6920,8 @@ function renderBook() {
   sumText.append(sumLeft, sumPct);
   summary.append(sumText, bookProgressBar(totalFound, totalAll));
   // 島タブ（全部＋各島。選択中の島が消えていたら全部へ戻す）
-  if (bookTab !== 'all' && !ISLANDS.some((i) => i.id === bookTab)) bookTab = 'all';
+  if (bookTab !== 'all' && bookTab !== ABYSS_ISLAND.id
+      && !ISLANDS.some((i) => i.id === bookTab)) bookTab = 'all';
   const tabs = $('booktabs');
   tabs.innerHTML = '';
   const addTab = (id, label, found, total) => {
@@ -6136,7 +6957,9 @@ function renderBook() {
   let shown = 0;
   for (const { isl, found, total } of islandStats) {
     if (bookTab !== 'all' && isl.id !== bookTab) continue;
-    const sections = [['🌊 海', isl.fish], ['🎣 ため池', isl.pondFish || []]]
+    const sections = (isl.id === ABYSS_ISLAND.id
+      ? [['🌊 深海', ABYSS_FISH]]
+      : [['🌊 海', isl.fish], ['🎣 ため池', isl.pondFish || []]])
       .map(([label, pool]) => [label, pool.filter(matches)])
       .filter(([, pool]) => pool.length);
     if (!sections.length) continue;
@@ -6219,11 +7042,14 @@ function nearMerchantIsland() {
 }
 function nearMerchant() { return !!nearMerchantIsland(); }
 function tryTalk() {
+  if (onBoat() && nearAbyssBuoy()) { diveAbyss(); return; }
   if (onBoat() && nearWhirlpool()) { diveBoat(); return; }
   if (inDeepZone(myPos.x, myPos.z) && nearAltar()) { openEnchant(); return; }
   if (onBoat()) { leaveBoat(); return; }
   const isl = nearMerchantIsland();
   if (isl && myState === 'idle') { openShop('sell', '', isl); return; }
+  const npc = nearNpcDef();
+  if (npc && myState === 'idle') { openNpc(npc); return; }
   // 同乗は船着き場に限らず、船の近く（海岸など）ならどこでもできる
   if (myState === 'idle' && (nearDockIsland() || nearbyBoats().length)) openSailPanel();
 }
@@ -6433,7 +7259,8 @@ async function diveBoat() {
   updateChips();
 }
 async function surfaceBoat() {
-  if (!inDeepZone(myPos.x, myPos.z) || onBoat() || myState !== 'idle') return;
+  const fromAbyss = inAbyssZone(myPos.x, myPos.z);
+  if ((!inDeepZone(myPos.x, myPos.z) && !fromAbyss) || onBoat() || myState !== 'idle') return;
   const { status, data } = await action('surface', { boatId: save.boatId });
   if (status !== 200 || !data.ok) {
     setHint(data.error || '浮上できなかった');
@@ -6453,7 +7280,7 @@ async function surfaceBoat() {
       av.riding = null;
     }
     applyTeleport(data.x, data.z, data.rotY);
-    setHint('🌀 海面に戻った！');
+    setHint(fromAbyss ? '🌊 潜水ブイの海面に戻った！' : '🌀 海面に戻った！');
   } else {
     myBoat = null;
     myRiding = null;
@@ -6668,15 +7495,21 @@ function makeCard(opts) {
   if (opts.sub) grow.appendChild(mkEl('div', 'sub', opts.sub));
   if (opts.chips) grow.appendChild(statChips(opts.chips));
   card.append(icon, grow);
-  if (opts.action) {
+  const actions = opts.actions || (opts.action ? [opts.action] : null);
+  if (actions && actions.length) {
     const act = mkEl('div', 'act');
-    const b = mkEl('button', 'shopbtn' + (opts.action.cls ? ' ' + opts.action.cls : ''), opts.action.label);
-    b.disabled = !!opts.action.disabled;
-    if (opts.action.onClick) b.addEventListener('click', opts.action.onClick);
-    act.appendChild(b);
-    if (opts.action.reason) act.appendChild(mkEl('div', 'reason', opts.action.reason));
+    const row = mkEl('div', 'actrow');
+    for (const a of actions) {
+      const b = mkEl('button', 'shopbtn' + (a.cls ? ' ' + a.cls : ''), a.label);
+      b.disabled = !!a.disabled;
+      if (a.onClick) b.addEventListener('click', a.onClick);
+      row.appendChild(b);
+      if (a.reason) act.appendChild(mkEl('div', 'reason', a.reason));
+    }
+    act.prepend(row);
     card.appendChild(act);
   }
+  if (opts.cls) card.classList.add(opts.cls);
   return card;
 }
 function fishNameNodes(f) {
@@ -6688,18 +7521,20 @@ function fishNameNodes(f) {
   if (mut && mut !== 'なし' && mut !== '通常') nodes.push(badge(`変異 ${mut}×${f.mutationMult || f.variantMult}`));
   return nodes;
 }
-function fishCard(f, action) {
+function fishCard(f, action, actions) {
   const rarity = f.rarity || (FISH_DEFS.get(f.name) || {}).rarity || '';
   return makeCard({
-    icon: '🐟',
+    icon: f.locked ? '🔒' : '🐟',
+    cls: f.locked ? 'lockedfish' : '',
     borderColor: RARITY_COLORS[rarity] || '#55D6F5',
-    nameNodes: fishNameNodes(f),
+    nameNodes: [...fishNameNodes(f), ...(f.locked ? [badge('保存中')] : [])],
     chips: [
       ['サイズ', `${f.size}cm`],
       ['重さ', fmtWeight(f.weightKg)],
       ['売却額', `🪙 ${f.price.toLocaleString()}`],
     ],
     action,
+    actions,
   });
 }
 function emptyCard(text) { return mkEl('div', 'emptycard', text); }
@@ -6732,11 +7567,15 @@ function renderShop() {
       box.appendChild(emptyCard('🎒 バッグは空っぽだよ。\n水辺で魚を釣って持ってきてね。'));
       return;
     }
-    const total = bag.reduce((sum, f) => sum + f.price, 0);
+    const sellable = bag.filter((f) => !f.locked);
+    const lockedCount = bag.length - sellable.length;
+    const total = sellable.reduce((sum, f) => sum + f.price, 0);
     const summary = mkEl('div', 'summarycard');
     summary.appendChild(mkEl('div', 'total',
-      `バッグ ${bag.length}匹 ／ 合計 🪙 ${total.toLocaleString()} コイン`));
+      `バッグ ${bag.length}匹 ／ 合計 🪙 ${total.toLocaleString()} コイン`
+      + (lockedCount ? `（🔒保存中 ${lockedCount}匹は売られない）` : '')));
     const allBtn = mkEl('button', 'shopbtn gold', `全部売る（🪙 ${total.toLocaleString()}）`);
+    allBtn.disabled = !sellable.length;
     allBtn.addEventListener('click', async () => {
       if (account.user) {
         allBtn.disabled = true;
@@ -6744,21 +7583,27 @@ function renderShop() {
           const data = await walletTrade('/api/wallet/sell',
             { all: true, txId: newTxId('sell') });
           sfx.sell();
-          openShop('sell', `🪙 ${data.soldTotal.toLocaleString()} コインで全部売った！`);
+          refreshQuests();
+          openShop('sell', `🪙 ${data.soldTotal.toLocaleString()} コインで全部売った！`
+            + (lockedCount ? `（🔒保存中 ${lockedCount}匹は残したよ）` : ''));
         } catch (e) {
           openShop('sell', e.message);
         }
         return;
       }
       save.coins += total;
-      save.bag = [];
+      save.bag = save.bag.filter((f) => f.locked);
       persist(); updateChips(); sfx.sell();
-      openShop('sell', `🪙 ${total.toLocaleString()} コインで全部売った！`);
+      openShop('sell', `🪙 ${total.toLocaleString()} コインで全部売った！`
+        + (lockedCount ? `（🔒保存中 ${lockedCount}匹は残したよ）` : ''));
     });
     summary.appendChild(allBtn);
     box.appendChild(summary);
     bag.forEach((f, i) => {
-      box.appendChild(fishCard(f, {
+      box.appendChild(fishCard(f, f.locked ? {
+        label: '🔒 保存中', disabled: true, cls: 'ghost',
+        reason: 'バッグで🔒を外すと売れるよ',
+      } : {
         label: `🪙 ${f.price.toLocaleString()} で売る`,
         onClick: async () => {
           if (account.user) {
@@ -6784,6 +7629,8 @@ function renderShop() {
         },
       }));
     });
+  } else if (shopTab === 'quest') {
+    renderShopQuest(box);
   } else if (shopTab === 'rods') {
     box.appendChild(sectionTitle('🎣 竿',
       `${shopIsland.name}で買える竿だけ購入できるよ（所有済みはどこでも装備可）`));
@@ -6976,6 +7823,9 @@ function openBag() {
   stopAutoFishing();
   renderBag();
   $('bagoverlay').classList.remove('hidden');
+  refreshGifts().then(() => {
+    if (!$('bagoverlay').classList.contains('hidden')) renderBag();
+  });
 }
 function renderBag() {
   const box = $('bagcontent');
@@ -6986,7 +7836,9 @@ function renderBag() {
     ? `${nearIsl.merchant}の近くにいるよ。下の魚はお店で売れる`
     : currentIsland().id === DEEP_ISLAND.id
       ? '🫧 水中だよ。魚の売却は島の商人の近くでできる'
-      : `魚の売却は広場の${currentIsland().merchant}の近くでできるよ`;
+      : currentIsland().id === ABYSS_ISLAND.id
+        ? '🌊 深海だよ。魚の売却は島の商人の近くでできる'
+        : `魚の売却は広場の${currentIsland().merchant}の近くでできるよ`;
 
   // アイテム（エンチャント石。釣りでまれに入手、売却不可）
   box.appendChild(sectionTitle('✨ アイテム', ''));
@@ -7083,24 +7935,400 @@ chips: [
     }));
   }
 
+  // 受け取り箱（贈り物・手紙）
+  if (account.user) {
+    box.appendChild(sectionTitle(`🎁 受け取り箱 ${myGifts.length}件`,
+      'オフラインでも魚と手紙を受け取れるよ'));
+    if (!myGifts.length) {
+      box.appendChild(emptyCard('🎁 届いている贈り物はないよ'));
+    } else {
+      for (const g of myGifts) {
+        box.appendChild(makeCard({
+          icon: '🎁',
+          nameNodes: [document.createTextNode(
+            `${g.fromName} から ${mutationLabel(g.fish)}${g.fish.name}`)],
+          sub: g.message ? `「${g.message}」` : '手紙なし',
+          chips: [
+            ['サイズ', `${g.fish.size}cm`],
+            ['売却額', `🪙 ${g.price.toLocaleString()}`],
+          ],
+          action: {
+            label: '🎁 受け取る', cls: 'gold',
+            onClick: () => claimGift(g),
+          },
+        }));
+      }
+    }
+  }
+
   // 魚セクション
   const bag = bagNow();
-  const total = bag.reduce((sum, f) => sum + f.price, 0);
+  const sellable = bag.filter((f) => !f.locked);
+  const total = sellable.reduce((sum, f) => sum + f.price, 0);
   box.appendChild(sectionTitle(`🐟 魚 ${bag.length}/${BAG_MAX}`,
-    bag.length ? `全部売ると 🪙 ${total.toLocaleString()} コイン。✋手に持つと近くの人にあげられるよ` : ''));
+    bag.length ? `全部売ると 🪙 ${total.toLocaleString()} コイン（🔒保存中は売られない）。✋手に持つと近くの人にあげられるよ` : ''));
   if (!bag.length) {
     box.appendChild(emptyCard('🎒 まだ魚がいないよ。\n水辺で釣ってみよう！'));
   } else {
     for (const f of bag) {
       const held = !!(myHolding && myHolding.fish === f);
-      box.appendChild(fishCard(f, held ? {
-        label: '✋ 持つのをやめる', cls: 'ghost',
-        onClick: () => unholdFish(),
-      } : {
-        label: '✋ 手に持つ',
-        onClick: () => holdFish(f),
+      const fee = Math.max(10, Math.ceil(f.price * 0.05));
+      const mut = f.mutation || f.variant || 'なし';
+      box.appendChild(fishCard(f, null, [
+        held ? {
+          label: '✋ 持つのをやめる', cls: 'ghost',
+          onClick: () => unholdFish(),
+        } : {
+          label: '✋ 手に持つ',
+          disabled: !!f.locked,
+          reason: f.locked ? '保存中は手に持てないよ' : null,
+          onClick: () => holdFish(f),
+        },
+        {
+          label: f.locked ? '🔓 保存を外す' : '🔒 保存する',
+          cls: f.locked ? 'gold' : 'ghost',
+          onClick: () => toggleFishLock(f),
+        },
+        {
+          label: `🔍 鑑定 🪙 ${fee.toLocaleString()}`,
+          disabled: !!f.locked || mut === '虹色' || !account.user,
+          reason: !account.user ? '鑑定はログイン中だけ'
+            : f.locked ? '保存中は鑑定できないよ'
+            : mut === '虹色' ? '虹色は鑑定できないよ' : null,
+          onClick: () => appraiseFish(f),
+        },
+        {
+          label: '🎁 送る',
+          disabled: !!f.locked || !account.user,
+          reason: !account.user ? '送るのはログイン中だけ'
+            : f.locked ? '保存中は送れないよ' : null,
+          onClick: () => openGiftSend(f),
+        },
+      ]));
+    }
+  }
+}
+
+// ================= クエスト・鑑定・贈り物・保存ロック・住人 =================
+let myQuests = [];
+let myGifts = [];
+async function apiJson(pathname, body) {
+  const res = await fetch(pathname, body === undefined ? undefined : {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || !data.ok) {
+    throw new Error((data && data.error) || '通信に失敗しました');
+  }
+  return data;
+}
+function renderQuestTracker() {
+  const box = $('questtracker');
+  if (!box) return;
+  box.innerHTML = '';
+  box.classList.toggle('show', myQuests.length > 0);
+  for (const q of myQuests) {
+    const line = mkEl('div', 'qline' + (q.done ? ' done' : ''),
+      q.done
+        ? `📜 ${q.title} 達成！${q.giver}に報告しよう`
+        : `📜 ${q.title}（${q.progress}/${q.need}）`);
+    box.appendChild(line);
+  }
+}
+async function refreshQuests() {
+  if (!account.user) { myQuests = []; renderQuestTracker(); return; }
+  try {
+    const data = await apiJson('/api/quests');
+    myQuests = data.quests || [];
+  } catch (_) { /* 次回に再取得 */ }
+  renderQuestTracker();
+}
+async function refreshGifts() {
+  if (!account.user) { myGifts = []; return; }
+  try {
+    const data = await apiJson('/api/gifts');
+    myGifts = data.gifts || [];
+  } catch (_) { /* 次回に再取得 */ }
+}
+async function acceptQuest(giver) {
+  const data = await apiJson('/api/quests/accept', { giver });
+  myQuests = data.quests || [];
+  renderQuestTracker();
+  return data.quest;
+}
+async function claimQuest(questId) {
+  const data = await walletTrade('/api/quests/claim', { questId });
+  myQuests = data.quests || [];
+  renderQuestTracker();
+  if (data.rewardXp) {
+    const leveled = gainXp(data.rewardXp);
+    if (leveled) showLevelUp();
+    updateChips();
+  }
+  return data;
+}
+async function abandonQuest(questId) {
+  const data = await apiJson('/api/quests/abandon', { questId });
+  myQuests = data.quests || [];
+  renderQuestTracker();
+  return data;
+}
+function questCard(q, onChange) {
+  const card = makeCard({
+    icon: '📜',
+    borderColor: q.done ? '#8CE99A' : '#FFD166',
+    nameNodes: [document.createTextNode(q.title),
+      ...(q.done ? [badge('達成！')] : [])],
+    sub: `${q.desc}（依頼主: ${q.giver}）`,
+    chips: [
+      ['進捗', `${q.progress}/${q.need}`],
+      ['報酬', `🪙 ${q.rewardCoins.toLocaleString()} ＋ XP${q.rewardXp}`],
+    ],
+    actions: [
+      ...(q.done ? [{
+        label: '🎉 報告して報酬をもらう', cls: 'gold',
+        onClick: async () => {
+          try {
+            const data = await claimQuest(q.id);
+            sfx.sell();
+            onChange(`📜 クエスト達成！🪙 ${data.rewardCoins.toLocaleString()} ＋ XP${data.rewardXp} をもらった！`);
+          } catch (e) { onChange(e.message); }
+        },
+      }] : []),
+      {
+        label: '放棄する', cls: 'ghost',
+        onClick: async () => {
+          try {
+            await abandonQuest(q.id);
+            onChange('クエストを放棄したよ');
+          } catch (e) { onChange(e.message); }
+        },
+      },
+    ],
+  });
+  return card;
+}
+// 商人の依頼タブ
+function renderShopQuest(box) {
+  box.appendChild(sectionTitle('📜 依頼（クエスト）',
+    `同時に${3}つまで。達成したら商人か住人に報告してね`));
+  if (!account.user) {
+    box.appendChild(emptyCard('クエストはDiscordログイン中だけ受けられるよ'));
+    return;
+  }
+  const acceptBtn = mkEl('button', 'shopbtn gold', '📜 依頼を受ける');
+  acceptBtn.disabled = myQuests.length >= 3;
+  acceptBtn.addEventListener('click', async () => {
+    try {
+      const q = await acceptQuest(shopIsland.merchant);
+      openShop('quest', `📜 「${q.title}」を受けた！（報酬 🪙 ${q.rewardCoins.toLocaleString()} ＋ XP${q.rewardXp}）`);
+    } catch (e) { openShop('quest', e.message); }
+  });
+  const summary = mkEl('div', 'summarycard');
+  summary.appendChild(mkEl('div', 'total', `受注中 ${myQuests.length}/3`));
+  summary.appendChild(acceptBtn);
+  box.appendChild(summary);
+  if (!myQuests.length) {
+    box.appendChild(emptyCard('受注中の依頼はないよ。「依頼を受ける」で新しい依頼をもらおう'));
+  }
+  for (const q of myQuests) {
+    box.appendChild(questCard(q, (msg) => openShop('quest', msg)));
+  }
+}
+// 住人NPC
+function nearNpcDef() {
+  if (!joined || spectator || flying || onBoat()) return null;
+  let best = null, bestD = 3.6;
+  for (const npc of NPCS) {
+    const d = Math.hypot(myPos.x - npc.x, myPos.z - npc.z);
+    if (d <= bestD) { bestD = d; best = npc; }
+  }
+  return best;
+}
+function npcLine(npc) {
+  const w = weatherAt();
+  const phase = (Date.now() % DAY_CYCLE_MS) / DAY_CYCLE_MS;
+  if (w.id === 'storm') return '嵐だね…でも嵐の日はLuck+35で大物が寄るんだって。無理はしないでね。';
+  if (w.id === 'rain') return '雨の日は魚の警戒が緩んでLuck+15。釣りのチャンスだよ。';
+  if (w.id === 'fog') return '霧で先が見えないね。でも霧の日はLure+15でアタリが早いらしいよ。';
+  if (phase >= 2 / 3) return '夜だね。星がきれい。夜釣りも悪くないよ。';
+  const lines = npc.lines && npc.lines.length ? npc.lines : ['いい天気だね。'];
+  return lines[Math.floor(Math.random() * lines.length)];
+}
+function openNpc(npc) {
+  stopAutoFishing();
+  $('npctitle').textContent = `💬 ${npc.name}（${npc.role}）`;
+  $('npcline').textContent = npcLine(npc);
+  $('npcmsg').textContent = '';
+  const box = $('npccontent');
+  box.innerHTML = '';
+  if (npc.quest) {
+    if (!account.user) {
+      box.appendChild(emptyCard('依頼はDiscordログイン中だけ受けられるよ'));
+    } else {
+      const acceptBtn = mkEl('button', 'shopbtn gold', '📜 依頼を受ける');
+      acceptBtn.disabled = myQuests.length >= 3;
+      acceptBtn.addEventListener('click', async () => {
+        try {
+          const q = await acceptQuest(npc.name);
+          $('npcmsg').textContent = `📜 「${q.title}」を受けた！（報酬 🪙 ${q.rewardCoins.toLocaleString()} ＋ XP${q.rewardXp}）`;
+          openNpcRefresh(npc);
+        } catch (e) { $('npcmsg').textContent = e.message; }
+      });
+      box.appendChild(acceptBtn);
+      for (const q of myQuests) {
+        box.appendChild(questCard(q, (msg) => {
+          $('npcmsg').textContent = msg;
+          openNpcRefresh(npc);
+        }));
+      }
+    }
+  }
+  $('npcoverlay').classList.remove('hidden');
+}
+function openNpcRefresh(npc) {
+  const msg = $('npcmsg').textContent;
+  openNpc(npc);
+  $('npcmsg').textContent = msg;
+}
+// 深海ブイ
+function nearAbyssBuoy() {
+  if (!joined || spectator || !onBoat() || myState !== 'idle') return false;
+  const bp = myBoatPos();
+  return Math.hypot(bp.x - ABYSS_BUOY.x, bp.z - ABYSS_BUOY.z) <= ABYSS_BUOY.r;
+}
+async function diveAbyss() {
+  if (!nearAbyssBuoy()) return;
+  const { status, data } = await action('dive_abyss');
+  if (status !== 200 || !data.ok) {
+    setHint(data.error || '潜れなかった。潜水ブイにもっと近づいてみて');
+    return;
+  }
+  myBoat = null;
+  myRiding = null;
+  const av = avatars.get(me.playerId);
+  if (av) { av.boat = null; av.riding = null; }
+  applyTeleport(data.x, data.z, data.rotY);
+  sfx.splash();
+  setHint('🌊 深海だ…！足場の縁から投げると深海魚が釣れるよ（Lv10〜）');
+  updateActionBtn();
+  updateChips();
+}
+// 保存ロック・鑑定・贈り物（バッグの魚カード用）
+async function toggleFishLock(f) {
+  if (account.user) {
+    if (!f.id) { await refreshWallet(); renderBag(); return; }
+    try {
+      await walletTrade('/api/wallet/lock', { fishId: f.id, locked: !f.locked });
+      renderBag();
+      $('bagmsg').textContent = f.locked
+        ? `${mutationLabel(f)}${f.name}の保存を外したよ`
+        : `🔒 ${mutationLabel(f)}${f.name}を保存したよ（全て売るでも売られない）`;
+    } catch (e) {
+      renderBag();
+      $('bagmsg').textContent = e.message;
+    }
+    return;
+  }
+  f.locked = !f.locked;
+  persist();
+  renderBag();
+  $('bagmsg').textContent = f.locked
+    ? `🔒 ${mutationLabel(f)}${f.name}を保存したよ（全て売るでも売られない）`
+    : `${mutationLabel(f)}${f.name}の保存を外したよ`;
+}
+async function appraiseFish(f) {
+  if (!account.user) {
+    $('bagmsg').textContent = '鑑定はDiscordログイン中だけできるよ';
+    return;
+  }
+  if (!f.id) { await refreshWallet(); renderBag(); return; }
+  try {
+    const data = await walletTrade('/api/wallet/appraise',
+      { fishId: f.id, txId: newTxId('appraise') });
+    renderBag();
+    $('bagmsg').textContent = data.changed
+      ? `✨ 鑑定成功！${f.name}が「${data.toMutation}」になった！（鑑定料 🪙 ${data.fee}）`
+      : `🔍 鑑定したけど変化なし…（鑑定料 🪙 ${data.fee}）`;
+    if (data.changed) sfx.catch();
+  } catch (e) {
+    renderBag();
+    $('bagmsg').textContent = e.message;
+  }
+}
+let giftTargetFish = null;
+function openGiftSend(f) {
+  if (!account.user) {
+    $('bagmsg').textContent = '魚を送るのはDiscordログイン中だけできるよ';
+    return;
+  }
+  giftTargetFish = f;
+  $('giftfishname').textContent = `🎁 ${mutationLabel(f)}${f.name}（${f.size}cm・🪙 ${f.price.toLocaleString()}）を送る`;
+  $('giftsearch').value = '';
+  $('giftmessage').value = '';
+  $('giftresults').innerHTML = '';
+  $('giftmsg').textContent = '送り先のDiscord名を検索してね（オフラインの人にも送れるよ）';
+  $('giftoverlay').classList.remove('hidden');
+}
+async function searchGiftAccounts() {
+  const q = $('giftsearch').value.trim();
+  const box = $('giftresults');
+  box.innerHTML = '';
+  if (!q) { $('giftmsg').textContent = '名前を入力してね'; return; }
+  try {
+    const data = await apiJson('/api/gifts/search?q=' + encodeURIComponent(q));
+    if (!data.accounts.length) {
+      box.appendChild(emptyCard('その名前の人は見つからなかったよ（釣り場に来たことがある人だけ送れる）'));
+      return;
+    }
+    for (const acc of data.accounts) {
+      box.appendChild(makeCard({
+        icon: '🧑',
+        nameNodes: [document.createTextNode(acc.name)],
+        action: {
+          label: '🎁 この人に送る', cls: 'gold',
+          onClick: async () => {
+            if (!giftTargetFish || !giftTargetFish.id) return;
+            try {
+              const sent = await walletTrade('/api/gifts/send', {
+                fishId: giftTargetFish.id, toId: acc.id,
+                message: $('giftmessage').value.trim(),
+              });
+              $('giftoverlay').classList.add('hidden');
+              renderBag();
+              $('bagmsg').textContent = `🎁 ${sent.sentTo} に${sent.fishName}を送ったよ！`;
+              sfx.sell();
+            } catch (e) {
+              $('giftmsg').textContent = e.message;
+            }
+          },
+        },
       }));
     }
+  } catch (e) {
+    $('giftmsg').textContent = e.message;
+  }
+}
+async function claimGift(g) {
+  try {
+    const data = await walletTrade('/api/gifts/claim', { giftId: g.id });
+    myGifts = data.gifts || [];
+    const f = data.claimedFish;
+    if (f) {
+      const entry = save.book[f.name] || { n: 0, max: 0 };
+      entry.n += 1; entry.max = Math.max(entry.max, f.size);
+      save.book[f.name] = entry;
+      persist();
+    }
+    renderBag();
+    $('bagmsg').textContent = `🎁 ${g.fromName} からの${mutationLabel(f || {})}${f ? f.name : '魚'}を受け取ったよ！`;
+    sfx.catch();
+    updateChips();
+  } catch (e) {
+    renderBag();
+    $('bagmsg').textContent = e.message;
   }
 }
 
@@ -7165,7 +8393,9 @@ const decay = reel.tier.decay * (0.6 + reel.progress / 80) * fatigue
     else if (elapsed >= 600) reel.progress -= 34 * dt;
   } else if (overlapping) reel.progress += gain * dt;
   else if (elapsed >= 600) reel.progress -= decay * dt;
-  if (reel.progress >= 100 && elapsed < reel.minReelMs) reel.progress = 97;
+  // 最低時間はサーバー側で「満タンまでの最短時間」以下に揃えて
+  // あるため通常はここで止まらない（フレーム誤差の猶予50ms）
+  if (reel.progress >= 100 && elapsed < reel.minReelMs - 50) reel.progress = 97;
   reel.progress = Math.max(0, Math.min(100, reel.progress));
   $('reelprogress').style.width = reel.progress + '%';
   $('reelzone').style.left = ((reel.zonePos - half) * 100) + '%';
@@ -7201,16 +8431,31 @@ const _dayColA = () => (typeof THREE !== 'undefined' && THREE ? new THREE.Color(
 let _dc = null;
 let daySunOffset = { x: 18, y: 30, z: 14 };
 let dayLabel = '';
-function updateDayNight(deepHere) {
+function updateDayNight(deepHere, abyssHere) {
   if (!scene || !sunLight) return;
   if (!_dc) _dc = { sky: _dayColA(), sun: _dayColA(), hs: _dayColA(), hg: _dayColA(), a: _dayColA(), b: _dayColA() };
   const phase = (Date.now() % DAY_CYCLE_MS) / DAY_CYCLE_MS;
   // HUD表示（変わったときだけ更新）
-  const label = phase < 1 / 6 ? '☀️ 朝' : phase < 0.5 ? '🌤 昼' : phase < 2 / 3 ? '🌇 夕方' : '🌙 夜';
+  const wNow = weatherAt();
+  const wLabel = (deepHere || abyssHere) ? '' : ` ${wNow.icon} ${wNow.name}`;
+  const label = (phase < 1 / 6 ? '☀️ 朝' : phase < 0.5 ? '🌤 昼' : phase < 2 / 3 ? '🌇 夕方' : '🌙 夜') + wLabel;
   if (label !== dayLabel) {
     dayLabel = label;
     const el = $('daytime');
     if (el) el.textContent = label;
+  }
+  if (abyssHere) {
+    // 深海は昼夜・天候の影響を無効（暗い青＋発光が映える明るさ）
+    scene.background.setHex(0x041e33);
+    scene.fog.color.setHex(0x041e33);
+    scene.fog.near = 14; scene.fog.far = 85;
+    sunLight.color.setHex(0x9fd8f2); sunLight.intensity = 1.0;
+    if (hemiLight) { hemiLight.color.setHex(0x2a5a74); hemiLight.groundColor.setHex(0x0a2a3a); hemiLight.intensity = 0.95; }
+    if (sunMesh) sunMesh.visible = false;
+    if (moonMesh) moonMesh.visible = false;
+    if (starPoints) starPoints.material.opacity = 0;
+    daySunOffset = { x: 18, y: 30, z: 14 };
+    return;
   }
   if (deepHere) {
     // 水中は昼夜の影響を無効（深い青＋固定の明るさ）
@@ -7242,6 +8487,28 @@ function updateDayNight(deepHere) {
     lerpCol(_dc.hs, k0[4], k1[4]); hemiLight.color.copy(_dc.hs);
     lerpCol(_dc.hg, k0[5], k1[5]); hemiLight.groundColor.copy(_dc.hg);
     hemiLight.intensity = k0[6] + (k1[6] - k0[6]) * f;
+  }
+  // 天候の見た目: 霧はフォグを濃く、嵐・雨・曇りは暗く
+  if (wNow.id === 'fog') {
+    scene.fog.near = 10; scene.fog.far = 62;
+    scene.background.lerp(_dc.b.setHex(0xc7d3dc), 0.55);
+    scene.fog.color.copy(scene.background);
+    sunLight.intensity *= 0.75;
+  } else if (wNow.id === 'storm') {
+    scene.fog.near = 30; scene.fog.far = 130;
+    scene.background.lerp(_dc.b.setHex(0x3a4a5e), 0.55);
+    scene.fog.color.copy(scene.background);
+    sunLight.intensity *= 0.55;
+    if (hemiLight) hemiLight.intensity *= 0.8;
+  } else if (wNow.id === 'rain') {
+    scene.fog.near = 42; scene.fog.far = 160;
+    scene.background.lerp(_dc.b.setHex(0x6b8296), 0.4);
+    scene.fog.color.copy(scene.background);
+    sunLight.intensity *= 0.72;
+  } else if (wNow.id === 'cloudy') {
+    scene.background.lerp(_dc.b.setHex(0xb8c6d2), 0.3);
+    scene.fog.color.copy(scene.background);
+    sunLight.intensity *= 0.85;
   }
   // 太陽は朝に東（+x）から昇り夕方に西へ沈む。月はその反対側
   const sunAng = Math.PI * (phase / 0.62); // 位相0で地平線、0.31で真上付近、0.62で沈む
@@ -7322,8 +8589,12 @@ function animateFrame() {
   const deepHere = joined && (spectator
     ? inDeepZone(specPos.x, specPos.z)
     : inDeepZone(myPos.x, myPos.z));
-  deepLook = deepHere;
-  updateDayNight(deepHere);
+  const abyssHere = joined && (spectator
+    ? inAbyssZone(specPos.x, specPos.z)
+    : inAbyssZone(myPos.x, myPos.z));
+  deepLook = deepHere || abyssHere;
+  updateDayNight(deepHere, abyssHere);
+  updateWeatherFx(dt, t, deepHere, abyssHere);
 
   // 船の操縦（運転手）: W/S・スティック上下で前後、A/D・左右で旋回。
   // 速度は船種で変わり、陸地・岩場には乗り上げられない（海岸で滑る）。
@@ -7810,9 +9081,37 @@ function animateFrame() {
     mg.position.y = GROUND_Y + Math.sin(t * 1.7 + mg.userData.phase) * 0.035;
     mg.rotation.y = Math.sin(t * 0.45 + mg.userData.phase) * 0.22;
   }
+  // 島装飾のアニメーション（風車・煙・花びら・電気など）
+  for (const a of islandAnim) {
+    if (a.kind === 'spin') a.obj.rotation.z -= dt * a.speed;
+    else if (a.kind === 'bobspin') {
+      a.obj.position.y = a.baseY + Math.sin(t * 1.6 + a.phase) * 0.35;
+      a.obj.rotation.y += dt * 1.2;
+    } else if (a.kind === 'smoke') {
+      const k = (t * 0.14 + a.off) % 1;
+      a.obj.position.y = a.baseY + k * 6.5;
+      a.obj.position.x += dt * 0.35;
+      const sc = 0.7 + k * 1.5;
+      a.obj.scale.set(sc, sc * 0.8, sc);
+      a.obj.material.opacity = 0.5 * (1 - k);
+      if (k < dt * 0.14) a.obj.position.x -= 0.35 / 0.14 * 0 + 2.5;
+    } else if (a.kind === 'petals') {
+      a.obj.position.y = Math.sin(t * 0.5 + a.phase) * 0.8 - ((t * 0.35 + a.phase) % 2.4);
+      a.obj.position.x = Math.sin(t * 0.4 + a.phase) * 1.4;
+      a.obj.rotation.y = Math.sin(t * 0.22 + a.phase) * 0.05;
+    } else if (a.kind === 'flicker') {
+      const s2 = 1 + Math.max(0, Math.sin(t * 13 + a.phase)) * 0.35;
+      a.obj.scale.setScalar(s2);
+    } else if (a.kind === 'arc') {
+      a.mat.opacity = Math.random() < 0.28 ? 0.15 : 0.85;
+    }
+  }
   const nearIsl = nearMerchantIsland();
+  const nearNpc = nearIsl ? null : nearNpcDef();
   if (nearIsl) $('talkbtn').textContent = `💬 ${nearIsl.merchant}と話す`;
-  $('talkbtn').classList.toggle('show', !!nearIsl && myState === 'idle' && !charging);
+  else if (nearNpc) $('talkbtn').textContent = `💬 ${nearNpc.name}と話す`;
+  $('talkbtn').classList.toggle('show',
+    (!!nearIsl || !!nearNpc) && myState === 'idle' && !charging);
   const dockIsl = nearDockIsland();
   if (onBoat()) {
     const bp = myBoatPos();
@@ -7836,12 +9135,16 @@ function animateFrame() {
     }
     $('boatbtn').classList.toggle('show', (!!dockIsl || nearBoats.length > 0) && !charging);
   }
-  // 潜る／浮上・祭壇ボタン（隠し要素。条件を満たすときだけ出す）
+  // 潜る／浮上・祭壇ボタン（条件を満たすときだけ出す）
   const inDeep = joined && !spectator && inDeepZone(myPos.x, myPos.z);
+  const inAbyss = joined && !spectator && inAbyssZone(myPos.x, myPos.z);
   const whirlNear = nearWhirlpool();
-  $('deepbtn').textContent = inDeep ? '🫧 浮上する' : '🌀 潜る';
+  const buoyNear = nearAbyssBuoy();
+  $('deepbtn').textContent = (inDeep || inAbyss) ? '🫧 浮上する'
+    : buoyNear ? '🌊 深海へ潜る' : '🌀 潜る';
   $('deepbtn').classList.toggle('show',
-    (inDeep && myState === 'idle' && !onBoat()) || whirlNear);
+    ((inDeep || inAbyss) && myState === 'idle' && !onBoat())
+    || whirlNear || buoyNear);
   $('altarbtn').textContent = '✨ 祭壇でエンチャント';
   $('altarbtn').classList.toggle('show',
     inDeep && myState === 'idle' && !onBoat() && nearAltar() && !charging);

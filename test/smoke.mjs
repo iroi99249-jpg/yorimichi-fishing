@@ -1296,6 +1296,26 @@ try {
       && panelState2.data.pendingNextFish === null,
       JSON.stringify([aCast.data, aReel.data]));
 
+    // ---- 進捗マックスで釣れない不具合の回帰テスト ----
+    // 高額魚は最低リール時間が「進捗35→100を+24/秒で埋める最短時間
+    // （約2.7秒）」より長く、満タン近くに張り付いて釣れなかった。
+    // 最低時間は満タン最短時間を上限とし、満タン時点で必ず釣れる。
+    await aFetch('/api/admin/panel/next-fish', {
+      method: 'POST',
+      body: JSON.stringify({ name: '竜クマ魚', variant: '虹色', size: 50 }),
+    });
+    const maxCast = await aAct('cast', { rodId: 'admin', baitId: null, power: 50 });
+    await sleep((maxCast.data.biteInMs || 0) + 60);
+    const maxHook = await aAct('hook');
+    const maxTooFast = await aAct('reel_result', { success: true });
+    await sleep(2850); // 進捗35→100を重なり続けた場合の満タン時刻（約2.71秒）直後
+    const maxReel = await aAct('reel_result', { success: true });
+    check('高額魚でも進捗マックス時点で釣れる（最低時間が満タン最短時間以下）',
+      maxHook.data.hooked === true && maxHook.data.minReelMs <= 2709
+      && maxTooFast.status === 400
+      && maxReel.data.caught === true && maxReel.data.fish.name === '竜クマ魚',
+      JSON.stringify([maxHook.data, maxTooFast.status, maxReel.data]).slice(0, 300));
+
     // ---- オート釣り付与（運営付与制） ----
     const autoNonAdmin = await wFetch('/api/admin/panel/auto-grant', {
       method: 'POST', body: JSON.stringify({ playerId: ap.playerId, granted: true }),
@@ -1932,7 +1952,8 @@ try {
     await sleep(c.data.biteInMs + 450);
     const h = await act(p, 'hook');
     if (!h.data.hooked) return { cast: c, hook: h, reel: null };
-    await sleep(h.data.minReelMs + 250);
+    // レベル不足の満タン最短時間（約26秒）より十分短い時間で申告する
+    await sleep(3000);
     const r = await act(p, 'reel_result', { success: true });
     const cleanup = await act(p, 'reel_result', { success: false });
     return { cast: c, hook: h, reel: r, cleanup };
@@ -2462,6 +2483,289 @@ try {
   check('health人数', health2.players === 1, JSON.stringify(health2));
 
   subA.close(); subB.close();
+
+  // ---- 天候・クエスト・鑑定・贈り物・保存ロック・住人・深海 ----
+  const FEAT_PORT = PORT + 5;
+  const FEAT_BASE = `http://127.0.0.1:${FEAT_PORT}`;
+  const featServer = spawn('node', ['server.js'], {
+    cwd: root,
+    env: {
+      ...guestEnv, PORT: String(FEAT_PORT),
+      DISCORD_CLIENT_ID: '123456789012345678',
+      DISCORD_CLIENT_SECRET: 'dummy',
+      TURSO_DATABASE_URL: 'https://example.invalid',
+      TURSO_AUTH_TOKEN: 'dummy',
+      SESSION_SECRET: 'test-session-secret',
+      FISHING_WALLET_STORE: 'memory',
+      FISHING_WEATHER: 'rain',
+      FISHING_BITE_MIN_MS: '300', FISHING_BITE_MAX_MS: '400',
+      FISHING_BOAT_SPEED_MULT: '20',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    for (let i = 0; i < 50; i++) {
+      try {
+        const res = await fetch(FEAT_BASE + '/api/health');
+        if (res.ok) break;
+      } catch (_) {}
+      await sleep(100);
+    }
+    const featCookie = (id, name) => {
+      const payload = Buffer.from(JSON.stringify({
+        id, name, exp: Date.now() + 900000,
+      })).toString('base64url');
+      const sig = crypto.createHmac('sha256', 'test-session-secret')
+        .update(payload).digest().toString('base64url');
+      return `fishing_session=${payload}.${sig}`;
+    };
+    const ckA = featCookie('4444729501692698644', '機能テストA');
+    const ckB = featCookie('5555729501692698645', '機能テストB');
+    const fFetch = async (pathname, ck, opts = {}) => {
+      const res = await fetch(FEAT_BASE + pathname, {
+        ...opts,
+        headers: { 'Content-Type': 'application/json', Cookie: ck, ...(opts.headers || {}) },
+      });
+      return { status: res.status, data: await res.json().catch(() => ({})) };
+    };
+    const fPost = (pathname, ck, body) => fFetch(pathname, ck, {
+      method: 'POST', body: JSON.stringify(body || {}),
+    });
+
+    const featWorld = (await (await fetch(FEAT_BASE + '/api/world')).json());
+    check('天候が配信される（雨固定・Luck+15）',
+      featWorld.weather && featWorld.weather.id === 'rain'
+      && featWorld.weather.luck === 15, JSON.stringify(featWorld.weather));
+    check('住人NPCが全島にいる（依頼受注先含む）',
+      Array.isArray(featWorld.npcs) && featWorld.npcs.length >= 10
+      && featWorld.npcs.every((n) => n.name && n.lines && n.lines.length)
+      && featWorld.npcs.some((n) => n.quest),
+      JSON.stringify(featWorld.npcs && featWorld.npcs.length));
+    check('深海（ブイ・深海魚6種）が配信される',
+      featWorld.abyss && featWorld.abyss.buoy
+      && featWorld.abyss.fish.length === 6
+      && featWorld.abyss.fish.some((f) => f.rarity === 'シークレット'),
+      JSON.stringify(featWorld.abyss && featWorld.abyss.buoy));
+    const featPage = await (await fetch(FEAT_BASE + '/')).text();
+    check('天候・クエスト・鑑定・贈り物・保存・深海・住人のUIが配信される',
+      featPage.includes('weatherAt') && featPage.includes('rainPoints')
+      && featPage.includes('questtracker') && featPage.includes('renderShopQuest')
+      && featPage.includes('appraiseFish') && featPage.includes('openGiftSend')
+      && featPage.includes('toggleFishLock') && featPage.includes('buildAbyssZone')
+      && featPage.includes('buildNpcs') && featPage.includes('受け取り箱'));
+
+    const legacyBag = Array.from({ length: 40 }, () => (
+      { name: 'アジ', price: 320, size: 20 }));
+    const featInitA = await fPost('/api/wallet/init', ckA,
+      { legacyCoins: 5000, legacyBag });
+    check('機能テスト用バッグ初期化（40匹）',
+      featInitA.data.ok && featInitA.data.bag.length === 40,
+      JSON.stringify(featInitA.data).slice(0, 200));
+    await fPost('/api/wallet/init', ckB, { legacyCoins: 100, legacyBag: [] });
+    const featJoin = await fPost('/api/join', ckA, { name: '機能テストA' });
+    check('機能テスト入室', featJoin.data.ok === true, JSON.stringify(featJoin.data).slice(0, 200));
+    const featAct = (type, extra = {}) => fPost('/api/action', ckA, {
+      playerId: featJoin.data.playerId, token: featJoin.data.token, type, ...extra,
+    });
+
+    // クエスト: 売却クエストが出るまで受注/放棄を繰り返す
+    let sellQuest = null;
+    for (let i = 0; i < 30 && !sellQuest; i++) {
+      const acc = await fPost('/api/quests/accept', ckA, { giver: '商人まる' });
+      if (!acc.data.ok) break;
+      if (acc.data.quest.type === 'sell') sellQuest = acc.data.quest;
+      else await fPost('/api/quests/abandon', ckA, { questId: acc.data.quest.id });
+    }
+    check('クエスト受注（売却クエスト生成）', !!sellQuest,
+      JSON.stringify(sellQuest));
+    const claimEarly = await fPost('/api/quests/claim', ckA,
+      { questId: sellQuest.id });
+    check('未達成クエストの報告は409', claimEarly.status === 409,
+      JSON.stringify(claimEarly.data));
+
+    // 保存ロック: 1匹ロックして全て売る→残る
+    const walletA1 = await fFetch('/api/wallet', ckA);
+    const lockId = walletA1.data.bag[0].id;
+    const lockRes = await fPost('/api/wallet/lock', ckA,
+      { fishId: lockId, locked: true });
+    check('魚を保存（ロック）できる',
+      lockRes.data.ok && lockRes.data.locked === true
+      && lockRes.data.bag.find((f) => f.id === lockId).locked === true);
+    const sellLocked = await fPost('/api/wallet/sell', ckA,
+      { fishIds: [lockId] });
+    check('保存中の魚の個別売却は409', sellLocked.status === 409,
+      JSON.stringify(sellLocked.data));
+    const appraiseLocked = await fPost('/api/wallet/appraise', ckA,
+      { fishId: lockId });
+    check('保存中の魚の鑑定は409', appraiseLocked.status === 409);
+    const giftLocked = await fPost('/api/gifts/send', ckA,
+      { fishId: lockId, toId: '5555729501692698645', message: 'x' });
+    check('保存中の魚の贈り物は409', giftLocked.status === 409);
+    const holdLocked = await featAct('hold_fish', { fishId: lockId });
+    check('保存中の魚は手に持てない', holdLocked.status === 409,
+      JSON.stringify(holdLocked.data));
+    const sellAllFeat = await fPost('/api/wallet/sell', ckA, { all: true });
+    check('全て売るでも保存中の魚は売られない',
+      sellAllFeat.data.ok && sellAllFeat.data.soldCount === 39
+      && sellAllFeat.data.bag.length === 1
+      && sellAllFeat.data.bag[0].id === lockId,
+      JSON.stringify(sellAllFeat.data).slice(0, 300));
+
+    // クエスト達成→報告→報酬
+    const questsAfterSell = await fFetch('/api/quests', ckA);
+    const doneQuest = questsAfterSell.data.quests.find((q) => q.id === sellQuest.id);
+    check('売却でクエスト進捗が進み達成になる',
+      !!doneQuest && doneQuest.done === true, JSON.stringify(doneQuest));
+    const balBeforeClaim = sellAllFeat.data.balance;
+    const claimRes = await fPost('/api/quests/claim', ckA,
+      { questId: sellQuest.id });
+    check('クエスト報告で報酬コイン＋XP',
+      claimRes.data.ok && claimRes.data.rewardCoins === sellQuest.rewardCoins
+      && claimRes.data.rewardXp === sellQuest.rewardXp
+      && claimRes.data.balance === balBeforeClaim + sellQuest.rewardCoins,
+      JSON.stringify(claimRes.data).slice(0, 300));
+    const claimAgain = await fPost('/api/quests/claim', ckA,
+      { questId: sellQuest.id });
+    check('クエスト報酬の二重受け取りは不可', claimAgain.status === 404);
+    // 同時3つ上限
+    for (let i = 0; i < 3; i++) {
+      await fPost('/api/quests/accept', ckA, { giver: '釣り人げん' });
+    }
+    const accept4th = await fPost('/api/quests/accept', ckA, { giver: '商人まる' });
+    check('クエストは同時に3つまで', accept4th.status === 409,
+      JSON.stringify(accept4th.data));
+    const questsList = await fFetch('/api/quests', ckA);
+    for (const q of questsList.data.quests) {
+      await fPost('/api/quests/abandon', ckA, { questId: q.id });
+    }
+    const questsEmpty = await fFetch('/api/quests', ckA);
+    check('クエスト放棄で空になる', questsEmpty.data.quests.length === 0);
+
+    // 鑑定: ロック解除→鑑定料が引かれる
+    await fPost('/api/wallet/lock', ckA, { fishId: lockId, locked: false });
+    const balBeforeAppraise = (await fFetch('/api/wallet', ckA)).data.balance;
+    const appraiseRes = await fPost('/api/wallet/appraise', ckA,
+      { fishId: lockId, txId: 'appraise:test-1' });
+    check('鑑定で料金が引かれ結果が返る',
+      appraiseRes.data.ok && appraiseRes.data.fee >= 10
+      && appraiseRes.data.balance === balBeforeAppraise - appraiseRes.data.fee
+      && typeof appraiseRes.data.changed === 'boolean',
+      JSON.stringify(appraiseRes.data).slice(0, 300));
+    const appraiseDup = await fPost('/api/wallet/appraise', ckA,
+      { fishId: lockId, txId: 'appraise:test-1' });
+    check('鑑定の二重実行は冪等', appraiseDup.data.duplicate === true
+      && appraiseDup.data.balance === appraiseRes.data.balance);
+
+    // 贈り物: 検索→送信→相手の受け取り箱→受け取り
+    const searchRes = await fFetch(
+      '/api/gifts/search?q=' + encodeURIComponent('機能テストB'), ckA);
+    check('送り先をDiscord名で検索できる',
+      searchRes.data.ok && searchRes.data.accounts.length === 1
+      && searchRes.data.accounts[0].id === '5555729501692698645',
+      JSON.stringify(searchRes.data));
+    const giftSendRes = await fPost('/api/gifts/send', ckA, {
+      fishId: lockId, toId: '5555729501692698645', message: 'テストの手紙',
+    });
+    check('魚を手紙付きで送れる（自分のバッグから消える）',
+      giftSendRes.data.ok && giftSendRes.data.bag.length === 0,
+      JSON.stringify(giftSendRes.data).slice(0, 250));
+    const giftsB = await fFetch('/api/gifts', ckB);
+    check('相手の受け取り箱に届く（手紙付き）',
+      giftsB.data.gifts.length === 1
+      && giftsB.data.gifts[0].message === 'テストの手紙'
+      && giftsB.data.gifts[0].fromName === '機能テストA',
+      JSON.stringify(giftsB.data).slice(0, 300));
+    const giftClaimRes = await fPost('/api/gifts/claim', ckB,
+      { giftId: giftsB.data.gifts[0].id });
+    check('受け取り箱から魚を受け取れる',
+      giftClaimRes.data.ok && giftClaimRes.data.bag.length === 1
+      && giftClaimRes.data.gifts.length === 0,
+      JSON.stringify(giftClaimRes.data).slice(0, 300));
+    const giftClaimAgain = await fPost('/api/gifts/claim', ckB,
+      { giftId: giftsB.data.gifts[0].id });
+    check('贈り物の二重受け取りは不可', giftClaimAgain.status === 404);
+
+    // 深海: 船でブイへ→潜る→深海魚を釣る→浮上
+    const diveNoBoat = await featAct('dive_abyss');
+    check('船なしでは深海へ潜れない', diveNoBoat.status === 409);
+    // 船着き場（桟橋東端）まで歩く
+    let walkCur = { x: featJoin.data.x, z: featJoin.data.z };
+    for (let i = 0; i < 60
+        && Math.hypot(13.5 - walkCur.x, 1.5 - walkCur.z) > 0.6; i++) {
+      const dx = 13.5 - walkCur.x, dz = 1.5 - walkCur.z;
+      const d = Math.hypot(dx, dz);
+      const step = Math.min(1.4, d);
+      const mv = await featAct('move', {
+        x: walkCur.x + dx / d * step, z: walkCur.z + dz / d * step,
+        rotY: Math.atan2(-dx, -dz), moving: true,
+      });
+      if (mv.data.ok && Number.isFinite(mv.data.x)) {
+        walkCur = { x: mv.data.x, z: mv.data.z };
+      }
+      await sleep(220);
+    }
+    await sleep(1100);
+    const featLaunch = await featAct('boat_launch', { boatId: 'jet' });
+    check('深海テスト用に出船', featLaunch.data.ok === true,
+      JSON.stringify(featLaunch.data).slice(0, 200));
+    let boatCur = { x: featLaunch.data.x, z: featLaunch.data.z };
+    for (const pt of [{ x: 60, z: -14 }, { x: 170, z: -14 }, { x: 170, z: 190 }]) {
+      for (let i = 0; i < 80 && Math.hypot(pt.x - boatCur.x, pt.z - boatCur.z) > 0.5; i++) {
+        const dx = pt.x - boatCur.x, dz = pt.z - boatCur.z;
+        const d = Math.hypot(dx, dz);
+        const step = Math.min(11, d);
+        const mv = await featAct('boat_move', {
+          x: boatCur.x + dx / d * step, z: boatCur.z + dz / d * step,
+          rotY: Math.atan2(-dx, -dz), moving: true,
+        });
+        if (mv.data.dropped) { await sleep(60); i--; continue; }
+        if (!mv.data.ok) break;
+        boatCur = { x: mv.data.x, z: mv.data.z };
+        await sleep(60);
+      }
+    }
+    check('潜水ブイまで航行できる',
+      Math.hypot(boatCur.x - 170, boatCur.z - 190) <= 6,
+      JSON.stringify(boatCur));
+    await sleep(1100);
+    const diveRes = await featAct('dive_abyss');
+    check('潜水ブイから深海へ潜れる',
+      diveRes.data.ok && diveRes.data.abyss === true
+      && Math.abs(diveRes.data.x - 220) < 3 && diveRes.data.z === 410,
+      JSON.stringify(diveRes.data));
+    // 足場の南縁へ移動して南へ投げる
+    for (const z of [411.4, 412.8, 414.2, 415.6, 416.6]) {
+      await featAct('move', { x: 220, z, rotY: Math.PI, moving: true });
+      await sleep(260);
+    }
+    await featAct('move', { x: 220, z: 416.6, rotY: Math.PI, moving: false });
+    await featAct('profile', { level: 30 });
+    const abyssCast = await featAct('cast', {
+      rodId: 'admin', baitId: null, power: 100, rotY: Math.PI,
+    });
+    check('深海でキャストできる（天候効果なし）',
+      abyssCast.data.ok && abyssCast.data.island === '__abyss'
+      && abyssCast.data.water === 'abyss',
+      JSON.stringify(abyssCast.data));
+    await sleep(700);
+    const abyssHook = await featAct('hook');
+    check('深海でフッキングできる', abyssHook.data.hooked === true,
+      JSON.stringify(abyssHook.data));
+    await sleep(7200);
+    const abyssReel = await featAct('reel_result', { success: true });
+    const abyssFishNames = featWorld.abyss.fish.map((f) => f.name);
+    check('深海魚が釣れる',
+      abyssReel.data.caught === true
+      && abyssFishNames.includes(abyssReel.data.fish.name),
+      JSON.stringify(abyssReel.data).slice(0, 300));
+    await sleep(1100);
+    const surfaceRes = await featAct('surface', { boatId: 'jet' });
+    check('深海から潜水ブイへ浮上できる',
+      surfaceRes.data.ok && Math.hypot(surfaceRes.data.x - 170, surfaceRes.data.z - 190) < 8,
+      JSON.stringify(surfaceRes.data));
+  } finally {
+    featServer.kill();
+  }
 
   // ---- 幽霊プレイヤーの掃除（短いタイムアウトの別サーバー） ----
   // タブを閉じた（SSE切断＋heartbeat停止）／半開き接続（SSEは開いたまま
