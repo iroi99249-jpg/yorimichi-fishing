@@ -126,12 +126,34 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     width: min(230px, 56vw); padding: 7px 10px 8px; border-radius: 8px;
     background: rgba(10,14,20,0.45); color: #fff;
     text-shadow: 0 1px 4px rgba(0,0,0,.8);
+    pointer-events: auto;
   }
   #objective .objhead {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
     font-size: 14px; font-weight: 900; padding-bottom: 4px; margin-bottom: 5px;
     border-bottom: 2px solid rgba(255,255,255,0.85);
   }
+  #objtoggle {
+    flex: 0 0 auto; width: 26px; height: 26px; padding: 0; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.4); border-radius: 999px;
+    background: rgba(255,255,255,0.12); color: #fff;
+    font-family: inherit; font-size: 15px; font-weight: 900; line-height: 1;
+  }
+  #objtoggle:active { transform: scale(0.92); }
   #objective .objbody { font-size: 13px; font-weight: 800; line-height: 1.5; }
+  /* 目標を隠した状態：バッグ匹数「n/40」だけ小さく出す。タップで再表示 */
+  #objmini {
+    display: none; cursor: pointer; font-family: inherit;
+    border: none; background: none; color: #fff; padding: 2px 2px;
+    font-size: 14px; font-weight: 900; line-height: 1.3;
+    text-shadow: 0 1px 4px rgba(0,0,0,.8); white-space: nowrap;
+  }
+  #objective.collapsed { width: auto; padding: 4px 10px; border-radius: 999px; }
+  #objective.collapsed .objhead,
+  #objective.collapsed .objbody,
+  #objective.collapsed #cloudstatus,
+  #objective.collapsed #coinstatus { display: none; }
+  #objective.collapsed #objmini { display: block; }
   #chatlog { max-height: 72px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; margin-bottom: 5px; }
   #chatlog .msg { font-size: 12.5px; line-height: 1.35; word-break: break-all; }
   #chatlog .msg b { margin-right: 5px; }
@@ -414,7 +436,11 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     .bookcard .fishicon { flex-basis: 44px; width: 44px; height: 44px; font-size: 25px; }
     .bookcard .name { font-size: 13.5px; }
   }
-  .closebtn { margin-top: 14px; }
+  /* 閉じるボタンはパネル下部に常時固定（スクロールしてもずっと押せる） */
+  .panel .closebtn {
+    position: sticky; bottom: 10px; z-index: 6; margin-top: 14px;
+    box-shadow: 0 6px 20px rgba(85,214,245,0.4), 0 10px 28px rgba(0,0,0,0.55);
+  }
   #loaderror { color: #FFB3C1; font-weight: 700; }
   /* 音設定パネル */
   .setrow { text-align: left; margin: 14px 0; }
@@ -564,6 +590,21 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     max-width: 92vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   #givebtn.show { display: block; }
+  /* 管理者Fly中の上昇／下降ボタン（スマホ用。PCはSpace/Cでも可） */
+  .flybtn {
+    position: fixed; right: calc(14px + env(safe-area-inset-right)); z-index: 24;
+    display: none; cursor: pointer; font-family: inherit;
+    width: 58px; height: 58px; border-radius: 50%;
+    background: rgba(10,14,20,0.72); color: #fff;
+    border: 2px solid rgba(85,214,245,0.8);
+    font-size: 22px; font-weight: 900; line-height: 1;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .flybtn.show { display: block; }
+  .flybtn:active { background: #55D6F5; color: #0b2b38; }
+  #flyupbtn { bottom: calc(212px + env(safe-area-inset-bottom)); }
+  #flydownbtn { bottom: calc(142px + env(safe-area-inset-bottom)); }
   @media (pointer: coarse) {
     #talkbtn { left: auto; right: calc(14px + env(safe-area-inset-right)); transform: none;
       bottom: calc(264px + env(safe-area-inset-bottom)); }
@@ -775,10 +816,11 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     </div>
   </div>
   <div id="objective">
-    <div class="objhead">目標</div>
+    <div class="objhead"><span>目標</span><button id="objtoggle" title="目標を隠す（バッグ匹数だけ表示）" aria-label="目標を隠す">－</button></div>
     <div class="objbody" id="objbody">水辺で魚を釣ろう（海・ため池）</div>
     <div id="cloudstatus"></div>
     <div id="coinstatus"></div>
+    <button id="objmini" title="目標を表示する" aria-label="目標を表示する">🎒 0/40</button>
   </div>
 </div>
 
@@ -817,6 +859,8 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 <button id="deepbtn">🌀 潜る</button>
 <button id="altarbtn">✨ 祭壇</button>
 <button id="givebtn">🎁 あげる</button>
+<button class="flybtn" id="flyupbtn" title="上昇（Space）" aria-label="上昇">⬆</button>
+<button class="flybtn" id="flydownbtn" title="下降（C）" aria-label="下降">⬇</button>
 <div id="levelup" class="glass"></div>
 
 <div id="result" class="glass">
@@ -925,8 +969,8 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     3. 「！」が出たらすぐ合わせる（早すぎ・遅すぎは逃げられる）<br>
     4. <b>リールバー</b>：長押しで白バーが右、離すと左。魚アイコンに重ね続けると進捗が溜まり、外れると減る</p>
     <p>釣った魚はバッグ（40匹まで）に入る。バッグの魚は<b>手に持つ</b>ことができ、手に持った状態で他のプレイヤーに近づくと「あげる」ボタンが出て、その魚を相手のバッグへ渡せるよ（相手のバッグが満杯だと渡せない。もらった魚は図鑑にも記録される）。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
-    <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から船を出して<b>自分で操縦</b>できる。PCはW/S（前進・後退）とA/D（旋回）、矢印キーでもOK。スマホは左下スティック（上が前進、左右で旋回）。安い船は遅く、高い船は速い。島の陸地には乗り上げられないので、島の近くまで寄せれば、船着き場じゃなくても海岸のどこからでも「降りる」ボタンで下船できるよ。島に柵は無く、海岸の砂地を歩いて一周できる（崖は滑り降りられるけど登れない場所もあるよ）。操縦中はコンパスに島のアイコンが出るよ。<b>他の人の船に同乗</b>もできる（船が近くに来たら海岸などどこでも「○○の船に乗る」。運転手＋3人まで）。船の上では釣りと買い物はできない。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜、雪原島Lv15〜、桜島Lv18〜、きのこ島Lv22〜、雷島Lv26〜、竜島Lv30〜）。レベルが足りない島でも投げることはできるけど、リールゲージが全く増えずすぐ減って釣り上げられないよ（移動と商人の利用はできる）。新しい島や魚がプレイ中に追加されることもある。</p>
-    <p>桟橋と後ろの大きな島（丘やため池があるよ）を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りは水がある場所ならどこでもできるよ（海でも南西のため池でも。池では淡水魚が釣れる）。急な斜面は登れないけど、滑り降りたり斜面沿いに歩いたりはできるよ。池の中には入れない。ハマって動けなくなったら、右上の⚙設定から「広場に戻る」で今いる島の広場へ戻れるよ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。</p>
+    <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から船を出して<b>自分で操縦</b>できる。PCはW/S（前進・後退）とA/D（旋回）、矢印キーでもOK。スマホは左下スティック（上が前進、左右で旋回）。安い船は遅く、高い船は速い。島の陸地には乗り上げられないので、島の近くまで寄せれば、船着き場じゃなくても海岸のどこからでも「降りる」ボタンで下船できるよ。島に柵は無く、海岸の砂地を歩いて一周できる（崖は滑り降りられるけど登れない場所もあるよ）。操縦中はコンパスに島のアイコンが出るよ。<b>他の人の船に同乗</b>もできる（船が近くに来たら海岸などどこでも「○○の船に乗る」。運転手＋3人まで）。船の上では釣りと買い物はできない。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜、雪原島Lv15〜、桜島Lv18〜、きのこ島Lv22〜、雷島Lv26〜、竜島Lv30〜）。レベルが足りない島でも投げることはできるけど、リールゲージは魚に重ねている間ほんの少しだけ進み、外れるとすぐ減るよ（満タンは極めて難しい）（移動と商人の利用はできる）。新しい島や魚がプレイ中に追加されることもある。</p>
+    <p>桟橋と後ろの大きな島（丘やため池があるよ）を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りは水がある場所ならどこでもできるよ（海でも南西のため池でも。池では淡水魚が釣れる）。急な斜面は登れないけど、滑り降りたり斜面沿いに歩いたりはできるよ。池の中には入れない。ハマって動けなくなったら、右上の⚙設定から「広場に戻る」で今いる島の広場へ戻れるよ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。左の「目標」は<b>－ボタン</b>で隠せて、バッグ匹数（n/40）だけの表示になるよ（タップで戻る）。</p>
     <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。BGMと効果音の音量は右上の⚙から調整でき、島ごとにBGMの雰囲気が変わるよ。右上の🔊は全体ミュート。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
     <button class="bigbtn closebtn" data-close="helpoverlay">閉じる</button>
@@ -1019,6 +1063,29 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
       <button class="shopbtn" id="admincoinsbtn">反映する</button>
     </div>
     <p class="adminnote">コインは台帳経由でDiscordコインへ同期されるよ。マイナスで減らすこともできる。</p>
+    <div class="sectiontitle">✨ エンチャント石<span class="note" id="adminstonesnow"></span></div>
+    <div class="adminrow">
+      <label for="adminstones">個数</label>
+      <input class="admininput adminnum" id="adminstones" type="number" min="1" max="999" step="1" value="1">
+      <button class="shopbtn ghost" data-adminstones="1">+1</button>
+      <button class="shopbtn ghost" data-adminstones="10">+10</button>
+      <button class="shopbtn" id="adminstonesbtn">付与する</button>
+    </div>
+    <div class="sectiontitle">🕊 Fly・TP<span class="note">Flyは姿が見えたまま飛べる（PC：WASD＋Space上昇/C下降、スマホ：スティック＋⬆⬇ボタン）。TPは島の広場か、他の人の近くへ移動</span></div>
+    <div class="adminrow">
+      <button class="shopbtn" id="adminflybtn">🕊 Fly ON</button>
+      <span class="statchip" id="adminflynow">Fly：OFF</span>
+    </div>
+    <div class="adminrow">
+      <label for="admintpisland">島へTP</label>
+      <select class="admininput" id="admintpisland" aria-label="TP先の島"></select>
+      <button class="shopbtn" id="admintpislandbtn">TPする</button>
+    </div>
+    <div class="adminrow">
+      <label for="admintpplayer">人へTP</label>
+      <select class="admininput" id="admintpplayer" aria-label="TP先のプレイヤー"></select>
+      <button class="shopbtn" id="admintpplayerbtn">TPする</button>
+    </div>
     <button class="bigbtn closebtn" data-close="adminoverlay">閉じる</button>
   </div>
 </div>
@@ -3263,6 +3330,7 @@ function createAvatar(player) {
     enchantLevel: player.enchantLevel || 0,
     holding: player.holding || null, heldGroup: null, heldKey: null,
     boatId: player.boatId || null, boat: player.boat || null, riding: player.riding || null,
+    flying: !!player.flying, flyY: player.flyY || 0, targetFlyY: player.flyY || 0,
     boatGroup: null, boatShownId: null,
   };
   setAvatarHolding(avatarObj, player.holding || null);
@@ -3613,11 +3681,16 @@ let moveInFlight = false;
 const keys = new Set();
 const joy = { active: false, id: null, x: 0, y: 0, mag: 0 };
 let lastSentRotY = 0;
+let lastSentFlyY = 0;
 // ---- PC: シフトロック＋右ドラッグ視点（Pointer Lock） ----
 // Shift短押し=シフトロックON/OFF、Shift長押し=走る（両立）。
 let shiftLock = false;
 // 管理者専用スペクテーター（Vキー。サーバーが管理者判定する）
 let spectator = false;
+// 管理者Fly（管理パネル。姿が見えたまま飛ぶ。判定の正本はサーバー）
+let flying = false;
+let myFlyY = 0; // 地形からの浮上高さ
+const flyBtnHeld = { up: false, down: false };
 let specPos = { x: 0, y: 8, z: 20 };
 let specYaw = 0, specPitch = -0.4, specSpeed = 14;
 let spectatorBusy = false;
@@ -3679,9 +3752,19 @@ function setShiftLock(on) {
   }
   updateCrosshair();
 }
+function syncFlyButtons() {
+  const show = flying && joined && !spectator;
+  $('flyupbtn').classList.toggle('show', show);
+  $('flydownbtn').classList.toggle('show', show);
+  if (!show) { flyBtnHeld.up = false; flyBtnHeld.down = false; }
+}
 async function toggleSpectator() {
   if (!joined || spectatorBusy || !me || !me.isAdmin) return;
   if (anyOverlayOpen()) return;
+  if (!spectator && flying) {
+    setHint('Fly中はスペクテーターになれない（先にFlyをOFFにしてね）');
+    return;
+  }
   if (!spectator && (myState !== 'idle' || onBoat() || charging)) {
     setHint('釣り・船の上ではスペクテーターになれない');
     return;
@@ -3723,7 +3806,7 @@ function myAv2BobberDir() {
   return Math.atan2(-(av.bobberTarget.x - myPos.x), -(av.bobberTarget.z - myPos.z));
 }
 function canCastHere() {
-  if (spectator) return false;
+  if (spectator || flying) return false;
   if (onBoat()) return false;
   if (inDeepZone(myPos.x, myPos.z)) return false; // 水中では釣れない
   if (!islandAt(myPos.x, myPos.z)) return false;
@@ -3742,7 +3825,7 @@ function castLevelBlock() {
   return save.level < hit.island.requiredLevel ? hit.island : null;
 }
 function nearDockIsland() {
-  if (!joined || spectator || onBoat() || myState !== 'idle') return null;
+  if (!joined || spectator || flying || onBoat() || myState !== 'idle') return null;
   for (const isl of ISLANDS) {
     const d = dockPos(isl);
     if (Math.hypot(myPos.x - d.x, myPos.z - d.z) <= 4.2) return isl;
@@ -3894,6 +3977,9 @@ async function join(name) {
   kickedOut = false;
   syncAdminBtn();
   spectator = false;
+  flying = false;
+  myFlyY = 0;
+  syncFlyButtons();
   $('spectatorbanner').classList.remove('show');
   connectEvents();
   clearInterval(heartbeatTimer);
@@ -3920,6 +4006,9 @@ function handleKicked(message) {
   keys.clear();
   myMoving = myRunning = false;
   spectator = false;
+  flying = false;
+  myFlyY = 0;
+  syncFlyButtons();
   $('spectatorbanner').classList.remove('show');
   if (shiftLock) setShiftLock(false);
   for (const av of [...avatars.values()]) removeAvatar(av);
@@ -3976,6 +4065,8 @@ function connectEvents() {
       if (d.boatId !== undefined) av.boatId = d.boatId;
       if (d.boat !== undefined) av.boat = d.boat;
       if (d.riding !== undefined) av.riding = d.riding;
+      if (d.flying !== undefined) av.flying = !!d.flying;
+      if (Number.isFinite(d.flyY)) av.targetFlyY = d.flyY;
       updateAvatarProfile(av, d.rodId, d.level, d.enchantLevel);
     }
   });
@@ -4054,6 +4145,8 @@ function connectEvents() {
     if (p.boatId !== undefined) av.boatId = p.boatId;
     if (p.boat !== undefined) av.boat = p.boat;
     if (p.riding !== undefined) av.riding = p.riding;
+    if (p.flying !== undefined) av.flying = !!p.flying;
+    if (Number.isFinite(p.flyY)) av.targetFlyY = p.flyY;
     if (p.holding !== undefined) {
       av.holding = p.holding;
       setAvatarHolding(av, p.holding);
@@ -4166,6 +4259,8 @@ function upsertPlayer(p) {
   if (p.boatId !== undefined) av.boatId = p.boatId;
   if (p.boat !== undefined) av.boat = p.boat;
   if (p.riding !== undefined) av.riding = p.riding;
+  if (p.flying !== undefined) av.flying = !!p.flying;
+  if (Number.isFinite(p.flyY)) { av.flyY = p.flyY; av.targetFlyY = p.flyY; }
   if (p.holding !== undefined) {
     av.holding = p.holding;
     setAvatarHolding(av, p.holding);
@@ -4218,8 +4313,8 @@ function startCharge() {
   }
   const blocked = castLevelBlock();
   if (blocked) {
-    // レベル不足でも投げられるが、ゲージが増えず実質釣れない
-    setHint(`⚠ ${blocked.name}はLv${blocked.requiredLevel}〜（今Lv${save.level}）。レベルが足りないと釣り上げられないよ`);
+    // レベル不足でも投げられるが、ゲージはほんの少ししか進まない
+    setHint(`⚠ ${blocked.name}はLv${blocked.requiredLevel}〜（今Lv${save.level}）。レベル不足だとゲージがほんの少ししか進まないよ`);
   }
   charging = { startedAt: performance.now() };
   $('powerwrap').classList.add('show');
@@ -4258,7 +4353,7 @@ enchant: enchantOf(save.rodId), // {id,tier} or null（サーバーがカタロ�
   }
   myHolding = null; // 釣り始めると手に持つのをやめる
   if (data.underLevel) {
-    setHint(`⚠ レベルが足りない…ゲージが増えない（Lv${data.requiredLevel}〜／今Lv${data.level}）`);
+    setHint(`⚠ レベルが足りない…ゲージがほんの少ししか進まない（Lv${data.requiredLevel}〜／今Lv${data.level}）`);
   }
    const baitSaveChance = enchantEffectsOf(save.rodId).baitSave || 0;
 if (baitId && Math.random() >= baitSaveChance) { // 餌を1個消費（節約エンチャントで免除あり）
@@ -4339,10 +4434,10 @@ fishSpeedMult: data.fishSpeedMult || 1, fatigueSec: data.fatigueSec || 0,
 reel.progress = Math.min(95, 35 + (data.startProgress || 0));
     $('reelwrap').classList.add('show');
     $('heavywarn').textContent = reel.underLevel
-      ? '⚠ レベルが足りない…ゲージが増えない'
+      ? '⚠ レベルが足りない…ゲージはほんの少しだけ進む'
       : reel.heavy ? '⚠ 重い！竿の耐荷重オーバー' : '';
     setHint(reel.underLevel
-      ? '⚠ レベルが足りないと釣り上げられない…'
+      ? '⚠ 重ね続けるとほんの少しだけ進むよ…'
       : '長押し→白バー右、離す→左。魚🐟に重ねて！');
     updateActionBtn();
   } else {
@@ -4461,8 +4556,11 @@ function updateChips() {
    $('hotrodname').textContent = (ROD_SHORT[save.rodId] || rodById(save.rodId).name)
 + (enchantOf(save.rodId)? ' ✨': '');
   $('hotbagname').textContent = bagNow().length ? `バッグ ${bagNow().length}` : 'バッグ';
+  $('objmini').textContent = `🎒 ${bagNow().length}/${BAG_MAX}`;
   const isl = currentIsland();
-  if (myBoat) {
+  if (flying) {
+    $('objbody').textContent = '🕊 Fly中（Space/C・⬆⬇で上昇／下降）';
+  } else if (myBoat) {
     $('objbody').textContent = '⛵ 船を操縦中（コンパスの島アイコンが目印）';
   } else if (myRiding) {
     $('objbody').textContent = '⛵ 船に同乗中（島の近くで降りられる）';
@@ -4473,7 +4571,7 @@ function updateChips() {
   } else if (false) {
     $('objbody').textContent = '🫧 水中を探索中…';
   } else if (save.level < isl.requiredLevel) {
-    $('objbody').textContent = `${isl.name}はLv${isl.requiredLevel}〜。レベル不足だと釣り上げられないよ（今Lv${save.level}）`;
+    $('objbody').textContent = `${isl.name}はLv${isl.requiredLevel}〜。レベル不足だとゲージがほんの少ししか進まないよ（今Lv${save.level}）`;
   } else if (!save.ownedBoats.length && coinsNow() >= BOATS[0].price) {
     $('objbody').textContent = `船を買って別の島へ行こう（${isl.merchant}）`;
   } else if (isl.id !== 'home') {
@@ -4502,10 +4600,11 @@ function updateActionBtn() {
   const btn = $('actionbtn');
   btn.classList.remove('bite', 'reeling');
   lastCanCast = canCastHere();
-  // レベル不足でもボタンは有効（投げられるがゲージが増えない）
+  // レベル不足でもボタンは有効（投げられるがゲージはほんの少ししか進まない）
   btn.disabled = onBoat()
     || (joined && myState === 'idle' && !lastCanCast && !charging);
-  if (myBoat) btn.textContent = '⛵ 操縦中（W/S前後・A/D旋回）';
+  if (flying) btn.textContent = '🕊 Fly中（管理パネルでOFF）';
+  else if (myBoat) btn.textContent = '⛵ 操縦中（W/S前後・A/D旋回）';
   else if (myRiding) btn.textContent = '⛵ 同乗中';
   else if (charging) btn.textContent = '離して投げる！';
   else if (myState === 'idle') btn.textContent = lastCanCast ? '🎣 長押しで投げる' : '水辺へ行こう';
@@ -4668,6 +4767,43 @@ function syncAdminTexts() {
   $('adminpending').textContent = adminPendingNext
     ? `次に釣れる魚の固定：${adminPendingNext.variant !== 'なし' ? adminPendingNext.variant + 'の' : ''}${adminPendingNext.name}（${adminPendingNext.size}cm）— 次のキャストで釣れるよ`
     : '次に釣れる魚の固定：なし';
+  $('adminstonesnow').textContent = `今 ✨ ×${save.stones}`;
+  $('adminflynow').textContent = flying ? 'Fly：ON' : 'Fly：OFF';
+  $('adminflybtn').textContent = flying ? '🕊 Fly OFF（着地）' : '🕊 Fly ON';
+}
+// TP先リスト（島＝全島、プレイヤー＝今いる他の人）を開くたびに作り直す
+function renderAdminTpLists() {
+  const islandSel = $('admintpisland');
+  const prevIsland = islandSel.value;
+  islandSel.innerHTML = '';
+  for (const isl of ISLANDS) {
+    const opt = document.createElement('option');
+    opt.value = isl.id;
+    opt.textContent = `${isl.icon} ${isl.name}（Lv${isl.requiredLevel}〜）`;
+    islandSel.appendChild(opt);
+  }
+  if (prevIsland && [...islandSel.options].some((o) => o.value === prevIsland)) {
+    islandSel.value = prevIsland;
+  }
+  const playerSel = $('admintpplayer');
+  const prevPlayer = playerSel.value;
+  playerSel.innerHTML = '';
+  const others = [...avatars.values()].filter((av) => !me || av.id !== me.playerId);
+  if (!others.length) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = '（他のプレイヤーがいない）';
+    playerSel.appendChild(opt);
+  }
+  for (const av of others) {
+    const opt = document.createElement('option');
+    opt.value = av.id;
+    opt.textContent = `${av.name}（Lv${av.level || 1}）`;
+    playerSel.appendChild(opt);
+  }
+  if (prevPlayer && [...playerSel.options].some((o) => o.value === prevPlayer)) {
+    playerSel.value = prevPlayer;
+  }
 }
 async function adminApi(pathname, body) {
   const res = await fetchWithTimeout(pathname, {
@@ -4696,6 +4832,7 @@ async function openAdminPanel() {
   $('adminlevel').value = save.level;
   $('adminxp').value = save.xp;
   renderAdminFish();
+  renderAdminTpLists();
   syncAdminTexts();
   $('adminoverlay').classList.remove('hidden');
   try {
@@ -4703,6 +4840,14 @@ async function openAdminPanel() {
     const data = await res.json().catch(() => null);
     if (res.ok && data && data.ok) {
       adminPendingNext = data.pendingNextFish || null;
+      if (typeof data.flying === 'boolean' && data.flying !== flying) {
+        flying = data.flying;
+        if (!flying) myFlyY = 0;
+        syncFlyButtons();
+        updateActionBtn();
+        updateChips();
+      }
+      renderAdminTpLists();
       syncAdminTexts();
     }
   } catch (_) { /* 固定状態が取れなくてもパネルは使える */ }
@@ -4788,6 +4933,78 @@ $('admincoinsbtn').addEventListener('click', async () => {
     sfx.buy();
   } catch (err) { adminMsg(err.message); }
 });
+document.querySelectorAll('[data-adminstones]').forEach((b) => {
+  b.addEventListener('click', () => { $('adminstones').value = b.dataset.adminstones; });
+});
+$('adminstonesbtn').addEventListener('click', async () => {
+  try {
+    const data = await adminApi('/api/admin/panel/stones', {
+      count: Number($('adminstones').value) || 0,
+    });
+    save.stones += data.granted;
+    persist(); // クラウドセーブにも反映される
+    syncAdminTexts();
+    adminMsg(`✨ エンチャント石 ×${data.granted} を付与したよ（所持 ×${save.stones}）`);
+    sfx.buy();
+  } catch (err) { adminMsg(err.message); }
+});
+// Fly ON/OFFとTPは入室中プレイヤーの操作なので /api/action 経由
+// （サーバーが管理者判定・位置検証・他者への配信を行う）
+function applyAdminMoveResult(data) {
+  if (Number.isFinite(data.x)) myPos = { x: data.x, z: data.z };
+  if (typeof data.flying === 'boolean') flying = data.flying;
+  myFlyY = flying && Number.isFinite(data.flyY) ? data.flyY : 0;
+  lastSentPos = { ...myPos };
+  myMoving = myRunning = false;
+  const av = me && avatars.get(me.playerId);
+  if (av) {
+    av.x = myPos.x; av.z = myPos.z;
+    av.targetX = myPos.x; av.targetZ = myPos.z;
+    av.flying = flying; av.flyY = myFlyY; av.targetFlyY = myFlyY;
+  }
+  if (camFocus) {
+    camFocus.set(myPos.x,
+      GROUND_Y + terrainHeightAt(myPos.x, myPos.z) + myFlyY + 1.7, myPos.z);
+  }
+  syncFlyButtons();
+  updateActionBtn();
+  updateChips();
+  syncAdminTexts();
+}
+$('adminflybtn').addEventListener('click', async () => {
+  const { status, data } = await action('fly', { on: !flying });
+  if (status !== 200 || !data.ok) {
+    adminMsg(data.error || 'Flyを切り替えられなかった');
+    return;
+  }
+  applyAdminMoveResult(data);
+  adminMsg(flying
+    ? '🕊 Fly ON。パネルを閉じて、WASD／スティックで移動、Space/C・⬆⬇で上昇／下降'
+    : '🕊 Fly OFF。地面に戻ったよ');
+  setHint(flying ? '🕊 Fly中：Space/C・⬆⬇で上昇／下降' : '地面に戻った');
+});
+async function adminTeleport(extra, label) {
+  const { status, data } = await action('teleport', extra);
+  if (status !== 200 || !data.ok) {
+    adminMsg(data.error || 'TPできなかった');
+    return;
+  }
+  applyAdminMoveResult(data);
+  renderAdminTpLists();
+  adminMsg(`🌀 ${label}へTPしたよ`);
+  setHint(`🌀 ${label}へTPした`);
+}
+$('admintpislandbtn').addEventListener('click', () => {
+  const isl = ISLANDS.find((i) => i.id === $('admintpisland').value);
+  if (!isl) { adminMsg('島を選んでね'); return; }
+  adminTeleport({ islandId: isl.id }, `${isl.icon} ${isl.name}`);
+});
+$('admintpplayerbtn').addEventListener('click', () => {
+  const playerId = $('admintpplayer').value;
+  const av = avatars.get(playerId);
+  if (!playerId || !av) { adminMsg('TP先のプレイヤーがいないよ'); return; }
+  adminTeleport({ targetPlayerId: playerId }, av.name);
+});
 
 // ---- 本家風HUD（コンパス・タブ・チャット開閉・ホットバー）の配線 ----
 function bindHud() {
@@ -4810,6 +5027,17 @@ function bindHud() {
   setChatOpen(!window.matchMedia('(pointer: coarse)').matches);
   $('chattoggle').addEventListener('click', () => setChatOpen(!chatOpen));
 
+  // 目標トラッカーの表示／非表示（隠すとバッグ匹数 n/40 だけになる）
+  const applyObjectiveHidden = (hidden) => {
+    $('objective').classList.toggle('collapsed', hidden);
+    try { localStorage.setItem('fishing-objective-hidden', hidden ? '1' : '0'); } catch (_) {}
+  };
+  let objectiveHidden = false;
+  try { objectiveHidden = localStorage.getItem('fishing-objective-hidden') === '1'; } catch (_) {}
+  applyObjectiveHidden(objectiveHidden);
+  $('objtoggle').addEventListener('click', () => applyObjectiveHidden(true));
+  $('objmini').addEventListener('click', () => applyObjectiveHidden(false));
+
   // ホットバー（餌スロットはバッグを開くだけ。装備変更はバッグから。お店は商人まるから）
   $('hotrod').addEventListener('click', openBag);
   $('hotbag').addEventListener('click', openBag);
@@ -4831,7 +5059,7 @@ function showStamp(id, stamp) {
 // ---- 入力 ----
 let pressHeld = false;
 function pressDown(source) {
-  if (!joined || spectator) return;
+  if (!joined || spectator || flying) return;
   if (myState === 'idle') startCharge();
   else if (myState === 'waiting') {
     if (source === 'space') doShake(); // SpaceはShake
@@ -4872,7 +5100,7 @@ function bindInput() {
     if (e.code === 'KeyV' && !e.repeat) { toggleSpectator(); return; }
     if (e.code === 'Space') {
       e.preventDefault();
-      if (spectator) keys.add('Space');
+      if (spectator || flying) keys.add('Space'); // Fly中は上昇
       else if (!e.repeat) pressDown('space');
     }
     if (e.code === 'KeyC') keys.add('KeyC');
@@ -4895,7 +5123,7 @@ function bindInput() {
     }
   });
   window.addEventListener('keyup', (e) => {
-    if (e.code === 'Space' && !spectator) pressUp();
+    if (e.code === 'Space' && !spectator && !flying) pressUp();
     keys.delete(e.code);
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       if (!keys.has('ShiftLeft') && !keys.has('ShiftRight')) shiftDownAt = 0;
@@ -5069,6 +5297,19 @@ function bindInput() {
   $('result').addEventListener('click', () => $('result').classList.remove('show'));
 
   $('shakebtn').addEventListener('pointerdown', (e) => { e.preventDefault(); doShake(); });
+  // 管理者Flyの上昇／下降ボタン（長押し）
+  const bindFlyBtn = (id, key) => {
+    const el = $(id);
+    const on = (e) => { e.preventDefault(); flyBtnHeld[key] = true; };
+    const off = () => { flyBtnHeld[key] = false; };
+    el.addEventListener('pointerdown', on);
+    el.addEventListener('pointerup', off);
+    el.addEventListener('pointercancel', off);
+    el.addEventListener('pointerleave', off);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+  };
+  bindFlyBtn('flyupbtn', 'up');
+  bindFlyBtn('flydownbtn', 'down');
   // リールバー自体の長押しでもバー操作できる
   const reelWrap = $('reelwrap');
   reelWrap.addEventListener('pointerdown', (e) => {
@@ -5317,7 +5558,7 @@ function renderBook() {
 
 // ---- 商人・ショップ・バッグ ----
 function nearMerchantIsland() {
-  if (!joined || spectator || onBoat()) return null;
+  if (!joined || spectator || flying || onBoat()) return null;
   for (const isl of ISLANDS) {
     const mp = merchantPos(isl);
     if (Math.hypot(myPos.x - mp.x, myPos.z - mp.z) <= MERCHANT_LOCAL.talkDist) return isl;
@@ -5418,7 +5659,7 @@ function renderSailPanel(msg) {
     grow.append(
       mkEl('span', 'name', `${isl.icon} ${isl.name}${isHere ? '（現在地）' : ''}`),
       mkEl('div', 'sub', isl.desc
-        + (save.level < isl.requiredLevel ? `（Lv${isl.requiredLevel}〜。不足だと釣り上げられない）` : '')),
+        + (save.level < isl.requiredLevel ? `（Lv${isl.requiredLevel}〜。不足だとゲージがほんの少ししか進まない）` : '')),
     );
     row.append(mkEl('span', 'icon', isl.icon), grow,
       mkEl('span', 'eta', isHere ? '—' : `最速約${eta}秒`));
@@ -6199,9 +6440,14 @@ const decay = reel.tier.decay * (0.6 + reel.progress / 80) * fatigue
 * (1 - Math.min(0.18, reel.resilience * 0.004)) * (reel.heavy? 1.35: 1)
 * (reel.decayMult || 1);
   // 開始直後0.6秒は進捗が減らない（合わせのタップ直後でも不利にならない）
-  // レベル不足の島ではゲージが全く増えず、すぐ減る（実質釣れない）
-  if (reel.underLevel) reel.progress -= 34 * dt;
-  else if (overlapping) reel.progress += gain * dt;
+  // レベル不足の島では、重なっている間ほんの少しだけ進み（+2.5/秒。
+  // 通常は+24/秒）、外れると速く減る（-34/秒）。満タンには重なり続け
+  // ても約26秒かかり、外れるたびに大きく戻るため極めて難しいが、
+  // 不可能ではない（サーバー側もこの最短時間を検証する）
+  if (reel.underLevel) {
+    if (overlapping) reel.progress += 2.5 * (reel.gainMult || 1) * dt;
+    else if (elapsed >= 600) reel.progress -= 34 * dt;
+  } else if (overlapping) reel.progress += gain * dt;
   else if (elapsed >= 600) reel.progress -= decay * dt;
   if (reel.progress >= 100 && elapsed < reel.minReelMs) reel.progress = 97;
   reel.progress = Math.max(0, Math.min(100, reel.progress));
@@ -6367,16 +6613,25 @@ function animateFrame() {
     let dz = (fz * inputY + rz * inputX) * inv;
     const dl = Math.hypot(dx, dz) || 1;
     dx /= dl; dz /= dl;
-    const speed = (wantRun ? 7.2 : 4.2) * Math.max(0.35, inputMag);
-    const desired = {
-      x: myPos.x + dx * speed * dt,
-      z: myPos.z + dz * speed * dt,
-    };
-    myPos = resolveWalkMove(myPos, desired);
+    if (flying) {
+      // 管理者Fly：歩行範囲・障害物を無視して飛べる（サーバーでも上限検証）
+      const speed = (wantRun ? 18 : 11) * Math.max(0.35, inputMag);
+      myPos = {
+        x: Math.max(-360, Math.min(360, myPos.x + dx * speed * dt)),
+        z: Math.max(-420, Math.min(460, myPos.z + dz * speed * dt)),
+      };
+    } else {
+      const speed = (wantRun ? 7.2 : 4.2) * Math.max(0.35, inputMag);
+      const desired = {
+        x: myPos.x + dx * speed * dt,
+        z: myPos.z + dz * speed * dt,
+      };
+      myPos = resolveWalkMove(myPos, desired);
+    }
     myTargetRotY = rotYForDir(dx, dz);
     myMoving = true;
     myRunning = wantRun;
-  } else if (joined && !spectator && myState === 'idle' && !onBoat() && !charging
+  } else if (joined && !spectator && !flying && myState === 'idle' && !onBoat() && !charging
       && (() => {
         // 急斜面では入力がなくても滑り降りる（崖際・岩山でハマらないため）
         const grad = terrainGradientAt(myPos.x, myPos.z);
@@ -6399,6 +6654,16 @@ function animateFrame() {
     myRunning = false;
     if (myState !== 'idle' && myAv2BobberDir()) myTargetRotY = myAv2BobberDir();
   }
+  // 管理者Flyの上昇／下降（PC：Space/C、スマホ：⬆⬇ボタン長押し）
+  if (flying && joined && !spectator && !chatFocused && !anyOverlayOpen()) {
+    let rise = 0;
+    if (keys.has('Space') || flyBtnHeld.up) rise += 1;
+    if (keys.has('KeyC') || flyBtnHeld.down) rise -= 1;
+    if (rise !== 0) {
+      myFlyY = Math.max(0, Math.min(60, myFlyY + rise * 9 * dt));
+      myMoving = true;
+    }
+  }
   // シフトロック中はキャラがカメラの向き（yaw）を向く。移動はカメラ基準のまま
   if (shiftLock && joined && myState === 'idle' && !onBoat()) {
     myTargetRotY = camYaw;
@@ -6411,6 +6676,7 @@ function animateFrame() {
       myAv.targetX = myPos.x; myAv.targetZ = myPos.z;
       myAv.rotY = myRotY; myAv.targetRotY = myTargetRotY;
       myAv.moving = myMoving; myAv.running = myRunning;
+      myAv.flying = flying; myAv.flyY = myFlyY; myAv.targetFlyY = myFlyY;
       if (myBoat) {
         myAv.boat = {
           boatId: myBoat.boatId, x: myBoat.x, z: myBoat.z,
@@ -6424,12 +6690,14 @@ function animateFrame() {
     if (rotDiff > Math.PI) rotDiff = Math.PI * 2 - rotDiff;
     if (myState === 'idle' && !moveInFlight
         && ((now - lastMoveSent > 100
-            && (movedDist > 0.03 || myMoving !== lastSentMoving || rotDiff > 0.02))
+            && (movedDist > 0.03 || myMoving !== lastSentMoving || rotDiff > 0.02
+              || Math.abs(myFlyY - lastSentFlyY) > 0.03))
           || (wasMoving && !myMoving))) {
       lastMoveSent = now;
       lastSentPos = { ...myPos };
       lastSentMoving = myMoving;
       lastSentRotY = myRotY;
+      lastSentFlyY = myFlyY;
       moveInFlight = true;
       if (myBoat) {
         // 操縦位置をサーバーへ（速度上限・海上判定はサーバー検証）。
@@ -6452,6 +6720,7 @@ function animateFrame() {
         action('move', {
           x: Math.round(myPos.x * 100) / 100,
           z: Math.round(myPos.z * 100) / 100,
+          y: Math.round(myFlyY * 100) / 100, // Fly中の浮上高さ（通常時は0）
           rotY: Math.round(myRotY * 1000) / 1000,
           moving: myMoving, running: myRunning,
           rodId: save.rodId, level: save.level, boatId: save.boatId,
@@ -6462,6 +6731,10 @@ function animateFrame() {
           if (!onBoat() && data && data.ok && Number.isFinite(data.x)
               && Math.hypot(data.x - myPos.x, data.z - myPos.z) > 1.2) {
             myPos = { x: data.x, z: data.z };
+          }
+          if (flying && data && data.ok && Number.isFinite(data.flyY)
+              && Math.abs(data.flyY - myFlyY) > 2.5) {
+            myFlyY = data.flyY;
           }
         }).catch(() => {}).finally(() => { moveInFlight = false; });
       }
@@ -6479,6 +6752,7 @@ function animateFrame() {
       const k = Math.min(1, dt * 9);
       av.x += (av.targetX - av.x) * k;
       av.z += (av.targetZ - av.z) * k;
+      av.flyY += ((av.targetFlyY || 0) - (av.flyY || 0)) * k;
       av.rotY = angleLerp(av.rotY, av.targetRotY, Math.min(1, dt * 10));
     }
     const distToTarget = Math.hypot(av.targetX - av.x, av.targetZ - av.z);
@@ -6510,6 +6784,11 @@ function animateFrame() {
       av.group.position.y = 0.82 + Math.sin(t * 2.1 + phase) * 0.07;
       av.group.rotation.z = Math.sin(t * 1.6 + phase) * 0.035;
       if (Math.random() < dt * 4) spawnRipple(av.x, av.z, false);
+    } else if (av.flying) {
+      // 管理者Fly：地形＋浮上高さ。ゆっくり上下に揺れる
+      av.group.position.y = GROUND_Y + terrainHeightAt(av.x, av.z)
+        + (av.flyY || 0) + Math.sin(t * 2.2 + av.phase) * 0.08;
+      av.group.rotation.z = Math.sin(t * 1.6 + av.phase) * 0.03;
     } else {
       av.group.position.y = GROUND_Y + terrainHeightAt(av.x, av.z)
         + Math.abs(Math.sin(av.walkPhase)) * 0.09 * av.speedSm
@@ -6646,7 +6925,7 @@ function animateFrame() {
   } else {
     // 同乗ボタンは船着き場に限らず、他の人の船が近くにあればどこでも出す
     // （サーバー判定も船までの距離 BOAT_BOARD_DIST のみ）
-    const nearBoats = (!spectator && myState === 'idle') ? nearbyBoats() : [];
+    const nearBoats = (!spectator && !flying && myState === 'idle') ? nearbyBoats() : [];
     if (nearBoats.length) {
       const first = nearBoats[0].av;
       const full = (first.boat.passengers || []).length >= BOAT_MAX_PASSENGERS;
@@ -6668,7 +6947,7 @@ function animateFrame() {
   $('altarbtn').classList.toggle('show',
     inDeep && myState === 'idle' && !onBoat() && nearAltar() && !charging);
   // 魚をあげるボタン（手に持って近くの人がいるときだけ）
-  const giveNear = (myHolding && joined && !spectator && myState === 'idle'
+  const giveNear = (myHolding && joined && !spectator && !flying && myState === 'idle'
     && !onBoat() && !charging) ? nearestPlayer(4.5) : null;
   if (giveNear) {
     $('givebtn').textContent =
@@ -6718,7 +6997,8 @@ function animateFrame() {
   } else {
     // 三人称カメラ（自キャラの後方上空、ドラッグ回転・ズーム、滑らか追従）
     const focusTarget = joined
-      ? new THREE.Vector3(myPos.x, GROUND_Y + terrainHeightAt(myPos.x, myPos.z) + 1.7, myPos.z)
+      ? new THREE.Vector3(myPos.x,
+        GROUND_Y + terrainHeightAt(myPos.x, myPos.z) + (flying ? myFlyY : 0) + 1.7, myPos.z)
       : new THREE.Vector3(0, GROUND_Y + 1.4, 8);
     camFocus.lerp(focusTarget, Math.min(1, dt * (joined ? 7 : 2)));
     const cosP = Math.cos(camPitch);

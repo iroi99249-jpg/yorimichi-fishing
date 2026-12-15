@@ -143,6 +143,19 @@ try {
   check('管理者パネル（🛠ボタン・魚/レベル/コイン操作）が配信される',
     page.includes('id="adminbtn"') && page.includes('id="adminoverlay"')
     && page.includes('次に釣れる魚に固定') && page.includes('/api/admin/panel/grant-fish'));
+  check('目標の表示切替（隠すとn/40だけ・設定保持）が配信される',
+    page.includes('id="objtoggle"') && page.includes('id="objmini"')
+    && page.includes('fishing-objective-hidden') && page.includes('#objective.collapsed'));
+  check('閉じるボタンがパネル下部に常時固定（sticky）で配信される',
+    page.includes('.panel .closebtn') && page.includes('position: sticky; bottom: 10px'));
+  check('レベル不足ゲージ（重なり時+2.5/秒・外れ時-34/秒）が配信される',
+    page.includes('reel.progress += 2.5 * (reel.gainMult || 1) * dt')
+    && page.includes('reel.progress -= 34 * dt'));
+  check('管理パネルのFly・TP・エンチャント石付与が配信される',
+    page.includes('id="adminflybtn"') && page.includes('id="admintpisland"')
+    && page.includes('id="admintpplayer"') && page.includes('id="adminstonesbtn"')
+    && page.includes('/api/admin/panel/stones')
+    && page.includes('id="flyupbtn"') && page.includes('id="flydownbtn"'));
   check('幽霊アバター対策（heartbeat照合・ping無音検知・pagehide退室）が配信される',
     page.includes('sendHeartbeat') && page.includes("on('ping'")
     && page.includes('leftIds') && page.includes("addEventListener('pagehide'"));
@@ -433,6 +446,58 @@ try {
       specOff.status === 200 && specOff.data.spectator === false && specOff.data.count === 3
       && !!specJoinBack && healthBack.players === 3,
       JSON.stringify({ specOff: specOff.data, healthBack }));
+
+    // ---- 管理者Fly・TP（姿が見えたまま飛ぶ／島・人へ移動） ----
+    const flyDenied = await actAuth(joinOther, { type: 'fly', on: true });
+    const tpDenied = await actAuth(joinOther, { type: 'teleport', islandId: 'yunagi' });
+    check('管理者以外はFly・TPが拒否される',
+      flyDenied.status === 403 && tpDenied.status === 403,
+      JSON.stringify([flyDenied.status, tpDenied.status]));
+    const flyOn = await actAuth(joinAgain, { type: 'fly', on: true });
+    const flyStateEv = await subOther.waitFor(
+      (e) => e.event === 'state' && e.data.id === joinAgain.playerId && e.data.flying === true,
+    ).catch(() => null);
+    check('管理者はFlyでき、他者へも飛行状態が配信される（不可視にならない）',
+      flyOn.status === 200 && flyOn.data.flying === true && flyOn.data.flyY > 0
+      && !!flyStateEv,
+      JSON.stringify(flyOn.data));
+    const specWhileFly = await actAuth(joinAgain, { type: 'spectator', on: true });
+    const flyCast = await actAuth(joinAgain, { type: 'cast', rodId: 'wood', power: 50 });
+    check('Fly中はスペクテーター化とキャストが拒否される',
+      specWhileFly.status === 409 && flyCast.status === 409,
+      JSON.stringify([specWhileFly.status, flyCast.status]));
+    await sleep(120);
+    const flyMove = await actAuth(joinAgain, {
+      type: 'move', x: flyOn.data.x + 100, z: flyOn.data.z, y: 99,
+      rotY: 0, moving: true,
+    });
+    check('Fly移動は海上へ出られ、水平速度と上昇速度に上限が掛かる',
+      flyMove.status === 200 && flyMove.data.flying === true
+      && flyMove.data.x > flyOn.data.x && flyMove.data.x < flyOn.data.x + 10
+      && flyMove.data.flyY > flyOn.data.flyY && flyMove.data.flyY < 8,
+      JSON.stringify(flyMove.data));
+    const tpIsland = await actAuth(joinAgain, { type: 'teleport', islandId: 'yunagi' });
+    const tpStateEv = await subOther.waitFor(
+      (e) => e.event === 'state' && e.data.id === joinAgain.playerId
+        && e.data.x === 130 && e.data.z === 12,
+    ).catch(() => null);
+    check('島へTPするとその島の広場へ移動し他者へ配信される',
+      tpIsland.status === 200 && tpIsland.data.island === 'yunagi'
+      && tpIsland.data.x === 130 && tpIsland.data.z === 12 && !!tpStateEv,
+      JSON.stringify(tpIsland.data));
+    const tpBad = await actAuth(joinAgain, { type: 'teleport', islandId: 'ない島' });
+    const tpPlayer = await actAuth(joinAgain, {
+      type: 'teleport', targetPlayerId: joinOther.playerId,
+    });
+    check('存在しない島へのTPは400、他プレイヤーの近くへTPできる',
+      tpBad.status === 400 && tpPlayer.status === 200
+      && tpPlayer.data.island === 'home',
+      JSON.stringify([tpBad.status, tpPlayer.data]));
+    const flyOff = await actAuth(joinAgain, { type: 'fly', on: false });
+    check('Fly OFFで地面（歩行範囲内）に戻る',
+      flyOff.status === 200 && flyOff.data.flying === false && flyOff.data.flyY === 0
+      && Math.abs(flyOff.data.x) <= 33 && flyOff.data.z >= -0.2 && flyOff.data.z <= 45.2,
+      JSON.stringify(flyOff.data));
     subThird.close();
     subOld.close();
     subOther.close();
@@ -1129,6 +1194,20 @@ try {
       coinGrant.status === 200 && coinGrant.data.balance === 80000
       && coinDup.data.balance === 80000 && coinMinus.status === 400,
       JSON.stringify([coinGrant.data, coinMinus.data]));
+    const stonesNonAdmin = await wFetch('/api/admin/panel/stones', {
+      method: 'POST', body: JSON.stringify({ count: 10 }),
+    });
+    const stonesGrant = await aFetch('/api/admin/panel/stones', {
+      method: 'POST', body: JSON.stringify({ count: 10 }),
+    });
+    const stonesBad = await aFetch('/api/admin/panel/stones', {
+      method: 'POST', body: JSON.stringify({ count: 0 }),
+    });
+    check('エンチャント石付与は管理者のみ・個数検証つきで使える',
+      stonesNonAdmin.status === 403
+      && stonesGrant.status === 200 && stonesGrant.data.granted === 10
+      && stonesBad.status === 400,
+      JSON.stringify([stonesNonAdmin.status, stonesGrant.data, stonesBad.status]));
     const levelSet = await aFetch('/api/admin/panel/level', {
       method: 'POST', body: JSON.stringify({ level: 12, xp: 999999 }),
     });
@@ -1697,7 +1776,9 @@ try {
     const r = await act(p, 'reel_result', { success: true });
     return { status: r.status, data: { ...r.data, island: c.data.island } };
   }
-  // レベル不足: キャストはできるが underLevel フラグが立ち、成功申告でも釣れない
+  // レベル不足: キャストはできるが underLevel フラグが立ち、ゲージは
+  // ほんの少ししか進まないため、短時間の成功申告はサーバーが拒否する
+  // （満タンに必要な最短時間の検証）。その後失敗申告で状態を片付ける
   async function underLevelAttempt(p, level) {
     await act(p, 'profile', { rodId: 'carbon', level });
     const c = await act(p, 'cast', { rodId: 'carbon', power: 50 });
@@ -1707,7 +1788,8 @@ try {
     if (!h.data.hooked) return { cast: c, hook: h, reel: null };
     await sleep(h.data.minReelMs + 250);
     const r = await act(p, 'reel_result', { success: true });
-    return { cast: c, hook: h, reel: r };
+    const cleanup = await act(p, 'reel_result', { success: false });
+    return { cast: c, hook: h, reel: r, cleanup };
   }
 
   // 船着き場から離れていると船を出せない／不正船も拒否
@@ -1807,16 +1889,31 @@ try {
     hoshiCatch.data.caught === true && HOSHI_FISH.includes(hoshiCatch.data.fish.name),
     JSON.stringify(hoshiCatch.data));
 
-  // レベル不足でもキャストできるが、ゲージが増えず実質釣れない
+  // レベル不足でもキャストできるが、ゲージはほんの少ししか進まない
   const hoshiUnder = await underLevelAttempt(a, 5);
   check('レベル不足でも星屑島でキャスト可＋underLevelフラグ（Lv6必要）',
     hoshiUnder.cast.data.ok === true && hoshiUnder.cast.data.underLevel === true
     && hoshiUnder.cast.data.requiredLevel === 6 && hoshiUnder.cast.data.level === 5
     && hoshiUnder.hook.data.underLevel === true,
     JSON.stringify({ cast: hoshiUnder.cast.data, hook: hoshiUnder.hook && hoshiUnder.hook.data }));
-  check('レベル不足は成功申告でも釣果が出ない（サーバー担保）',
-    hoshiUnder.reel.data.caught === false && hoshiUnder.reel.data.reason === 'underlevel',
+  check('レベル不足の短時間成功申告は拒否される（満タン最短時間のサーバー検証）',
+    hoshiUnder.reel.status === 400 && hoshiUnder.reel.data.caught !== true,
     JSON.stringify(hoshiUnder.reel && hoshiUnder.reel.data));
+  // 十分な時間をかければレベル不足でも釣れる（開始進捗エンチャントで短縮。
+  // 開始65→満タンまで+2.5/秒で14秒。サーバー最短はその85%）
+  await act(a, 'profile', { rodId: 'carbon', level: 5 });
+  const hoshiSlowCast = await act(a, 'cast', {
+    rodId: 'carbon', power: 50, enchant: { id: 'start1', tier: 3 },
+  });
+  await sleep((hoshiSlowCast.data.biteInMs || 0) + 450);
+  const hoshiSlowHook = await act(a, 'hook');
+  await sleep(12500);
+  const hoshiSlowReel = await act(a, 'reel_result', { success: true });
+  check('レベル不足でも十分な時間をかければ釣れる（ほんの少し進む）',
+    hoshiSlowCast.data.underLevel === true && hoshiSlowHook.data.underLevel === true
+    && hoshiSlowReel.data.caught === true
+    && HOSHI_FISH.includes(hoshiSlowReel.data.fish.name),
+    JSON.stringify({ cast: hoshiSlowCast.data, reel: hoshiSlowReel.data }));
   const hoshiCatch2 = await catchOne(a, 6);
   check('Lv6になると星屑島で釣れる',
     hoshiCatch2.data.caught === true && HOSHI_FISH.includes(hoshiCatch2.data.fish.name),
@@ -1832,10 +1929,10 @@ try {
     JSON.stringify(sail3));
   pos.set(a.playerId, sail3.pos);
   const sangoUnder = await underLevelAttempt(a, 7);
-  check('レベル不足でも珊瑚島でキャスト可だが釣れない（Lv8必要）',
+  check('レベル不足でも珊瑚島でキャスト可だが短時間では釣れない（Lv8必要）',
     sangoUnder.cast.data.ok === true && sangoUnder.cast.data.underLevel === true
     && sangoUnder.cast.data.requiredLevel === 8
-    && sangoUnder.reel.data.caught === false,
+    && sangoUnder.reel.status === 400 && sangoUnder.reel.data.caught !== true,
     JSON.stringify({ cast: sangoUnder.cast.data, reel: sangoUnder.reel && sangoUnder.reel.data }));
   const sangoCatch = await catchOne(a, 8);
   check('珊瑚島の魚だけが釣れる',
@@ -1853,10 +1950,10 @@ try {
     JSON.stringify(sail4));
   pos.set(a.playerId, sail4.pos);
   const kazanUnder = await underLevelAttempt(a, 11);
-  check('レベル不足でも火山島でキャスト可だが釣れない（Lv12必要）',
+  check('レベル不足でも火山島でキャスト可だが短時間では釣れない（Lv12必要）',
     kazanUnder.cast.data.ok === true && kazanUnder.cast.data.underLevel === true
     && kazanUnder.cast.data.requiredLevel === 12
-    && kazanUnder.reel.data.caught === false,
+    && kazanUnder.reel.status === 400 && kazanUnder.reel.data.caught !== true,
     JSON.stringify({ cast: kazanUnder.cast.data, reel: kazanUnder.reel && kazanUnder.reel.data }));
   const kazanCatch = await catchOne(a, 12);
   check('火山島の魚だけが釣れる',

@@ -522,6 +522,12 @@ function rebuildWorld() {
 }
 rebuildWorld();
 const MAX_MOVE_SPEED = 8.6; // units/sec（走行7.2＋猶予）
+// 管理者Fly（姿が見えたまま飛ぶ。スペクテーターとは別）
+// 水平速度・上昇速度・最大浮上高さ（地形からの高さ）の上限
+const FLY_MAX_SPEED = 22;
+const FLY_MAX_RISE = 14;
+const FLY_MAX_Y = 60;
+const FLY_BOUNDS = { minX: -360, maxX: 360, minZ: -420, maxZ: 460 };
 function inRect(x, z, r) {
   return x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
 }
@@ -1256,7 +1262,10 @@ function publicPlayer(p) {
   const hit = islandAt(p.x, p.z);
   return {
     id: p.id, name: p.name, color: p.color,
-    x: p.x, z: p.z, y: Math.round(terrainHeightAt(p.x, p.z) * 100) / 100,
+    x: p.x, z: p.z,
+    // yは地形高さ＋Fly中の浮上高さ（管理者のみ。姿が見えたまま飛ぶ）
+    y: Math.round((terrainHeightAt(p.x, p.z) + (p.flying ? (p.flyY || 0) : 0)) * 100) / 100,
+    flying: !!p.flying, flyY: p.flying ? Math.round((p.flyY || 0) * 100) / 100 : 0,
     rotY: p.rotY, moving: !!p.moving, running: !!p.running,
     state: p.state, bobber: p.bobber || null,
     rodId: p.rodId || 'wood', level: p.level || 1,
@@ -3057,6 +3066,7 @@ const server = http.createServer(async (req, res) => {
             ok: true,
             joined: !!p,
             level: p ? p.level : null,
+            flying: !!(p && p.flying),
             pendingNextFish: (p && p.adminNextFish) || null,
             variants: VARIANTS.map((v) => v[0]),
           });
@@ -3120,6 +3130,16 @@ const server = http.createServer(async (req, res) => {
             broadcast('state', publicPlayer(q));
           }
           return sendJson(res, 200, { ok: true, level, xp, xpNeed: need, joined });
+        }
+        // エンチャント石付与（所持数はクライアントのセーブが正本なので、
+        // ここでは管理者判定と個数の検証だけして、クライアントが加算して
+        // persist→/api/save で保存する）
+        if (req.method === 'POST' && url.pathname === '/api/admin/panel/stones') {
+          const count = Math.floor(Number(body && body.count));
+          if (!Number.isFinite(count) || count < 1 || count > 999) {
+            return sendJson(res, 400, { ok: false, error: '個数が不正だよ（1〜999個）' });
+          }
+          return sendJson(res, 200, { ok: true, granted: count });
         }
         // コイン付与・没収（台帳経由でDiscordコインへ同期される）
         if (req.method === 'POST' && url.pathname === '/api/admin/panel/coins') {
@@ -3377,6 +3397,7 @@ const server = http.createServer(async (req, res) => {
         rodId: validRodId(body.rodId), level: joinLevel, shakeCount: 0,
         enchantLevel: validEnchantLevel(body.enchantLevel),
         boatId: validBoatId(body.boatId), boat: null, riding: null, spectator: false,
+        flying: false, flyY: 0,
         biteAt: 0, hookAt: 0, sse: null, lastSeen: Date.now(),
         lastMoveAt: Date.now(), rate: {},
         lastSavedPos: restored, lastPosSaveAt: restored ? Date.now() : 0,
@@ -3430,6 +3451,9 @@ const server = http.createServer(async (req, res) => {
           if (p.state !== 'idle' || p.boat || p.riding) {
             return sendJson(res, 409, { ok: false, error: '釣り・船の上ではスペクテーターになれない' });
           }
+          if (p.flying) {
+            return sendJson(res, 409, { ok: false, error: 'Fly中はスペクテーターになれない（先にFlyをOFFにしてね）' });
+          }
           if (!p.spectator) {
             maybeSavePlayerPosition(p, true); // 飛行前の通常位置を保存
             p.spectator = true;
@@ -3452,6 +3476,111 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { ok: true, spectator: false, count: visibleCount() });
       }
 
+      // 管理者Fly（管理者パネル）。スペクテーターと違い姿が見えたまま飛べる。
+      // 判定はセッション由来のdiscordIdのみ。OFFで地面（歩行範囲内）へ戻る。
+      if (type === 'fly') {
+        if (p.discordId !== ADMIN_DISCORD_ID) {
+          return sendJson(res, 403, { ok: false, error: '管理者だけが使える' });
+        }
+        if (body.on === true) {
+          if (p.spectator) {
+            return sendJson(res, 409, { ok: false, error: 'スペクテーター中はFlyできない' });
+          }
+          if (p.state !== 'idle' || p.boat || p.riding) {
+            return sendJson(res, 409, { ok: false, error: '釣り・船の上ではFlyできない' });
+          }
+          if (!p.flying) {
+            p.flying = true;
+            p.flyY = 1.6; // 少し浮いて開始
+            p.moving = false; p.running = false;
+            p.lastMoveAt = Date.now();
+            broadcast('state', publicPlayer(p));
+          }
+          return sendJson(res, 200, {
+            ok: true, flying: true, x: p.x, z: p.z, flyY: p.flyY, rotY: p.rotY,
+          });
+        }
+        if (p.flying) {
+          p.flying = false;
+          p.flyY = 0;
+          // 海上など歩行範囲外でOFFにしたら最寄りの歩行範囲へ寄せて着地する
+          let spot = clampToWalkArea(p.x, p.z);
+          spot = pushOutObstacles(spot.x, spot.z);
+          spot = clampToWalkArea(spot.x, spot.z);
+          if (inPond(spot.x, spot.z) || !inWalkArea(spot.x, spot.z)) {
+            const hit = islandAt(spot.x, spot.z);
+            const isl = (hit && hit.island) || islandById('home');
+            if (isl) spot = plazaPoint(isl);
+          }
+          p.x = Math.round(spot.x * 100) / 100;
+          p.z = Math.round(spot.z * 100) / 100;
+          p.moving = false; p.running = false;
+          p.lastMoveAt = Date.now();
+          maybeSavePlayerPosition(p, true);
+          broadcast('state', publicPlayer(p));
+        }
+        return sendJson(res, 200, {
+          ok: true, flying: false, x: p.x, z: p.z, flyY: 0, rotY: p.rotY,
+        });
+      }
+
+      // 管理者TP（管理者パネル）。島の広場、または他プレイヤーの近くへ移動。
+      // 位置は他プレイヤーへ配信し、位置保存にも反映する（島TP時）。
+      if (type === 'teleport') {
+        if (p.discordId !== ADMIN_DISCORD_ID) {
+          return sendJson(res, 403, { ok: false, error: '管理者だけが使える' });
+        }
+        if (p.spectator) {
+          return sendJson(res, 409, { ok: false, error: 'スペクテーター中はTPできない' });
+        }
+        if (p.state !== 'idle' || p.boat || p.riding) {
+          return sendJson(res, 409, { ok: false, error: '釣り・船の上ではTPできない' });
+        }
+        let dest = null;
+        let destIsland = null;
+        if (typeof body.islandId === 'string' && body.islandId) {
+          const isl = islandById(body.islandId);
+          if (!isl || isl.id === DEEP_ISLAND.id) {
+            return sendJson(res, 400, { ok: false, error: 'その島はないよ' });
+          }
+          dest = plazaPoint(isl);
+          destIsland = isl.id;
+        } else if (typeof body.targetPlayerId === 'string' && body.targetPlayerId) {
+          // 自分のplayerId（actionの宛先）と衝突しないよう targetPlayerId
+          const target = players.get(body.targetPlayerId);
+          if (!target || target.id === p.id || target.spectator) {
+            return sendJson(res, 400, { ok: false, error: 'その人はいないよ' });
+          }
+          dest = { x: target.x + 1.8, z: target.z };
+          if (p.flying) {
+            // Fly中は相手の高さに合わせる（船の上の人へも行ける）
+            p.flyY = Math.max(p.flyY || 0, target.flying ? (target.flyY || 0) : 0, 1.6);
+          } else if (!inWalkArea(dest.x, dest.z) || inPond(dest.x, dest.z)) {
+            return sendJson(res, 409, {
+              ok: false,
+              error: 'その人は島の上にいないよ（Fly中ならTPできる）',
+            });
+          } else {
+            dest = pushOutObstacles(dest.x, dest.z);
+            dest = clampToWalkArea(dest.x, dest.z);
+          }
+          const hit = islandAt(dest.x, dest.z);
+          destIsland = hit ? hit.island.id : null;
+        } else {
+          return sendJson(res, 400, { ok: false, error: '行き先が指定されていないよ' });
+        }
+        p.x = Math.round(dest.x * 100) / 100;
+        p.z = Math.round(dest.z * 100) / 100;
+        p.moving = false; p.running = false;
+        p.lastMoveAt = Date.now();
+        maybeSavePlayerPosition(p, true);
+        broadcast('state', publicPlayer(p));
+        return sendJson(res, 200, {
+          ok: true, island: destIsland, x: p.x, z: p.z,
+          flying: !!p.flying, flyY: p.flying ? p.flyY : 0, rotY: p.rotY,
+        });
+      }
+
       if (type === 'move') {
         if (p.spectator) return sendJson(res, 200, { ok: true, spectator: true });
         // 船の上では歩行moveを受け付けない（運転手はboat_move、同乗者は追従のみ）
@@ -3468,10 +3597,56 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 409, { ok: false, error: 'fishing' });
         }
         if (!rateOk(p, 'move', 40)) {
-          return sendJson(res, 200, { ok: true, dropped: true, x: p.x, z: p.z, y: Math.round(terrainHeightAt(p.x, p.z) * 100) / 100, rotY: p.rotY });
+          return sendJson(res, 200, {
+            ok: true, dropped: true, x: p.x, z: p.z,
+            y: Math.round((terrainHeightAt(p.x, p.z) + (p.flying ? (p.flyY || 0) : 0)) * 100) / 100,
+            flying: !!p.flying, flyY: p.flying ? p.flyY : 0, rotY: p.rotY,
+          });
         }
         const now = Date.now();
         const dt = Math.max(0.05, Math.min(0.35, (now - p.lastMoveAt) / 1000));
+        if (p.flying) {
+          // Fly中：歩行範囲・障害物・斜面は無視できるが、水平速度・
+          // 上昇速度・浮上高さ・ワールド境界はサーバーで上限を掛ける
+          const tx = Math.max(FLY_BOUNDS.minX, Math.min(FLY_BOUNDS.maxX, x));
+          const tz = Math.max(FLY_BOUNDS.minZ, Math.min(FLY_BOUNDS.maxZ, z));
+          let fdx = tx - p.x;
+          let fdz = tz - p.z;
+          const fdist = Math.hypot(fdx, fdz);
+          const fMax = FLY_MAX_SPEED * dt + 0.8;
+          if (fdist > fMax) { fdx *= fMax / fdist; fdz *= fMax / fdist; }
+          p.x = Math.round((p.x + fdx) * 100) / 100;
+          p.z = Math.round((p.z + fdz) * 100) / 100;
+          const wantY = Number(body.y);
+          if (Number.isFinite(wantY)) {
+            const clampedY = Math.max(0, Math.min(FLY_MAX_Y, wantY));
+            const maxRise = FLY_MAX_RISE * dt + 0.5;
+            const dy = Math.max(-maxRise, Math.min(maxRise, clampedY - (p.flyY || 0)));
+            p.flyY = Math.round(((p.flyY || 0) + dy) * 100) / 100;
+          }
+          if (Number.isFinite(rotY)) {
+            p.rotY = Math.round(normalizeAngle(rotY) * 1000) / 1000;
+          }
+          if (body.rodId !== undefined) p.rodId = validRodId(body.rodId);
+          if (body.level !== undefined) p.level = validLevel(body.level);
+          if (body.boatId !== undefined) p.boatId = validBoatId(body.boatId);
+          if (body.enchantLevel !== undefined) p.enchantLevel = validEnchantLevel(body.enchantLevel);
+          p.moving = body.moving === true;
+          p.running = body.running === true && p.moving;
+          p.lastMoveAt = now;
+          const flyYNow = Math.round((terrainHeightAt(p.x, p.z) + p.flyY) * 100) / 100;
+          broadcast('move', {
+            id: p.id, x: p.x, z: p.z, y: flyYNow, rotY: p.rotY,
+            moving: p.moving, running: p.running, rodId: p.rodId, level: p.level,
+            enchantLevel: p.enchantLevel || 0,
+            boatId: p.boatId, boat: null, riding: null,
+            flying: true, flyY: p.flyY,
+          });
+          return sendJson(res, 200, {
+            ok: true, x: p.x, z: p.z, y: flyYNow, rotY: p.rotY,
+            flying: true, flyY: p.flyY,
+          });
+        }
         // 歩行可能範囲へクランプし、最大速度でテレポートを防ぐ。
         // 障害物（木・ベンチ・屋台等）には押し戻し判定を適用する。
         const target = clampToWalkArea(x, z);
@@ -3506,10 +3681,12 @@ const server = http.createServer(async (req, res) => {
           moving: p.moving, running: p.running, rodId: p.rodId, level: p.level,
           enchantLevel: p.enchantLevel || 0,
           boatId: p.boatId, boat: null, riding: null,
+          flying: false, flyY: 0,
         });
         return sendJson(res, 200, {
           ok: true, x: p.x, z: p.z,
           y: Math.round(terrainHeightAt(p.x, p.z) * 100) / 100, rotY: p.rotY,
+          flying: false, flyY: 0,
         });
       }
 
@@ -3540,6 +3717,7 @@ const server = http.createServer(async (req, res) => {
       // 船を出す（船着き場で自分の船に乗り込む。操縦はboat_move）
       if (type === 'boat_launch') {
         if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は船に乗れない' });
+        if (p.flying) return sendJson(res, 409, { ok: false, error: 'Fly中は船を出せない（先にFlyをOFFにしてね）' });
         if (p.state !== 'idle' || p.boat || p.riding) {
           return sendJson(res, 409, { ok: false, error: 'いまは船を出せない' });
         }
@@ -3655,6 +3833,7 @@ const server = http.createServer(async (req, res) => {
       // 他の人の船に同乗する（船着き場・海岸を問わず、船までの距離だけで判定）
       if (type === 'boat_board') {
         if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は船に乗れない' });
+        if (p.flying) return sendJson(res, 409, { ok: false, error: 'Fly中は船に乗れない（先にFlyをOFFにしてね）' });
         if (p.state !== 'idle' || p.boat || p.riding) {
           return sendJson(res, 409, { ok: false, error: 'いまは船に乗れない' });
         }
@@ -3727,6 +3906,7 @@ const server = http.createServer(async (req, res) => {
 
       if (type === 'cast') {
         if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は釣りができない' });
+        if (p.flying) return sendJson(res, 409, { ok: false, error: 'Fly中は釣りができない（先にFlyをOFFにしてね）' });
         if (p.state !== 'idle' || p.boat || p.riding) return sendJson(res, 409, { ok: false, error: '船の上では釣りができない' });
         // 水がある場所ならどこでも釣れる（海・ため池）。島は現在位置から
         // サーバーが判定し、ウキが落ちる水面（海/池）で魚プールが決まる。
@@ -3738,11 +3918,13 @@ const server = http.createServer(async (req, res) => {
         if (castIsland.id === DEEP_ISLAND.id) {
           return sendJson(res, 409, { ok: false, error: 'ここでは釣れないよ' });
         }
-        // 島ごとの必要レベル：足りなくてもキャストはできるが、リールゲージが
-        // 全く増えずすぐ減る（実質釣れない）。判定はサーバーが把握するレベル
-        // （入室時にセーブから種付けし、profile同期・セーブ保存で更新）で行い、
-        // キャスト申告では上げない。改変クライアントが成功を申告しても、
-        // reel_result 側でレベル不足の釣果は出さない。
+        // 島ごとの必要レベル：足りなくてもキャストはできるが、リールゲージは
+        // 重なっている間ほんの少しだけ進み（+2.5/秒）、外れると速く減る
+        // （-34/秒）ため満タンは極めて難しい（不可能ではない）。判定は
+        // サーバーが把握するレベル（入室時にセーブから種付けし、profile同期・
+        // セーブ保存で更新）で行い、キャスト申告では上げない。
+        // reel_result 側では、満タン到達に必要な最短時間より早い成功申告を
+        // 拒否する（改変クライアント対策）。
         const underLevel = (p.level || 1) < (castIsland.requiredLevel || 1);
         // 竿・餌・パワー・向きはカタログ等で検証（不正IDは初期竿／餌なし）
         const rodId = validRodId(body.rodId);
@@ -3870,14 +4052,19 @@ heavyIgnore:!!ench.heavyIgnore,
           return sendJson(res, 409, { ok: false, error: 'not reeling' });
         }
         const elapsed = Date.now() - p.hookAt;
-        if (body.success && p.castUnderLevel) {
-          // レベル不足の島ではゲージが増えない仕様。改変クライアントが
-          // 成功を申告しても釣果は出さない（逃げ扱い）。
-          escape(p, 'underlevel');
-          return sendJson(res, 200, { ok: true, caught: false, reason: 'underlevel' });
-        }
         if (body.success) {
-          if (elapsed < minReelMs(p.fish) * 0.85) {
+          // レベル不足時はゲージが +2.5/秒（gainMult倍）しか進まないため、
+          // 開始進捗（35＋startProgress、上限95）から満タンまでの最短時間
+          // より早い成功申告はあり得ないとして拒否する。十分な時間を
+          // かけて満タンにすれば釣れる（極めて難しいが不可能ではない）。
+          let minMs = minReelMs(p.fish);
+          if (p.castUnderLevel) {
+            const ench0 = p.castEnchant || {};
+            const startProgress = Math.min(95, 35 + (ench0.startProgress || 0));
+            const underGain = 2.5 * (ench0.gainMult || 1);
+            minMs = Math.max(minMs, ((100 - startProgress) / underGain) * 1000);
+          }
+          if (elapsed < minMs * 0.85) {
             return sendJson(res, 400, { ok: false, error: 'too fast' });
           }
           if (elapsed > MAX_REEL_MS) {
