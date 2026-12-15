@@ -2169,52 +2169,65 @@ function buildPlaza(isl, parent) {
     matDouble(new THREE.Color(th.rock).multiplyScalar(0.62))),
     0, -1.7, 24.5);
   {
-    const geo = new THREE.PlaneGeometry(60, 37, 72, 44);
-    geo.rotateX(-Math.PI / 2);
+    const baseGeo = new THREE.PlaneGeometry(60, 37, 72, 44);
+    baseGeo.rotateX(-Math.PI / 2);
+    const basePos = baseGeo.attributes.position;
+    for (let i = 0; i < basePos.count; i++) {
+      const lx = basePos.getX(i);
+      const lz = basePos.getZ(i) + 23.5;
+      basePos.setY(i, GROUND_Y - 0.02 + terrainHeightLocal(lx, lz));
+      basePos.setZ(i, lz);
+    }
+    // 面ごとに1色（頂点カラーの補間でピンク〜緑のグラデーションにならないよう、
+    // 非インデックス化して面の重心で色を決める）。テーマ色は自然色へ寄せて控えめに。
+    const geo = baseGeo.toNonIndexed();
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
-    const cGrass = new THREE.Color(th.grass);
-    const cSand = new THREE.Color(th.sand);
-    const cPath = new THREE.Color(th.path);
-    const cRock = new THREE.Color(th.rock);
+    const cGrass = new THREE.Color(th.grass).lerp(new THREE.Color(0x5da85f), 0.45);
+    const cGrassDry = cGrass.clone().lerp(new THREE.Color(0xa8b86b), 0.45);
+    const cSand = new THREE.Color(th.sand).lerp(new THREE.Color(0xe8d9a0), 0.55);
+    const cPath = new THREE.Color(th.path).lerp(new THREE.Color(0xd9c9a3), 0.5);
+    const cRock = new THREE.Color(th.rock).lerp(new THREE.Color(0x8a8f94), 0.7);
     const cPondBed = new THREE.Color(0x2e5f5a);
     const tmp = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const lx = pos.getX(i);
-      const lz = pos.getZ(i) + 23.5;
+    for (let f = 0; f < pos.count; f += 3) {
+      const lx = (pos.getX(f) + pos.getX(f + 1) + pos.getX(f + 2)) / 3;
+      const lz = (pos.getZ(f) + pos.getZ(f + 1) + pos.getZ(f + 2)) / 3;
       const h = terrainHeightLocal(lx, lz);
-      pos.setY(i, GROUND_Y - 0.02 + h);
-      pos.setZ(i, lz);
       const e = ((lx - POND_LOCAL.x) / POND_LOCAL.rx) ** 2
         + ((lz - POND_LOCAL.z) / POND_LOCAL.rz) ** 2;
-      tmp.copy(cGrass);
+      tmp.copy(h > 2.6 ? cGrassDry : cGrass); // 高い草地は少し乾いた色
       if (Math.abs(lx) < 2.2 && lz < 26) tmp.copy(cPath);
       else if (Math.abs(lz - 13.2) < 1.5 && Math.abs(lx) < 19) tmp.copy(cPath);
-      if (e < 2.2) tmp.lerp(cSand, Math.min(1, (2.2 - e) / 1.2)); // 池の岸は砂地
-      if (e < 1.15) tmp.lerp(cPondBed, Math.min(1, (1.15 - e) / 0.5)); // 池底は湿った濃色
-      if (h > 4.5) tmp.lerp(cRock, Math.min(1, (h - 4.5) / 2.2)); // 高い所は岩肌
-      if (Math.abs(lx) > 28.5 || lz > 40.5) tmp.lerp(cSand, 0.7); // 縁は砂地
-      colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
+      if (Math.abs(lx) > 29 || lz > 41) tmp.copy(cSand); // 縁は砂地
+      if (e < 1.6) tmp.copy(cSand); // 池の岸は砂地
+      if (e < 1.05) tmp.copy(cPondBed); // 池底は湿った濃色（水面の下）
+      if (h > 5.0) tmp.copy(cRock); // 高い所は岩肌
+      for (let k = 0; k < 3; k++) {
+        colors[(f + k) * 3] = tmp.r;
+        colors[(f + k) * 3 + 1] = tmp.g;
+        colors[(f + k) * 3 + 2] = tmp.b;
+      }
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     const terrain = new THREE.Mesh(geo,
-      new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+      new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
     terrain.receiveShadow = true;
     g.add(terrain);
   }
   // ため池の水面・岸の石・葦・看板
   {
     // 水面は地形（池底・岸）より上にはっきり水色で出す。
-    // 半透明だと砂色の岸に埋もれて見えにくかったため不透明＋両面描画。
-    const water = new THREE.Mesh(new THREE.CircleGeometry(1, 48),
-      new THREE.MeshPhongMaterial({
-        color: 0x1fa8c9, emissive: 0x0a4a5e, shininess: 160,
-        specular: 0xbdf3ff, side: THREE.DoubleSide,
-      }));
-    water.rotation.x = -Math.PI / 2;
-    water.scale.set(POND_LOCAL.rx, POND_LOCAL.rz, 1);
-    water.position.set(POND_LOCAL.x, POND_WATER_Y, POND_LOCAL.z);
+    // 平面1枚＋Phongだと角度や影で暗い池底のように見えたため、
+    // 光の影響を受けない明るい水色（MeshBasicMaterial）の厚み付き円盤にする。
+    // 側面が池底まで伸びるので、横から見ても隙間から透けて見えない。
+    const waterTop = new THREE.MeshBasicMaterial({ color: 0x2fb9dd, side: THREE.DoubleSide });
+    const waterSide = new THREE.MeshBasicMaterial({ color: 0x1d8fb8, side: THREE.DoubleSide });
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.55, 48),
+      [waterSide, waterTop, waterSide]);
+    water.scale.set(POND_LOCAL.rx, 1, POND_LOCAL.rz);
+    water.position.set(POND_LOCAL.x, POND_WATER_Y - 0.275, POND_LOCAL.z);
     water.renderOrder = 2;
     g.add(water);
     // 水際の白い泡の縁（岸との境目をはっきりさせる）
@@ -2247,31 +2260,38 @@ function buildPlaza(isl, parent) {
   }
   // 広場の周りの柵（桟橋側は開ける）
   const woodDark = mat(th.pierDark);
+  // 柵は地形メッシュ（x±30 / z5..42）の内側に置き、柱は地中へ埋めて
+  // 横木は細かい区間で地形の高さに追従させる（斜面で浮かない・埋まらない）。
   const fence = (x0, z0, x1, z1) => {
     const len = Math.hypot(x1 - x0, z1 - z0);
-    const n = Math.max(2, Math.round(len / 3));
+    const n = Math.max(2, Math.round(len / 1.5));
     let prev = null;
     for (let i = 0; i <= n; i++) {
       const x = x0 + (x1 - x0) * (i / n);
       const z = z0 + (z1 - z0) * (i / n);
       const y = GROUND_Y + terrainHeightLocal(x, z);
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 0.14), woodDark);
-      post.position.set(x, y + 0.5, z);
-      g.add(post);
+      if (i % 2 === 0 || i === n) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.14), woodDark);
+        post.position.set(x, y + 0.35, z); // 下端は地中、上端は地形+1.1
+        g.add(post);
+      }
       if (prev) {
-        const segLen = Math.hypot(x - prev.x, z - prev.z, y - prev.y);
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.1, 0.1), mat(th.pierWood));
-        rail.position.set((x + prev.x) / 2, (y + prev.y) / 2 + 0.92, (z + prev.z) / 2);
-        rail.rotation.y = -Math.atan2(z - prev.z, x - prev.x);
-        rail.rotation.z = Math.atan2(y - prev.y, Math.hypot(x - prev.x, z - prev.z));
-        g.add(rail);
+        const segLen = Math.hypot(x - prev.x, z - prev.z, y - prev.y) + 0.05;
+        for (const railH of [0.45, 0.92]) {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.1, 0.1), mat(th.pierWood));
+          rail.position.set((x + prev.x) / 2, (y + prev.y) / 2 + railH, (z + prev.z) / 2);
+          rail.rotation.order = 'YZX';
+          rail.rotation.y = -Math.atan2(z - prev.z, x - prev.x);
+          rail.rotation.z = Math.atan2(y - prev.y, Math.hypot(x - prev.x, z - prev.z));
+          g.add(rail);
+        }
       }
       prev = { x, z, y };
     }
   };
-  fence(-30.4, 5, -30.4, 42.4);
-  fence(30.4, 5, 30.4, 42.4);
-  fence(-30.4, 42.4, 30.4, 42.4);
+  fence(-29.7, 5.2, -29.7, 41.7);
+  fence(29.7, 5.2, 29.7, 41.7);
+  fence(-29.7, 41.7, 29.7, 41.7);
 
   // 木（障害物と位置を合わせる）
   const trunkMat = mat(th.pierDark);
@@ -2472,7 +2492,7 @@ function buildIslandAndLighthouse() {
   }
   // 灯台（右の岩場）
   const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(4.2, 0),
-    new THREE.MeshLambertMaterial({ color: 0x8a939c, flatShading: true }));
+    new THREE.MeshLambertMaterial({ color: 0x8a939c, flatShading: true, side: THREE.DoubleSide }));
   rock.position.set(62, 0.2, -58); rock.scale.y = 0.55;
   scene.add(rock);
   const white = new THREE.MeshLambertMaterial({ color: 0xf5f7f8 });
