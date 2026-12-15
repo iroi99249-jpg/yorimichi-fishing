@@ -468,6 +468,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   }
   #lvchip { display: flex; align-items: center; gap: 7px; font-size: 16px; white-space: nowrap; }
   #coinchip { font-size: 16px; white-space: nowrap; }
+  #xptext { font-size: 12px; font-weight: 800; color: #cfe8d8; }
   #xpbar { width: 52px; height: 7px; border-radius: 999px; background: rgba(10,14,20,0.55); overflow: hidden; }
   #xpfill { height: 100%; width: 0%; background: #8CE99A; border-radius: 999px; transition: width .3s; }
   #bagbtn { pointer-events: auto; }
@@ -841,7 +842,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 
 <div id="actionwrap">
   <div id="statusbox">
-    <span id="lvchip">レベル 1<span id="xpbar"><span id="xpfill" style="display:block"></span></span></span>
+    <span id="lvchip">レベル 1<span id="xpbar"><span id="xpfill" style="display:block"></span></span><span id="xptext"></span></span>
     <span id="coinchip">🪙 0</span>
   </div>
   <div id="hint"></div>
@@ -4717,6 +4718,7 @@ const BAIT_SHORT = { worm: 'ミミズ', shrimp: 'エビ', ami: '夕凪アミ', s
 function updateChips() {
   $('lvchip').firstChild.textContent = `レベル ${save.level}`;
   $('xpfill').style.width = Math.min(100, save.xp / xpNeed(save.level) * 100) + '%';
+  $('xptext').textContent = `${save.xp}/${xpNeed(save.level)} あと${Math.max(0, xpNeed(save.level) - save.xp)}`;
   $('coinchip').textContent = `🪙 ${coinsNow().toLocaleString()}`;
   $('bagbtn').textContent = `🎒 ${bagNow().length}/${BAG_MAX}`;
   // ホットバーと目標トラッカー
