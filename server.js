@@ -923,57 +923,68 @@ const NPC_TABLE = {
   home: [
     { name: '釣り人げん', role: 'ベテラン釣り人', color: '#7d5a3a', hat: '#e8d9a0', x: 8, z: 12, quest: true,
       lines: ['桟橋の先は魚影が濃いぞ。遠くへ投げるほど良い魚が来るってもんだ。',
-        '雨の日は魚の警戒が緩む。Luckが上がるって噂だよ。',
-        'バッグの魚は🔒で保存できる。間違えて売らなくて済むぞ。'] },
+        '雨の日は魚の警戒が緩む。いいのが寄ってくるよ。',
+        '大事な魚はバッグで🔒付けとけ。間違えて売っちまう前にさ。',
+        '腰がね、雨の前日だけ疼くんだ。今日は平気だよ。'] },
     { name: 'みなと', role: '港の子', color: '#55a8d8', hat: '#ffffff', x: -6, z: 16, quest: false,
       lines: ['沖の南東に潜水ブイがあるんだって！船で近づくと深海に潜れるらしいよ。',
         '霧の日はアタリが早いんだって。ほんとかな？',
-        'ため池の錦鯉、すごくきれいだよね。'] },
+        'ため池の錦鯉、朝いちばんが一番きれいだよ。',
+        'ねえ、感電した魚って見たことある？ビリビリ光るんだって。'] },
   ],
   yunagi: [
-    { name: '夕凪の老人', role: '物知り', color: '#b3543f', hat: '#f2e3c2', x: 6, z: 14, quest: true,
-      lines: ['夕凪タイはこの島の誇りじゃ。ミシック級の味がする。',
-        '嵐の日は大物が寄る。危険じゃが、釣り人にはご褒美じゃな。'] },
+    { name: '源三じい', role: '物知り', color: '#b3543f', hat: '#f2e3c2', x: 6, z: 14, quest: true,
+      lines: ['夕凪タイはこの島の誇りじゃ。若い頃、一匹で三日食えた。',
+        '嵐の日は大物が寄る。危ないが、釣り人にはご褒美じゃな。',
+        '夕日が沈むと風が止む。あの静けさが好きでここに住んどる。'] },
   ],
   hoshikuzu: [
-    { name: 'ほしくず研究員', role: '研究員', color: '#3a3f7d', hat: '#9fe8ff', x: -8, z: 14, quest: true,
-      lines: ['星屑プランクトンはLuck+40。研究の成果です！',
-        'シーラカンスは生きている化石。釣れたら図鑑を自慢できますよ。'] },
+    { name: '研究員スバル', role: '研究員', color: '#3a3f7d', hat: '#9fe8ff', x: -8, z: 14, quest: true,
+      lines: ['星屑プランクトン、餌にすると魚の寄りが全然違います。ぜひ試して。',
+        'シーラカンスは生きている化石。釣れたら私にも見せてください。',
+        '昨夜、流れ星を三つ見ました。願いごとは内緒です。'] },
   ],
   sango: [
-    { name: 'サンゴ職人', role: '職人', color: '#e05a7d', hat: '#ffffff', x: 7, z: 15, quest: true,
-      lines: ['珊瑚の竿は粘りが強い。リール戦で頼りになるよ。',
-        'ナポレオンフィッシュ、顔がでかいんだ。見たら笑うよ。'] },
+    { name: '職人ルカ', role: 'サンゴ職人', color: '#e05a7d', hat: '#ffffff', x: 7, z: 15, quest: true,
+      lines: ['珊瑚の竿は粘りが強いよ。引っ張り合いに負けない。',
+        'ナポレオンフィッシュ、顔がでかいんだ。見たら笑うよ。',
+        'この島の珊瑚は、朝と夕方で色が違って見えるんだ。'] },
   ],
   kazan: [
-    { name: '溶岩鍛冶', role: '鍛冶屋', color: '#8a3a2a', hat: '#ffd166', x: -7, z: 15, quest: true,
-      lines: ['火山の竿は溶岩の熱を宿してる。Luckも高いぞ。',
-        '池の火山錦鯉はシークレット級だ。狙うなら雨の日だな。'] },
+    { name: '鍛冶屋ゴウ', role: '鍛冶屋', color: '#8a3a2a', hat: '#ffd166', x: -7, z: 15, quest: true,
+      lines: ['火山の竿は溶岩の熱を宿してる。握るとほんのり温かいぞ。',
+        '池の火山錦鯉は滅多に出ない。狙うなら雨の日だな。',
+        '溶岩変異の魚は熱いから、素手で持つなよ。まあ持てないけどな。'] },
   ],
   yuki: [
-    { name: '雪原の猟師', role: '猟師', color: '#5a8ab8', hat: '#ffffff', x: 6, z: 13, quest: true,
-      lines: ['雪虫はLuck+65。寒い島の餌は強いんだ。',
-        'オヒョウは平たいくせに高く売れる。'] },
+    { name: '猟師ユキノ', role: '猟師', color: '#5a8ab8', hat: '#ffffff', x: 6, z: 13, quest: true,
+      lines: ['雪虫はいい餌だよ。寒い島の魚は、あれに弱いんだ。',
+        'オヒョウは平たいくせに高く売れる。不思議だよね。',
+        '凍結した魚、解凍したら普通に戻るのかな。いつも気になる。'] },
   ],
   sakura: [
-    { name: '桜守', role: '桜の番人', color: '#d86a9a', hat: '#ffe3ee', x: -6, z: 14, quest: true,
-      lines: ['桜エビはこの島だけの餌。Luck+75は伊達じゃないよ。',
-        '桜クマ魚を見た人は幸せになるって言い伝えがあるの。'] },
+    { name: '桜守サクラコ', role: '桜の番人', color: '#d86a9a', hat: '#ffe3ee', x: -6, z: 14, quest: true,
+      lines: ['桜エビはこの島だけの餌。魚の寄りが段違いだよ。',
+        '桜クマ魚を見た人は幸せになるって言い伝えがあるの。',
+        '花びらが水面に落ちると、魚が寄ってくる気がするの。'] },
   ],
   kinoko: [
-    { name: 'きのこ博士', role: '博士', color: '#a8543a', hat: '#f2e3c2', x: 7, z: 14, quest: true,
-      lines: ['クロマグロはミシック。重さも値段も桁違いだよ。',
-        '霧の日はLureが上がる。きのこもよく育つ。'] },
+    { name: 'キノコ博士', role: '博士', color: '#a8543a', hat: '#f2e3c2', x: 7, z: 14, quest: true,
+      lines: ['クロマグロは重さも値段も桁違いだよ。竿が折れるかと思った。',
+        '霧の日はアタリが早い。きのこもよく育つし、いいことづくめだ。',
+        '毒変異の魚は、見た目が一番きれいだったりするんだよね。'] },
   ],
   rai: [
-    { name: '雷使い', role: '謎の人', color: '#4a4a8a', hat: '#ffd166', x: -7, z: 14, quest: true,
-      lines: ['嵐の日はLuck+35。雷の島では常識さ。',
-        'シロワニ…あれは海の王者だ。'] },
+    { name: 'ライ', role: '謎の人', color: '#4a4a8a', hat: '#ffd166', x: -7, z: 14, quest: true,
+      lines: ['嵐の日は大物が寄る。雷の島では常識さ。',
+        'シロワニ…あれは海の王者だ。',
+        '感電の魚を釣ると、手が痺れる気がするんだ。気のせいかな。'] },
   ],
   ryu: [
-    { name: '竜の巫女', role: '巫女', color: '#2f7d5a', hat: '#ffd166', x: 6, z: 14, quest: true,
-      lines: ['竜島はシークレットが2種棲む唯一の島です。',
-        '深海の底にも、クマの気配がするとか…。'] },
+    { name: '巫女リュウカ', role: '巫女', color: '#2f7d5a', hat: '#ffd166', x: 6, z: 14, quest: true,
+      lines: ['この島には、滅多に見られない魚が二種類棲んでいます。',
+        '深海の底にも、クマの気配がするとか…。',
+        '竜の像は、昔からずっと海を見ています。何を待っているのでしょうね。'] },
   ],
 };
 function npcDefs() {
@@ -1145,14 +1156,27 @@ const BITE_MIN_MS = Number(process.env.FISHING_BITE_MIN_MS || 2500);
 const BITE_MAX_MS = Number(process.env.FISHING_BITE_MAX_MS || 7000);
 const BODY_LIMIT = 4096;
 
-// 変異（旧・品種）: [名前, 価格倍率, 出現重み%]
+// 変異: [名前, 価格倍率, 出現重み%]。倍率の昇順に並べる
+// （鑑定の「1段階アップ」はこの順序で進む。虹色が最上位）。
+// 期待倍率は旧6種の1.38倍に対し約1.40倍（ほぼ据え置き）。
 const VARIANTS = [
-  ['なし', 1.0, 68],
-  ['良型', 1.5, 20],
-  ['大物', 2.5, 7],
-  ['発光', 3.0, 2.5],
-  ['黄金', 5.0, 2],
-  ['虹色', 10.0, 0.5],
+  ['なし', 1.0, 71.95],
+  ['良型', 1.5, 11],
+  ['泡', 2.0, 5],
+  ['大物', 2.5, 3.5],
+  ['感電', 2.8, 2.4],
+  ['発光', 3.0, 1.6],
+  ['凍結', 3.4, 1.15],
+  ['毒', 3.8, 0.9],
+  ['炎', 4.2, 0.7],
+  ['桜', 4.6, 0.55],
+  ['黄金', 5.0, 0.4],
+  ['結晶', 5.8, 0.3],
+  ['影', 6.5, 0.2],
+  ['星屑', 7.2, 0.13],
+  ['幽霊', 8.2, 0.05],
+  ['溶岩', 9.0, 0.07],
+  ['虹色', 10.0, 0.1],
 ];
 // 商品カタログ（竿・餌・船。サーバーが正本で、GET /api/world の
 // catalog としてクライアントへ配る。販売島は島定義の shop が決める）
@@ -1305,9 +1329,10 @@ const size = Math.min(hi, lo + Math.floor(sizeRoll * (hi - lo + 1)));
 // mutationMult（エンチャント「変異の雫」系）で変異の重みが増える
 const mutMult = autoFish ? 1
   : Math.max(1, Math.min(12, Number(opts.mutationMult) || 1));
-// オート時は黄金・虹色（5倍/10倍）も出さない（価格が跳ねすぎないよう上限3倍）
+// オート時は3倍超の変異を出さない（価格が跳ねすぎないよう上限3倍。
+// 発光3倍までは出るが、凍結3.4倍以上は出ない）
 const variantWeights = VARIANTS.map(
-(v) => (autoFish && (v[0] === '黄金' || v[0] === '虹色')) ? 0
+(v) => (autoFish && v[1] > 3) ? 0
   : v[2] * (v[0] === 'なし'? 1: mutMult));
 const totalV = variantWeights.reduce((sum, w) => sum + w, 0);
 let rv = Math.random() * totalV;
@@ -1346,10 +1371,20 @@ function fishPower(fish) {
 function minReelMs(fish) {
   return Math.round(1500 + fishPower(fish) * 1200);
 }
+// レベル不足時の進捗の増え方（/秒）。レベル差（必要レベル−
+// プレイヤーレベル）が小さいほど進みやすく、大きいほど進みにくい。
+// 差1=+20、差2=+16、差3=+12、差4=+8、差5以上=+5（下限）。
+// 通常時+24/秒を超えない。クライアントも同じ式を使う
+// （サーバーがキャスト時に差を保持し、フッキング応答で渡す）。
+function underLevelGain(levelDiff) {
+  const diff = Math.max(0, Math.floor(Number(levelDiff) || 0));
+  if (diff <= 0) return 24;
+  return Math.max(5, 24 - diff * 4);
+}
 // 実際に適用する最低リール時間。クライアントの進捗は開始値
 // （35＋開始進捗エンチャント、上限95）から重なり続けて
 // +24/秒（gainMult倍・耐荷重オーバーで0.8倍、レベル不足時は
-// +2.5/秒）で満タンになる。これより長い最低時間を課すと、
+// underLevelGain(差)/秒）で満タンになる。これより長い最低時間を課すと、
 // 進捗が満タン近く（97で頭打ち）に張り付いたまま釣れない
 // 状態になるため、最低時間は「満タンまでの最短時間」を上限とする。
 // 高額魚ほど最低時間が長くなる性質は、その範囲で維持される。
@@ -1360,7 +1395,7 @@ function effectiveMinReelMs(p) {
   const heavy = p && p.fish && p.fish.weightKg > rod.maxKg * (1 + (ench.maxKgPct || 0))
     && !ench.heavyIgnore;
   const gain = (p && p.castUnderLevel)
-    ? 2.5 * (ench.gainMult || 1)
+    ? underLevelGain(p.castLevelDiff) * (ench.gainMult || 1)
     : 24 * (ench.gainMult || 1) * (heavy ? 0.8 : 1);
   const fillMs = ((100 - startProgress) / gain) * 1000;
   if (p && p.castUnderLevel) return Math.round(fillMs);
@@ -2911,6 +2946,22 @@ function publicQuest(q) {
   };
 }
 // 島・レベルに応じたクエスト生成（受注時にサーバーが決める）
+const QUEST_PHRASES = {
+  fish: ['%sで%sを%d匹釣ってきてほしい', '%sの%sが食べたいんだ。%d匹お願いできる？',
+    '%sで釣れる%sを%d匹、頼めないかな'],
+  rarity: ['レア以上の魚を%d匹釣ってきてほしい', 'いい魚が見たいんだ。レア以上を%d匹頼むよ',
+    'レア以上を%d匹釣れたら、腕前を認めるよ'],
+  sell: ['魚を売って合計%dコイン稼いでほしい', '商売の勉強だ。魚を売って%dコイン稼いでみて',
+    '合計%dコイン分の魚を売ってきてくれ'],
+  count: ['どんな魚でもいいから%d匹釣ってきてほしい', '数で勝負だ。魚を%d匹釣ってきて',
+    '魚なら何でもいい。%d匹頼んだよ'],
+};
+function questDesc(kind, ...args) {
+  const list = QUEST_PHRASES[kind];
+  let text = list[Math.floor(Math.random() * list.length)];
+  for (const a of args) text = text.replace(/%[sd]/, String(a));
+  return text;
+}
 function generateQuest(user, giver, island, level) {
   const isl = island || islandById('home');
   const pool = (isl.fish || []).filter((f) => (RARITY_TIER[f.rarity] ?? 0) <= 3);
@@ -2924,7 +2975,7 @@ function generateQuest(user, giver, island, level) {
     q = {
       type, target_name: def.name, need,
       title: `${def.name}を${need}匹`,
-      desc: `${isl.name}で${def.name}を${need}匹釣ってきてほしい`,
+      desc: questDesc('fish', isl.name, def.name, need),
       reward_coins: Math.round((def.value * need * 0.8 + 60) * scale),
       reward_xp: Math.round(30 * scale + need * 8),
     };
@@ -2933,7 +2984,7 @@ function generateQuest(user, giver, island, level) {
     q = {
       type, target_tier: 2, need,
       title: `レア以上を${need}匹`,
-      desc: `レア以上の魚を${need}匹釣ってきてほしい`,
+      desc: questDesc('rarity', need),
       reward_coins: Math.round(220 * scale),
       reward_xp: Math.round(45 * scale),
     };
@@ -2942,7 +2993,7 @@ function generateQuest(user, giver, island, level) {
     q = {
       type, need,
       title: `合計${need}コイン分売る`,
-      desc: `魚を売って合計${need}コイン稼いでほしい`,
+      desc: questDesc('sell', need),
       reward_coins: Math.round(need * 0.25 + 50),
       reward_xp: Math.round(35 * scale),
     };
@@ -2951,7 +3002,7 @@ function generateQuest(user, giver, island, level) {
     q = {
       type: 'count', need,
       title: `魚を${need}匹釣る`,
-      desc: `どんな魚でもいいから${need}匹釣ってきてほしい`,
+      desc: questDesc('count', need),
       reward_coins: Math.round(150 * scale),
       reward_xp: Math.round(40 * scale),
     };
@@ -3048,8 +3099,13 @@ async function questAbandon(fs2, user, body) {
   });
 }
 // 鑑定: 料金は価格の5%（最低10）。確率で変異が付く/1段階上がる。
-// なし→良型25%・大物10%・発光5%・黄金2%・虹色0.5%（残りは変化なし）。
-// 変異ありは35%で1段階アップ。虹色は対象外。
+// なし→下表の確率で変異が付く（合計約42%、残りは変化なし）。
+// 変異ありは35%で1段階アップ（VARIANTSの倍率昇順）。虹色は対象外。
+// 表はVARIANTSのindex 1.. に対応する付与確率。
+const APPRAISE_FROM_NONE = [
+  0.20, 0.09, 0.045, 0.028, 0.017, 0.011, 0.008, 0.0055, 0.004,
+  0.003, 0.0018, 0.0012, 0.0007, 0.0003, 0.0002, 0.0001,
+];
 function appraiseFee(price) { return Math.max(10, Math.ceil(price * 0.05)); }
 async function walletAppraise(store, user, body) {
   const txId = validTxId(body.txId) || ('appraise:' + crypto.randomBytes(8).toString('hex'));
@@ -3075,11 +3131,12 @@ async function walletAppraise(store, user, body) {
     let nextIdx = curIdx;
     const r = Math.random();
     if (curIdx <= 0) {
-      if (r < 0.005) nextIdx = 5;
-      else if (r < 0.025) nextIdx = 4;
-      else if (r < 0.075) nextIdx = 3;
-      else if (r < 0.175) nextIdx = 2;
-      else if (r < 0.425) nextIdx = 1;
+      // 高い段階から判定する（累積確率）
+      let acc = 0;
+      for (let i = APPRAISE_FROM_NONE.length - 1; i >= 0; i--) {
+        acc += APPRAISE_FROM_NONE[i];
+        if (r < acc) { nextIdx = i + 1; break; }
+      }
     } else if (r < 0.35) {
       nextIdx = curIdx + 1;
     }
@@ -4845,14 +4902,16 @@ const server = http.createServer(async (req, res) => {
         if (castIsland.id === DEEP_ISLAND.id) {
           return sendJson(res, 409, { ok: false, error: 'ここでは釣れないよ' });
         }
-        // 島ごとの必要レベル：足りなくてもキャストはできるが、リールゲージは
-        // 重なっている間ほんの少しだけ進み（+2.5/秒）、外れると速く減る
-        // （-34/秒）ため満タンは極めて難しい（不可能ではない）。判定は
+        // 島ごとの必要レベル：足りなくてもキャストはできるが、リールゲージの
+        // 増え方はレベル差で変わる（差1=+20/秒〜差5以上=+5/秒、外れると
+        // -26〜-34/秒）。差が大きいほど満タンは難しい（不可能ではない）。判定は
         // サーバーが把握するレベル（入室時にセーブから種付けし、profile同期・
         // セーブ保存で更新）で行い、キャスト申告では上げない。
         // reel_result 側では、満タン到達に必要な最短時間より早い成功申告を
         // 拒否する（改変クライアント対策）。
-        const underLevel = (p.level || 1) < (castIsland.requiredLevel || 1);
+        const levelDiff = Math.max(0,
+          (castIsland.requiredLevel || 1) - (p.level || 1));
+        const underLevel = levelDiff > 0;
         // オート釣りは運営付与された人だけ。付与なしのオート申告は拒否する
         // （通常釣りとして扱うと抽選制限を回避できてしまうため）。
         const autoCast = body.auto === true;
@@ -4882,6 +4941,7 @@ const server = http.createServer(async (req, res) => {
         p.rodId = rodId;
         p.castRod = rod;
         p.castUnderLevel = underLevel;
+        p.castLevelDiff = levelDiff;
          const enchRef = sanitizeEnchantRef(body.enchant);
 const ench = enchRef? enchRef.effects: { };
 p.castEnchant = ench;
@@ -4925,7 +4985,8 @@ mutationMult: ench.mutationMult, sizeBias: ench.sizeBias, auto: autoCast,
         return sendJson(res, 200, {
           ok: true, bobber: p.bobber, rodId, baitId, power,
           biteInMs: delay, island: castIsland.id, water: castTarget.kind,
-          underLevel, auto: autoCast, requiredLevel: castIsland.requiredLevel || 1,
+          underLevel, levelDiff, underLevelGain: underLevelGain(levelDiff),
+          auto: autoCast, requiredLevel: castIsland.requiredLevel || 1,
           level: p.level || 1, weather: weather.id,
         });
       }
@@ -4979,6 +5040,8 @@ heavy: p.fish.weightKg > rod.maxKg * (1 + (ench.maxKgPct || 0)),
 control: p.castControl?? rod.control,
 resilience: p.castResilience || rod.resilience,
 underLevel:!!p.castUnderLevel,
+levelDiff: p.castLevelDiff || 0,
+underLevelGain: underLevelGain(p.castLevelDiff || 0),
 startProgress: ench.startProgress || 0,
 gainMult: ench.gainMult || 1,
 decayMult: ench.decayMult || 1,
@@ -4994,7 +5057,7 @@ heavyIgnore:!!ench.heavyIgnore,
         }
         const elapsed = Date.now() - p.hookAt;
         if (body.success) {
-          // レベル不足時はゲージが +2.5/秒（gainMult倍）しか進まないため、
+          // レベル不足時はゲージが underLevelGain(差)/秒（gainMult倍）しか進まないため、
           // 開始進捗（35＋startProgress、上限95）から満タンまでの最短時間
           // より早い成功申告はあり得ないとして拒否する。十分な時間を
           // かけて満タンにすれば釣れる（極めて難しいが不可能ではない）。

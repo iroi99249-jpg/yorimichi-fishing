@@ -148,9 +148,11 @@ try {
     && page.includes('fishing-objective-hidden') && page.includes('#objective.collapsed'));
   check('閉じるボタンがパネル下部に常時固定（sticky）で配信される',
     page.includes('.panel .closebtn') && page.includes('position: sticky; bottom: 10px'));
-  check('レベル不足ゲージ（重なり時+2.5/秒・外れ時-34/秒）が配信される',
-    page.includes('reel.progress += 2.5 * (reel.gainMult || 1) * dt')
-    && page.includes('reel.progress -= 34 * dt'));
+  check('レベル不足ゲージ（差で増減が変わる式）が配信される',
+    page.includes('function underLevelGain(levelDiff)')
+    && page.includes('Math.max(5, 24 - diff * 4)')
+    && page.includes('reel.progress += reel.underLevelGain * (reel.gainMult || 1) * dt')
+    && page.includes('reel.progress -= underLevelDecay(reel.levelDiff) * dt'));
   check('管理パネルのFly・TP・エンチャント石付与が配信される',
     page.includes('id="adminflybtn"') && page.includes('id="admintpisland"')
     && page.includes('id="admintpplayer"') && page.includes('id="adminstonesbtn"')
@@ -173,7 +175,23 @@ try {
   {
     const { createRequire } = await import('node:module');
     const req = createRequire(import.meta.url);
-    const { drawFish } = req(path.join(root, 'server.js'));
+    const { drawFish, VARIANTS } = req(path.join(root, 'server.js'));
+    // 変異16種＋なし。倍率昇順で虹色が最上位、期待倍率は旧1.38とほぼ同じ
+    const variantNames = VARIANTS.map((v) => v[0]);
+    const variantEv = VARIANTS.reduce((sum, v) => sum + v[1] * v[2], 0)
+      / VARIANTS.reduce((sum, v) => sum + v[2], 0);
+    check('変異は感電含む17段階・倍率昇順・期待倍率ほぼ据え置き',
+      VARIANTS.length === 17 && variantNames.includes('感電')
+      && variantNames[VARIANTS.length - 1] === '虹色'
+      && VARIANTS.every((v, i) => i === 0 || v[1] > VARIANTS[i - 1][1])
+      && Math.abs(variantEv - 1.38) < 0.03,
+      `ev=${variantEv.toFixed(3)} names=${variantNames.join('/')}`);
+    // 通常抽選で新変異が出ること（統計）
+    const seenVariants = new Set();
+    for (let i = 0; i < 20000; i++) seenVariants.add(drawFish(0, 'home', 'sea', {}).variant);
+    check('通常抽選で感電など新変異が出る',
+      seenVariants.has('感電') && seenVariants.has('泡') && seenVariants.size >= 12,
+      [...seenVariants].join('/'));
     const tiers = { 'コモン': 0, 'アンコモン': 1, 'レア': 2, 'エピック': 3,
       'レジェンダリー': 4, 'ミシック': 5, 'シークレット': 6 };
     let rarePlus = 0;
@@ -182,11 +200,11 @@ try {
     for (let i = 0; i < N; i++) {
       const f = drawFish(200, 'home', 'sea', { auto: true, mutationMult: 12 });
       if ((tiers[f.rarity] ?? 0) >= 2) rarePlus++;
-      if (f.variant === '黄金' || f.variant === '虹色') goldRainbow++;
+      if ((f.variantMult || 1) > 3) goldRainbow++;
     }
     check('オート抽選ではレア以上がほぼ出ない（1%通常抽選のみ）',
       rarePlus / N < 0.01, `rarePlus=${rarePlus}/${N}`);
-    check('オート抽選では黄金・虹色がほぼ出ない',
+    check('オート抽選では3倍超の変異がほぼ出ない',
       goldRainbow / N < 0.005, `goldRainbow=${goldRainbow}/${N}`);
     let normalRare = 0;
     for (let i = 0; i < N; i++) {
@@ -1942,9 +1960,10 @@ try {
     const r = await act(p, 'reel_result', { success: true });
     return { status: r.status, data: { ...r.data, island: c.data.island } };
   }
-  // レベル不足: キャストはできるが underLevel フラグが立ち、ゲージは
-  // ほんの少ししか進まないため、短時間の成功申告はサーバーが拒否する
-  // （満タンに必要な最短時間の検証）。その後失敗申告で状態を片付ける
+  // レベル不足: キャストはできるが underLevel フラグが立ち、ゲージの
+  // 増え方はレベル差で変わる（差1=+20/秒〜差5以上=+5/秒）。
+  // 満タンに必要な最短時間より早い成功申告はサーバーが拒否する。
+  // その後失敗申告で状態を片付ける
   async function underLevelAttempt(p, level) {
     await act(p, 'profile', { rodId: 'carbon', level });
     const c = await act(p, 'cast', { rodId: 'carbon', power: 50 });
@@ -1952,8 +1971,8 @@ try {
     await sleep(c.data.biteInMs + 450);
     const h = await act(p, 'hook');
     if (!h.data.hooked) return { cast: c, hook: h, reel: null };
-    // レベル不足の満タン最短時間（約26秒）より十分短い時間で申告する
-    await sleep(3000);
+    // 満タン最短時間（差1でも開始35→+20/秒で3.25秒）より短い時間で申告する
+    await sleep(1200);
     const r = await act(p, 'reel_result', { success: true });
     const cleanup = await act(p, 'reel_result', { success: false });
     return { cast: c, hook: h, reel: r, cleanup };
@@ -2058,27 +2077,30 @@ try {
     hoshiCatch.data.caught === true && HOSHI_FISH.includes(hoshiCatch.data.fish.name),
     JSON.stringify(hoshiCatch.data));
 
-  // レベル不足でもキャストできるが、ゲージはほんの少ししか進まない
+  // レベル不足でもキャストできる。差1（Lv5→必要Lv6）は+20/秒
   const hoshiUnder = await underLevelAttempt(a, 5);
-  check('レベル不足でも星屑島でキャスト可＋underLevelフラグ（Lv6必要）',
+  check('レベル不足でも星屑島でキャスト可＋差1は+20/秒（Lv6必要）',
     hoshiUnder.cast.data.ok === true && hoshiUnder.cast.data.underLevel === true
     && hoshiUnder.cast.data.requiredLevel === 6 && hoshiUnder.cast.data.level === 5
-    && hoshiUnder.hook.data.underLevel === true,
+    && hoshiUnder.cast.data.levelDiff === 1 && hoshiUnder.cast.data.underLevelGain === 20
+    && hoshiUnder.hook.data.underLevel === true
+    && hoshiUnder.hook.data.levelDiff === 1 && hoshiUnder.hook.data.underLevelGain === 20
+    && hoshiUnder.hook.data.minReelMs === 3250,
     JSON.stringify({ cast: hoshiUnder.cast.data, hook: hoshiUnder.hook && hoshiUnder.hook.data }));
   check('レベル不足の短時間成功申告は拒否される（満タン最短時間のサーバー検証）',
     hoshiUnder.reel.status === 400 && hoshiUnder.reel.data.caught !== true,
     JSON.stringify(hoshiUnder.reel && hoshiUnder.reel.data));
   // 十分な時間をかければレベル不足でも釣れる（開始進捗エンチャントで短縮。
-  // 開始65→満タンまで+2.5/秒で14秒。サーバー最短はその85%）
+  // 差1・開始65→満タンまで+20/秒で1.75秒。サーバー最短はその85%）
   await act(a, 'profile', { rodId: 'carbon', level: 5 });
   const hoshiSlowCast = await act(a, 'cast', {
     rodId: 'carbon', power: 50, enchant: { id: 'start1', tier: 3 },
   });
   await sleep((hoshiSlowCast.data.biteInMs || 0) + 450);
   const hoshiSlowHook = await act(a, 'hook');
-  await sleep(12500);
+  await sleep(2500);
   const hoshiSlowReel = await act(a, 'reel_result', { success: true });
-  check('レベル不足でも十分な時間をかければ釣れる（ほんの少し進む）',
+  check('レベル不足でも十分な時間をかければ釣れる（差1はそこそこ進む）',
     hoshiSlowCast.data.underLevel === true && hoshiSlowHook.data.underLevel === true
     && hoshiSlowReel.data.caught === true
     && HOSHI_FISH.includes(hoshiSlowReel.data.fish.name),
@@ -2097,12 +2119,16 @@ try {
     && sail3.pos.x > 135 && sail3.pos.z < -135,
     JSON.stringify(sail3));
   pos.set(a.playerId, sail3.pos);
-  const sangoUnder = await underLevelAttempt(a, 7);
-  check('レベル不足でも珊瑚島でキャスト可だが短時間では釣れない（Lv8必要）',
+  const sangoUnder = await underLevelAttempt(a, 3);
+  check('レベル不足でも珊瑚島でキャスト可、差5は下限+5/秒で短時間では釣れない（Lv8必要）',
     sangoUnder.cast.data.ok === true && sangoUnder.cast.data.underLevel === true
     && sangoUnder.cast.data.requiredLevel === 8
+    && sangoUnder.cast.data.levelDiff === 5 && sangoUnder.cast.data.underLevelGain === 5
+    && sangoUnder.hook.data.levelDiff === 5 && sangoUnder.hook.data.underLevelGain === 5
+    && sangoUnder.hook.data.minReelMs === 13000
     && sangoUnder.reel.status === 400 && sangoUnder.reel.data.caught !== true,
-    JSON.stringify({ cast: sangoUnder.cast.data, reel: sangoUnder.reel && sangoUnder.reel.data }));
+    JSON.stringify({ cast: sangoUnder.cast.data, hook: sangoUnder.hook && sangoUnder.hook.data,
+      reel: sangoUnder.reel && sangoUnder.reel.data }));
   const sangoCatch = await catchOne(a, 8);
   check('珊瑚島の魚だけが釣れる',
     sangoCatch.data.island === 'sango' && sangoCatch.data.caught === true
