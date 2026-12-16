@@ -146,6 +146,83 @@ try {
   check('目標の表示切替（隠すとn/40だけ・設定保持）が配信される',
     page.includes('id="objtoggle"') && page.includes('id="objmini"')
     && page.includes('fishing-objective-hidden') && page.includes('#objective.collapsed'));
+  check('短期目標1行と釣果の山場（NEW・自己ベスト）表示が配信される',
+    page.includes('id="shortgoal"') && page.includes('function shortGoalText(g)')
+    && page.includes('function nextPurchaseGoal()')
+    && page.includes('function islandBookGoal()')
+    && page.includes('#objective.collapsed #shortgoal')
+    && page.includes('id="resultbadges"')
+    && page.includes("addBadge('new', '✨ NEW')")
+    && page.includes("addBadge('best', '🏆 自己ベスト！')")
+    && page.includes('function recordBookFish(fish)')
+    && page.includes('catchStreak += 1') && page.includes('catchStreak = 0'));
+  {
+    // 配信ページから純粋関数を切り出して目標選択・NEW/自己ベスト判定を検証
+    const extractFn = (name) => {
+      const m = page.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`));
+      if (!m) throw new Error(`extract ${name}`);
+      return m[0];
+    };
+    const shortGoalText = new Function(`return (${extractFn('shortGoalText')})`)();
+    const bamboo = { icon: '🎣', name: '竹の竿', price: 300, level: 2 };
+    const homeBook = { label: 'よりみち島', found: 0, total: 21 };
+    const goalCases = [
+      [{ coins: 0, level: 1, streak: 0, buy: bamboo, book: homeBook },
+        '🎣 あと300コインで竹の竿（Lv2〜）'],
+      [{ coins: 350, level: 2, streak: 0, buy: bamboo, book: homeBook },
+        '🎣 竹の竿が買える！'],
+      // 今の島で売っていないものは販売島を添える
+      [{ coins: 900, level: 4, streak: 0,
+        buy: { icon: '🎣', name: 'カーボン竿', price: 800, level: 4, away: '夕凪島' },
+        book: homeBook },
+        '🎣 カーボン竿が買える！（夕凪島）'],
+      [{ coins: 350, level: 1, streak: 0, buy: bamboo, book: null },
+        '🎣 あとLv1で竹の竿'],
+      // あと少しで買える場合は図鑑あと少しより購入を優先
+      [{ coins: 200, level: 2, streak: 0, buy: bamboo,
+        book: { label: 'よりみち島', found: 18, total: 21 } },
+        '🎣 あと100コインで竹の竿'],
+      // 購入が遠く図鑑があと少しなら図鑑を出す
+      [{ coins: 0, level: 5, streak: 0,
+        buy: { icon: '🎣', name: '夕凪の竿', price: 1200, level: 5 },
+        book: { label: 'よりみち島', found: 18, total: 21 } },
+        '📖 図鑑 18/21（あと3種）'],
+      // 連続5匹以上はコンボ表示（買えるものがある場合だけそちら優先）
+      [{ coins: 0, level: 5, streak: 7,
+        buy: { icon: '🎣', name: '夕凪の竿', price: 1200, level: 5 },
+        book: { label: 'よりみち島', found: 18, total: 21 } },
+        '🔥 連続7匹中！'],
+      [{ coins: 99999, level: 30, streak: 0, buy: null,
+        book: { label: '深海', found: 2, total: 6 } },
+        '📖 深海の図鑑 2/6'],
+      [{ coins: 0, level: 30, streak: 0, buy: null,
+        book: { label: '深海', found: 6, total: 6 } },
+        '📖 深海の図鑑コンプリート！'],
+      [{ coins: 0, level: 1, streak: 0, buy: null, book: null }, ''],
+    ];
+    const goalResults = goalCases.map(([input]) => shortGoalText(input));
+    check('短期目標の選択（次の竿・図鑑・コンボの優先順位）',
+      goalCases.every(([, want], i) => goalResults[i] === want),
+      JSON.stringify(goalResults));
+
+    const bookSave = { book: {} };
+    const recordBookFish = new Function('save',
+      `${extractFn('recordBookFish')}; return recordBookFish;`)(bookSave);
+    const firstCatch = recordBookFish({ name: 'アジ', size: 20 });
+    const smallerCatch = recordBookFish({ name: 'アジ', size: 18 });
+    const bestCatch = recordBookFish({ name: 'アジ', size: 25 });
+    bookSave.book['サバ'] = 3; // 数値だけの旧形式
+    const legacyCatch = recordBookFish({ name: 'サバ', size: 30 });
+    check('図鑑初登録NEWと自己ベスト判定（初登録はNEWのみ・最大サイズ保持）',
+      firstCatch.isNew === true && firstCatch.isBest === false
+      && smallerCatch.isNew === false && smallerCatch.isBest === false
+      && bestCatch.isNew === false && bestCatch.isBest === true
+      && bestCatch.prevMax === 20
+      && bookSave.book['アジ'].n === 3 && bookSave.book['アジ'].max === 25
+      && legacyCatch.isNew === false && bookSave.book['サバ'].n === 4
+      && bookSave.book['サバ'].max === 30,
+      JSON.stringify([firstCatch, smallerCatch, bestCatch, legacyCatch, bookSave.book]));
+  }
   check('閉じるボタンがパネル下部に常時固定（sticky）で配信される',
     page.includes('.panel .closebtn') && page.includes('position: sticky; bottom: 10px'));
   check('レベル不足ゲージ（差で増減が変わる式）が配信される',
@@ -175,7 +252,7 @@ try {
   {
     const { createRequire } = await import('node:module');
     const req = createRequire(import.meta.url);
-    const { drawFish, VARIANTS } = req(path.join(root, 'server.js'));
+    const { drawFish, VARIANTS, normalizeAngle, clampToWalkArea } = req(path.join(root, 'server.js'));
     // 変異16種＋なし。倍率昇順で虹色が最上位、期待倍率は旧1.38とほぼ同じ
     const variantNames = VARIANTS.map((v) => v[0]);
     const variantEv = VARIANTS.reduce((sum, v) => sum + v[1] * v[2], 0)
@@ -186,6 +263,18 @@ try {
       && VARIANTS.every((v, i) => i === 0 || v[1] > VARIANTS[i - 1][1])
       && Math.abs(variantEv - 1.38) < 0.03,
       `ev=${variantEv.toFixed(3)} names=${variantNames.join('/')}`);
+    check('normalizeAngleは巨大値・NaN・Infinityでも止まらず範囲内を返す',
+      [1e308, -1e308, 1e15, Math.PI * 3, -Math.PI * 3].every(
+        (a) => Number.isFinite(normalizeAngle(a))
+          && Math.abs(normalizeAngle(a)) <= Math.PI)
+      && normalizeAngle(NaN) === 0 && normalizeAngle(Infinity) === 0
+      && normalizeAngle(-Infinity) === 0
+      && Math.abs(normalizeAngle(Math.PI / 2) - Math.PI / 2) < 1e-12);
+    const clampedHuge = clampToWalkArea(1e308, -1e308);
+    check('clampToWalkAreaは極端な座標でも有限な歩行範囲内を返す',
+      Number.isFinite(clampedHuge.x) && Number.isFinite(clampedHuge.z)
+      && Math.abs(clampedHuge.x) <= 1000 && Math.abs(clampedHuge.z) <= 1000,
+      JSON.stringify(clampedHuge));
     // 通常抽選で新変異が出ること（統計）
     const seenVariants = new Set();
     for (let i = 0; i < 20000; i++) seenVariants.add(drawFish(0, 'home', 'sea', {}).variant);
@@ -214,6 +303,13 @@ try {
     check('通常抽選ではレア以上が普通に出る（オート制限が通常に波及しない）',
       normalRare / N > 0.05, `normalRare=${normalRare}/${N}`);
   }
+  check('再接続時の釣り状態同期・待機中Shake・取引二重押しガードが配信される',
+    page.includes('syncMyState(p.state, true)')
+    && page.includes('syncMyState(d.player.state, true)')
+    && page.includes('待機中はボタンもSpaceもShake')
+    && !page.includes('ボタンは早合わせ')
+    && page.includes('withTradeBusy')
+    && page.includes("withTradeBusy(() => apiJson('/api/quests/accept'"));
   check('幽霊アバター対策（heartbeat照合・ping無音検知・pagehide退室）が配信される',
     page.includes('sendHeartbeat') && page.includes("on('ping'")
     && page.includes('leftIds') && page.includes("addEventListener('pagehide'"));
@@ -712,7 +808,7 @@ try {
     const walletNoAuth = await fetch(WALLET_BASE + '/api/wallet');
     check('未ログインの財布取得は401', walletNoAuth.status === 401);
 
-    // 旧Webコイン＋旧バッグの初回移行
+    // 旧Webコイン＋旧バッグの移行は終了（申告しても入金・魚追加なし）
     const init1 = await wFetch('/api/wallet/init', {
       method: 'POST',
       body: JSON.stringify({
@@ -721,17 +817,17 @@ try {
                     { name: '存在しない魚', price: 99999, size: 10 }],
       }),
     });
-    check('旧Webコイン合算＋旧バッグ移行（不正な魚は除外）',
-      init1.status === 200 && init1.data.balance === 125
-      && init1.data.migratedCoins === 125 && init1.data.migratedFish === 1
-      && init1.data.bag.length === 1 && init1.data.bag[0].name === 'アジ',
+    check('旧コイン・旧バッグを申告しても入金・魚追加されない',
+      init1.status === 200 && init1.data.balance === 0
+      && init1.data.migratedCoins === 0 && init1.data.migratedFish === 0
+      && init1.data.bag.length === 0,
       JSON.stringify(init1.data));
     const init2 = await wFetch('/api/wallet/init', {
       method: 'POST',
       body: JSON.stringify({ legacyCoins: 9999, legacyBag: [] }),
     });
-    check('移行合算は一度だけ（二重合算しない）',
-      init2.data.migratedAlready === true && init2.data.balance === 125,
+    check('移行済み扱いになり再申告でも増えない',
+      init2.data.migratedAlready === true && init2.data.balance === 0,
       JSON.stringify(init2.data));
 
     // 購入は入室中プレイヤーの現在島・レベルでサーバー検証される
@@ -750,13 +846,26 @@ try {
       method: 'POST', body: JSON.stringify({ level: 15 }),
     });
     let wp = joinHigh.data;
+    const hugeMove = await wFetch('/api/action', {
+      method: 'POST',
+      body: JSON.stringify({
+        playerId: wp.playerId, token: wp.token, type: 'move',
+        x: 1e308, z: -1e308, rotY: 1e308, moving: true,
+      }),
+    });
+    check('極端な座標・向きのmoveでも有限な位置・向きで応答する',
+      hugeMove.status === 200 && hugeMove.data.ok === true
+      && Number.isFinite(hugeMove.data.x) && Number.isFinite(hugeMove.data.z)
+      && Number.isFinite(hugeMove.data.rotY)
+      && Math.abs(hugeMove.data.rotY) <= Math.PI,
+      JSON.stringify(hugeMove.data));
     // 残高不足では買えない
     const buyShort = await wFetch('/api/wallet/buy', {
       method: 'POST',
       body: JSON.stringify({ kind: 'rod', itemId: 'bamboo', txId: 'buy:short1' }),
     });
     check('残高不足で購入不可', buyShort.status === 400
-      && buyShort.data.balance === 125, JSON.stringify(buyShort.data));
+      && buyShort.data.balance === 0, JSON.stringify(buyShort.data));
 
     // Bot同期：認証なし401、ありで台帳取得→確定残高反映
     const pendingNoAuth = await fetch(WALLET_BASE + '/api/coin-sync/pending');
@@ -764,24 +873,23 @@ try {
     const syncHeaders = { 'x-coin-sync-secret': 'test-sync-secret' };
     const pending1 = await (await fetch(WALLET_BASE + '/api/coin-sync/pending',
       { headers: syncHeaders })).json();
-    check('同期台帳に移行分が載る＋財布一覧',
-      pending1.ok === true && pending1.entries.length === 1
-      && pending1.entries[0].kind === 'migrate' && pending1.entries[0].delta === 125
+    check('同期台帳に移行分は載らない＋財布一覧',
+      pending1.ok === true && pending1.entries.length === 0
       && pending1.wallets.some((w) => w.id === '3333729501692698646'),
       JSON.stringify(pending1));
     const confirm1 = await fetch(WALLET_BASE + '/api/coin-sync/confirm', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...syncHeaders },
       body: JSON.stringify({
-        users: [{ id: '3333729501692698646', name: '財布テスト', balance: 1125 }],
+        users: [{ id: '3333729501692698646', name: '財布テスト', balance: 1000 }],
         ackTxIds: pending1.entries.map((e) => e.txId),
       }),
     });
     check('同期confirm受付', confirm1.status === 200);
     const walletAfterSync = await wFetch('/api/wallet');
     check('確定残高が反映され未同期が消える',
-      walletAfterSync.data.balance === 1125
-      && walletAfterSync.data.confirmedBalance === 1125
+      walletAfterSync.data.balance === 1000
+      && walletAfterSync.data.confirmedBalance === 1000
       && walletAfterSync.data.pendingDelta === 0,
       JSON.stringify(walletAfterSync.data));
 
@@ -791,15 +899,39 @@ try {
       body: JSON.stringify({ kind: 'rod', itemId: 'bamboo', txId: 'buy:test1' }),
     });
     check('竿購入で残高が減る（サーバー価格）',
-      buy1.status === 200 && buy1.data.balance === 825 && buy1.data.spent === 300,
+      buy1.status === 200 && buy1.data.balance === 700 && buy1.data.spent === 300,
       JSON.stringify(buy1.data));
     const buyDup = await wFetch('/api/wallet/buy', {
       method: 'POST',
       body: JSON.stringify({ kind: 'rod', itemId: 'bamboo', txId: 'buy:test1' }),
     });
     check('同じ取引IDの再送は二重に減らない',
-      buyDup.data.duplicate === true && buyDup.data.balance === 825,
+      buyDup.data.duplicate === true && buyDup.data.balance === 700,
       JSON.stringify(buyDup.data));
+
+    const buyReuseItem = await wFetch('/api/wallet/buy', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'bait', itemId: 'worm', packs: 1, txId: 'buy:test1' }),
+    });
+    const w2Payload = Buffer.from(JSON.stringify({
+      id: '3333729501692698647', name: '財布テスト2', exp: Date.now() + 900000,
+    })).toString('base64url');
+    const w2Sig = crypto.createHmac('sha256', 'test-session-secret')
+      .update(w2Payload).digest().toString('base64url');
+    const buyReuseUser = await fetch(WALLET_BASE + '/api/wallet/buy', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: `fishing_session=${w2Payload}.${w2Sig}`,
+      },
+      body: JSON.stringify({ kind: 'rod', itemId: 'bamboo', txId: 'buy:test1' }),
+    });
+    const walletAfterReuse = await wFetch('/api/wallet');
+    check('取引IDの別商品・別ユーザー再利用は409で無料購入にならない',
+      buyReuseItem.status === 409 && buyReuseUser.status === 409
+      && walletAfterReuse.data.balance === 700,
+      JSON.stringify([buyReuseItem.data, buyReuseUser.status,
+        walletAfterReuse.data.balance]));
 
     // 島限定商品は販売島以外では買えない（竿・餌・船）
     const buyCoralHome = await wFetch('/api/wallet/buy', {
@@ -827,23 +959,6 @@ try {
     });
     check('記録のない魚は売れない', sellFake.status === 400,
       JSON.stringify(sellFake.data));
-    const migratedFishId = walletAfterSync.data.bag[0].id;
-    const sell1 = await wFetch('/api/wallet/sell', {
-      method: 'POST',
-      body: JSON.stringify({ fishIds: [migratedFishId], txId: 'sell:test1' }),
-    });
-    check('売却で残高が増える',
-      sell1.status === 200 && sell1.data.soldTotal === 28
-      && sell1.data.balance === 853 && sell1.data.bag.length === 0,
-      JSON.stringify(sell1.data));
-    const sellDup = await wFetch('/api/wallet/sell', {
-      method: 'POST',
-      body: JSON.stringify({ fishIds: [migratedFishId], txId: 'sell:test1' }),
-    });
-    check('売却の再送も冪等（二重に増えない）',
-      sellDup.data.duplicate === true && sellDup.data.balance === 853,
-      JSON.stringify(sellDup.data));
-
     // 釣った魚がサーバーバッグに記録され、売れる（入室済みプレイヤーを使う）
     const wAct = (type, extra = {}) => wFetch('/api/action', {
       method: 'POST',
@@ -870,33 +985,62 @@ try {
     const wHook = await wAct('hook');
     check('財布テスト用フッキング', wHook.data.hooked === true, JSON.stringify(wHook.data));
     await sleep((wHook.data.minReelMs || 1500) + 100);
-    const wReel = await wAct('reel_result', { success: true });
-    check('釣果がサーバーバッグに記録される',
-      wReel.data.caught === true && wReel.data.fish.bagged === true
-      && wReel.data.fish.bagCount === 1,
-      JSON.stringify(wReel.data));
+    const reelParallel = await Promise.all([
+      wAct('reel_result', { success: true }),
+      wAct('reel_result', { success: true }),
+    ]);
+    const wReel = reelParallel.find((r) => r.data.caught === true) || reelParallel[0];
+    check('reel_result並行送信でも魚は1匹だけバッグに入る',
+      reelParallel.filter((r) => r.data.caught === true).length === 1
+      && reelParallel.some((r) => r.status === 409)
+      && wReel.data.fish.bagged === true && wReel.data.fish.bagCount === 1,
+      JSON.stringify(reelParallel.map((r) => [r.status, r.data.caught])));
     const walletWithFish = await wFetch('/api/wallet');
     check('バッグに釣った魚が入っている',
       walletWithFish.data.bag.length === 1
       && walletWithFish.data.bag[0].price === wReel.data.fish.price,
       JSON.stringify(walletWithFish.data.bag));
+    const sellReuseBuyTx = await wFetch('/api/wallet/sell', {
+      method: 'POST',
+      body: JSON.stringify({ all: true, txId: 'buy:test1' }),
+    });
+    const walletAfterSellReuse = await wFetch('/api/wallet');
+    check('購入の取引IDで売却しようとしても409で魚は消えない',
+      sellReuseBuyTx.status === 409
+      && walletAfterSellReuse.data.bag.length === 1
+      && walletAfterSellReuse.data.balance === 700,
+      JSON.stringify([sellReuseBuyTx.data, walletAfterSellReuse.data.balance,
+        walletAfterSellReuse.data.bag.length]));
     const sellAll = await wFetch('/api/wallet/sell', {
       method: 'POST',
       body: JSON.stringify({ all: true, txId: 'sell:all1' }),
     });
     check('全部売りで釣果分が増える',
       sellAll.status === 200
-      && sellAll.data.balance === 853 + wReel.data.fish.price
+      && sellAll.data.balance === 700 + wReel.data.fish.price
       && sellAll.data.bag.length === 0,
       JSON.stringify(sellAll.data));
+    const sellAllDup = await wFetch('/api/wallet/sell', {
+      method: 'POST',
+      body: JSON.stringify({ all: true, txId: 'sell:all1' }),
+    });
+    const sellReuseParams = await wFetch('/api/wallet/sell', {
+      method: 'POST',
+      body: JSON.stringify({ fishIds: ['deadbeefdeadbeef'], txId: 'sell:all1' }),
+    });
+    check('売却の同一再送は冪等・内容違いの再利用は409',
+      sellAllDup.data.duplicate === true
+      && sellAllDup.data.balance === sellAll.data.balance
+      && sellReuseParams.status === 409,
+      JSON.stringify([sellAllDup.data.balance, sellReuseParams.status]));
 
     // 未同期台帳に購入・売却が溜まり、confirmで消える（冪等な再confirm含む）
     const pending2 = await (await fetch(WALLET_BASE + '/api/coin-sync/pending',
       { headers: syncHeaders })).json();
     check('未同期台帳に購入・売却が溜まる',
-      pending2.entries.length === 3
+      pending2.entries.length === 2
       && pending2.entries.some((e) => e.kind === 'buy' && e.delta === -300)
-      && pending2.entries.filter((e) => e.kind === 'sell').length === 2,
+      && pending2.entries.filter((e) => e.kind === 'sell').length === 1,
       JSON.stringify(pending2.entries));
     const confirmBody = {
       users: [{ id: '3333729501692698646', name: '財布テスト', balance: sellAll.data.balance }],
@@ -964,6 +1108,16 @@ try {
       && world0.islands.find((i) => i.id === 'ryu').shop.boats.includes('ryuboat')
       && !world0.islands.find((i) => i.id === 'home').shop.boats.includes('jet'),
       JSON.stringify(world0.catalog && world0.islands.map((i) => [i.id, i.shop])));
+    check('餌カタログ（新価格・変異効果と有効島レベル上限）',
+      world0.catalog.baits.some((b) => b.id === 'worm' && b.price === 5
+        && b.mutationMult === 1.2 && b.mutationMaxLevel === 5)
+      && world0.catalog.baits.some((b) => b.id === 'sakuraebi' && b.price === 85
+        && b.mutationMult === 1.7 && b.mutationMaxLevel === 22)
+      && world0.catalog.baits.some((b) => b.id === 'ryubait' && b.price === 170
+        && b.mutationMult === 1.85 && b.mutationMaxLevel === 30)
+      && world0.catalog.baits.every((b) => b.mutationMult > 1
+        && b.mutationMaxLevel >= 5 && b.desc.includes('変異の出やすさ')),
+      JSON.stringify(world0.catalog.baits));
     check('管理者限定竿はカタログにあるがどの島の品揃えにも入っていない',
       world0.catalog.rods.some((r) => r.id === 'admin' && r.price === 0 && r.level === 1 && r.luck === 220)
       && world0.islands.every((i) => !i.shop.rods.includes('admin')),
@@ -1419,6 +1573,34 @@ try {
     const holdStoneEmpty = await aAct('hold_stone');
     check('石を持っていない人は手に持てない（サーバー検証）',
       holdStoneEmpty.status === 409, JSON.stringify(holdStoneEmpty.data));
+
+    // 図鑑の自己ベスト（book.max）がサーバーセーブを往復できること。
+    // 形が違う図鑑エントリは穴塞ぎの型チェックで弾かれること
+    const putBookSave = await aFetch('/api/save', {
+      method: 'PUT',
+      body: JSON.stringify({
+        stones: 0, level: 1, xp: 0,
+        book: { 'アジ': { n: 3, max: 25 }, 'タイ': { n: 1, max: 42 } },
+      }),
+    });
+    const getBookSave = await aFetch('/api/save');
+    check('図鑑の自己ベスト（n/max）がサーバーセーブに保存・復元できる',
+      putBookSave.status === 200
+      && getBookSave.data.save.book['アジ'].n === 3
+      && getBookSave.data.save.book['アジ'].max === 25
+      && getBookSave.data.save.book['タイ'].max === 42,
+      JSON.stringify([putBookSave.status, getBookSave.data.save && getBookSave.data.save.book]));
+    const putBadBook = await aFetch('/api/save', {
+      method: 'PUT',
+      body: JSON.stringify({ book: { 'アジ': { n: '3', max: 25 } } }),
+    });
+    const putBadBook2 = await aFetch('/api/save', {
+      method: 'PUT',
+      body: JSON.stringify({ book: { 'アジ': { n: 3, max: -1 } } }),
+    });
+    check('型が不正な図鑑エントリのセーブPUTは400',
+      putBadBook.status === 400 && putBadBook2.status === 400,
+      JSON.stringify([putBadBook.status, putBadBook2.status]));
     await aAct('leave');
 
     // ---- 最後に辞めた場所から開始 ----
@@ -1573,9 +1755,9 @@ try {
     check('珊瑚島で珊瑚の竿・サンゴエビ・珊瑚カタマランを買える（価格はサーバー決定）',
       sailSango.leave && sailSango.leave.data.ok === true
       && buyCoral.status === 200 && buyCoral.data.spent === 3500
-      && buyCoralBait.status === 200 && buyCoralBait.data.spent === 250
+      && buyCoralBait.status === 200 && buyCoralBait.data.spent === 125
       && buyCoralBoat.status === 200 && buyCoralBoat.data.spent === 4000
-      && buyCoralBoat.data.balance === 50000 - 3500 - 250 - 4000,
+      && buyCoralBoat.data.balance === 50000 - 3500 - 125 - 4000,
       JSON.stringify([buyCoral.data, buyCoralBait.data, buyCoralBoat.data]));
     await moveToW(153.5, -143.5, 0);
     const sailKazan = await sailRoute(wAct, -155, 90,
@@ -1596,7 +1778,7 @@ try {
     check('火山島で火山の竿・溶岩ミミズ・溶岩ジェットを買える',
       sailKazan.leave && sailKazan.leave.data.ok === true
       && buyVolcano.status === 200 && buyVolcano.data.spent === 15000
-      && buyLavaBait.status === 200 && buyLavaBait.data.spent === 450
+      && buyLavaBait.status === 200 && buyLavaBait.data.spent === 275
       && buyLavaJet.status === 200 && buyLavaJet.data.spent === 12000,
       JSON.stringify([buyVolcano.data, buyLavaBait.data, buyLavaJet.data]));
     await wAct('leave');
@@ -2545,7 +2727,7 @@ try {
         .update(payload).digest().toString('base64url');
       return `fishing_session=${payload}.${sig}`;
     };
-    const ckA = featCookie('4444729501692698644', '機能テストA');
+    const ckA = featCookie('1113729501692698644', '機能テストA'); // 管理者ID（魚付与でバッグを用意する）
     const ckB = featCookie('5555729501692698645', '機能テストB');
     const fFetch = async (pathname, ck, opts = {}) => {
       const res = await fetch(FEAT_BASE + pathname, {
@@ -2572,6 +2754,19 @@ try {
       && featWorld.abyss.fish.length === 6
       && featWorld.abyss.fish.some((f) => f.rarity === 'シークレット'),
       JSON.stringify(featWorld.abyss && featWorld.abyss.buoy));
+    // 深海バランス: Lv15・Luck0期待値（サイズ倍率平均1.15／固定サイズ0.7、
+    // 変異期待倍率約1.3954）が雪原〜桜並みの400〜550に収まる
+    const abyssEv = (() => {
+      const pool = featWorld.abyss.fish;
+      const totalW = pool.reduce((sum, f) => sum + f.weight, 0);
+      return pool.reduce((sum, f) => sum + f.weight * f.value
+        * (f.maxCm > f.minCm ? 1.15 : 0.7), 0) / totalW * 1.3954;
+    })();
+    check('深海はLv15・期待値400〜550（島の進行を飛ばさない）',
+      featWorld.abyss.island.requiredLevel === 15
+      && abyssEv >= 400 && abyssEv <= 550
+      && featWorld.abyss.fish.find((f) => f.name === '深海クマ魚').value === 10000,
+      JSON.stringify({ requiredLevel: featWorld.abyss.island.requiredLevel, abyssEv }));
     const featPage = await (await fetch(FEAT_BASE + '/')).text();
     check('天候・クエスト・鑑定・贈り物・保存・深海・住人のUIが配信される',
       featPage.includes('weatherAt') && featPage.includes('rainPoints')
@@ -2579,15 +2774,33 @@ try {
       && featPage.includes('appraiseFish') && featPage.includes('openGiftSend')
       && featPage.includes('toggleFishLock') && featPage.includes('buildAbyssZone')
       && featPage.includes('buildNpcs') && featPage.includes('受け取り箱'));
+    check('クライアント表示が新バランスと一致（深海Lv15・鑑定12%3回・餌フォールバック）',
+      featPage.includes('深海（Lv15〜）') && !featPage.includes('深海（Lv10〜）')
+      && featPage.includes('価格の12%・最低10コイン')
+      && featPage.includes('f.price * 0.12')
+      && featPage.includes('鑑定は1匹3回までだよ')
+      && featPage.includes("id: 'ryubait'")
+      && featPage.includes('price: 170') && featPage.includes('mutationMaxLevel: 30')
+      && featPage.includes("name: '深海クマ魚', value: 10000"));
 
     const legacyBag = Array.from({ length: 40 }, () => (
       { name: 'アジ', price: 320, size: 20 }));
     const featInitA = await fPost('/api/wallet/init', ckA,
       { legacyCoins: 5000, legacyBag });
-    check('機能テスト用バッグ初期化（40匹）',
-      featInitA.data.ok && featInitA.data.bag.length === 40,
+    check('旧申告ではバッグ・残高が増えない（機能テスト）',
+      featInitA.data.ok && featInitA.data.bag.length === 0
+      && featInitA.data.balance === 0 && featInitA.data.migratedCoins === 0,
       JSON.stringify(featInitA.data).slice(0, 200));
     await fPost('/api/wallet/init', ckB, { legacyCoins: 100, legacyBag: [] });
+    // バッグは管理者パネルの魚付与で用意する（黄金アジ40匹）
+    for (let i = 0; i < 4; i++) {
+      await fPost('/api/admin/panel/grant-fish', ckA,
+        { name: 'アジ', variant: '黄金', size: 30, count: 10 });
+    }
+    const featBagSeed = await fFetch('/api/wallet', ckA);
+    check('機能テスト用バッグ初期化（付与で40匹）',
+      featBagSeed.data.bag.length === 40,
+      JSON.stringify(featBagSeed.data.bag.length));
     const featJoin = await fPost('/api/join', ckA, { name: '機能テストA' });
     check('機能テスト入室', featJoin.data.ok === true, JSON.stringify(featJoin.data).slice(0, 200));
     const featAct = (type, extra = {}) => fPost('/api/action', ckA, {
@@ -2642,7 +2855,40 @@ try {
     const doneQuest = questsAfterSell.data.quests.find((q) => q.id === sellQuest.id);
     check('売却でクエスト進捗が進み達成になる',
       !!doneQuest && doneQuest.done === true, JSON.stringify(doneQuest));
-    const balBeforeClaim = sellAllFeat.data.balance;
+    // クエスト報酬の台帳IDを別取引で先に使うと、報告は409になり
+    // クエストは消費されない（報酬だけ消える／二重払いにならない）
+    const poisonBuy = await fPost('/api/wallet/buy', ckA,
+      { kind: 'bait', itemId: 'worm', packs: 1, txId: 'quest:' + sellQuest.id });
+    const claimPoisoned = await fPost('/api/quests/claim', ckA,
+      { questId: sellQuest.id });
+    const questsAfterPoison = await fFetch('/api/quests', ckA);
+    check('台帳ID競合ではクエスト報酬が成立せずクエストも残る',
+      poisonBuy.data.ok === true && claimPoisoned.status === 409
+      && questsAfterPoison.data.quests.some(
+        (q) => q.id === sellQuest.id && q.done === true),
+      JSON.stringify([poisonBuy.data.ok, claimPoisoned.status,
+        questsAfterPoison.data.quests.map((q) => q.id)]));
+    await fPost('/api/quests/abandon', ckA, { questId: sellQuest.id });
+    sellQuest = null;
+    for (let i = 0; i < 30 && !sellQuest; i++) {
+      const acc = await fPost('/api/quests/accept', ckA, { giver: '商人まる' });
+      if (!acc.data.ok) break;
+      if (acc.data.quest.type === 'sell') sellQuest = acc.data.quest;
+      else await fPost('/api/quests/abandon', ckA, { questId: acc.data.quest.id });
+    }
+    await fPost('/api/admin/panel/grant-fish', ckA,
+      { name: 'アジ', variant: '黄金', size: 30, count: 10 });
+    const bagForAppraise = (await fFetch('/api/wallet', ckA)).data.bag
+      .filter((f) => !f.locked);
+    const appraiseFirst = await fPost('/api/wallet/appraise', ckA,
+      { fishId: bagForAppraise[0].id, txId: 'appraise:reuse1' });
+    const appraiseReuse = await fPost('/api/wallet/appraise', ckA,
+      { fishId: bagForAppraise[1].id, txId: 'appraise:reuse1' });
+    check('鑑定の取引IDを別の魚に再利用すると409で無料鑑定にならない',
+      appraiseFirst.data.ok === true && appraiseReuse.status === 409,
+      JSON.stringify([appraiseFirst.data.ok, appraiseReuse.status]));
+    const sellAllFeat2 = await fPost('/api/wallet/sell', ckA, { all: true });
+    const balBeforeClaim = sellAllFeat2.data.balance;
     const claimRes = await fPost('/api/quests/claim', ckA,
       { questId: sellQuest.id });
     check('クエスト報告で報酬コイン＋XP',
@@ -2672,8 +2918,9 @@ try {
     const balBeforeAppraise = (await fFetch('/api/wallet', ckA)).data.balance;
     const appraiseRes = await fPost('/api/wallet/appraise', ckA,
       { fishId: lockId, txId: 'appraise:test-1' });
-    check('鑑定で料金が引かれ結果が返る',
-      appraiseRes.data.ok && appraiseRes.data.fee >= 10
+    // 黄金アジ（価格160）の鑑定料は12%で20コイン
+    check('鑑定で料金が引かれ結果が返る（料金は価格の12%）',
+      appraiseRes.data.ok && appraiseRes.data.fee === 20
       && appraiseRes.data.balance === balBeforeAppraise - appraiseRes.data.fee
       && typeof appraiseRes.data.changed === 'boolean',
       JSON.stringify(appraiseRes.data).slice(0, 300));
@@ -2681,6 +2928,21 @@ try {
       { fishId: lockId, txId: 'appraise:test-1' });
     check('鑑定の二重実行は冪等', appraiseDup.data.duplicate === true
       && appraiseDup.data.balance === appraiseRes.data.balance);
+    // 鑑定は1匹3回まで（残り2回は成功し、4回目は409）
+    const appraise2nd = await fPost('/api/wallet/appraise', ckA,
+      { fishId: lockId, txId: 'appraise:test-2' });
+    const appraise3rd = await fPost('/api/wallet/appraise', ckA,
+      { fishId: lockId, txId: 'appraise:test-3' });
+    const appraise4th = await fPost('/api/wallet/appraise', ckA,
+      { fishId: lockId, txId: 'appraise:test-4' });
+    const bagAfterAppraise = (await fFetch('/api/wallet', ckA)).data.bag
+      .find((f) => f.id === lockId);
+    check('鑑定は1匹3回まで（4回目は409）',
+      appraise2nd.data.ok === true && appraise3rd.data.ok === true
+      && appraise4th.status === 409
+      && bagAfterAppraise && bagAfterAppraise.appraised === 3,
+      JSON.stringify([appraise2nd.data.ok, appraise3rd.data.ok,
+        appraise4th.status, bagAfterAppraise && bagAfterAppraise.appraised]));
 
     // 贈り物: 検索→送信→相手の受け取り箱→受け取り
     const searchRes = await fFetch(

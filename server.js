@@ -370,18 +370,23 @@ const WHIRLPOOL = { x: -330, z: -385, r: 4.5 }; // 潜れる渦（遠い海域�
 // 深海エリア（公開）。沖の潜水ブイから船で潜れる。隠しの水中エリアとは別物で、
 // コンパス・図鑑・ヘルプに出してよい。海底の足場から周りの深海へ投げて釣る。
 const ABYSS_BUOY = { x: 170, z: 190, r: 6 }; // 潜水ブイ（南東の沖）
+// 深海の期待値（Luck0・変異込み）は約473コイン/匹で、雪原島（約431）と
+// 桜島（約551）の間。必要レベルも雪原島と同じLv15にし、島の進行を
+// 飛ばさない「寄り道」程度の稼ぎに抑えている（旧: Lv10・約838で
+// 火山〜きのこ島を飛ばしていた）。高レアの価格を圧縮してLuckでの
+// 伸びも抑えた（氷の竿Luck140で約709、桜島の約757未満）。
 const ABYSS_FISH = [
-  fishDef('深海アンコウ', 220, 26, 30, 70, 'コモン', 14, '#4a5a7d', 'angler'),
-  fishDef('デメニギス', 300, 20, 10, 20, 'アンコモン', 6, '#7dc9a8', 'fish'),
-  fishDef('リュウグウノツカイ', 650, 12, 200, 400, 'レア', 10, '#c9d6e8', 'long'),
-  fishDef('深海クラゲ', 900, 8, 30, 80, 'エピック', 8, '#b197fc', 'round'),
-  fishDef('ダイオウイカ', 2400, 3.5, 300, 600, 'レジェンダリー', 12, '#e05a7d', 'squid'),
-  fishDef('深海クマ魚', 20000, 0.1, 50, 50, 'シークレット', 20, '#3a9ad8', 'bear'),
+  fishDef('深海アンコウ', 170, 30, 30, 70, 'コモン', 14, '#4a5a7d', 'angler'),
+  fishDef('デメニギス', 230, 22, 10, 20, 'アンコモン', 6, '#7dc9a8', 'fish'),
+  fishDef('リュウグウノツカイ', 390, 11, 200, 400, 'レア', 10, '#c9d6e8', 'long'),
+  fishDef('深海クラゲ', 570, 6, 30, 80, 'エピック', 8, '#b197fc', 'round'),
+  fishDef('ダイオウイカ', 1100, 2.5, 300, 600, 'レジェンダリー', 12, '#e05a7d', 'squid'),
+  fishDef('深海クマ魚', 10000, 0.08, 50, 50, 'シークレット', 20, '#3a9ad8', 'bear'),
 ];
 const ABYSS_ISLAND = {
-  id: '__abyss', name: '深海', icon: '🌊', ox: 220, oz: 400, requiredLevel: 10,
+  id: '__abyss', name: '深海', icon: '🌊', ox: 220, oz: 400, requiredLevel: 15,
   merchant: '', merchantColor: '#2a6b9a', merchantHat: '#ffffff',
-  desc: '沖の潜水ブイから潜れる深海。発光する魚たちが棲む（Lv10〜）',
+  desc: '沖の潜水ブイから潜れる深海。発光する魚たちが棲む（Lv15〜）',
   shop: { rods: [], baits: [], boats: [] },
   theme: {
     sand: '#8a94a8', grass: '#1c3a5e', path: '#6b7d94', pierWood: '#4a5a6b', pierDark: '#33424f',
@@ -586,6 +591,10 @@ function islandAtPier(x, z) {
 }
 // 和集合の中で最も近い点へクランプ（海や範囲外へ出さない）
 function clampToWalkArea(x, z) {
+  // 極端な座標（1e308等）では距離の2乗がInfinityになり最近傍判定が
+  // 壊れるため、ワールド範囲より十分広い±1000へ先にクランプする
+  x = Number.isFinite(x) ? Math.max(-1000, Math.min(1000, x)) : 0;
+  z = Number.isFinite(z) ? Math.max(-1000, Math.min(1000, z)) : 0;
   if (inWalkArea(x, z)) return { x, z };
   let best = null;
   for (const r of WALK_RECTS) {
@@ -769,6 +778,9 @@ function waterAt(x, z) {
 // キャスト先の探索（クライアントと同一）: 向いている方向を中心に角度と
 // 距離を少しずつずらして、水に落ちる位置を探す。水が無ければ null。
 function findCastTarget(px, pz, rotY, power) {
+  rotY = normalizeAngle(rotY); // 巨大な向き申告でも三角関数が壊れないように
+  power = Number.isFinite(Number(power))
+    ? Math.max(0, Math.min(100, Number(power))) : 50;
   const intended = 3.5 + (power / 100) * 7;
   const dists = [];
   for (let d = intended; d >= 2.2; d -= 0.75) dists.push(d);
@@ -873,9 +885,14 @@ function seatPosition(boat, index) {
   };
 }
 function normalizeAngle(a) {
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
+  // 巨大値（1e308等）でも止まらないよう剰余演算で正規化する。
+  // NaN/Infinityは0に落とす（向きが壊れたまま残らないように）。
+  const n = Number(a);
+  if (!Number.isFinite(n)) return 0;
+  let r = n % (Math.PI * 2);
+  if (r > Math.PI) r -= Math.PI * 2;
+  else if (r < -Math.PI) r += Math.PI * 2;
+  return r;
 }
 function allFishDefs() {
   return ISLANDS.flatMap((isl) => isl.fish.concat(isl.pondFish || []))
@@ -1199,18 +1216,24 @@ const RODS = {
   // 管理者で入室したクライアントへ自動で所有付与される
   admin:    { name: '👑 運営の竿',   price: 0,     level: 1,  luck: 220, lure: 95, control: 60, resilience: 85, maxKg: 9999, color: '#f7f3e8', emissive: '#6b5f3a', desc: '運営だけが持てる天使の白い竿。左右の羽がゆっくり羽ばたき、釣り上げると釣った場所に天の光と羽根が降る' },
 };
-// 餌カタログ（1個あたりの価格。購入は5個単位）
+// 餌カタログ（1個あたりの価格。購入は5個単位、キャストごとに1個消費）
+// mutationMult は変異の出現重み倍率（エンチャントの変異倍率と掛け算）。
+// 変異効果は割合で効くため、安い餌を格上の島へ持ち込むと上位餌より
+// 得になってしまう。そこで変異効果は「島の必要レベルが
+// mutationMaxLevel 以下」のときだけ有効にする（Luck・Lure・粘りは常時）。
+// 価格・効果は、想定島＋その島の竿で「期待値の増分−餌代」が
+// ほぼトントン〜ややプラスになるよう調整済み（旧価格では全餌マイナス）。
 const BAITS = {
-  worm:        { name: 'ミミズ',           icon: '🪱', price: 10,  level: 1,  luck: 10, lure: 0,  resilience: 0,  desc: 'Luck+10（レア魚が出やすい）' },
-  shrimp:      { name: 'エビ',             icon: '🦐', price: 25,  level: 1,  luck: 0,  lure: 15, resilience: 0,  desc: 'Lure+15（アタリが早い）' },
-  ami:         { name: '夕凪アミ',         icon: '🦐', price: 30,  level: 3,  luck: 15, lure: 20, resilience: 0,  desc: 'Luck+15・Lure+20（夕凪島限定）' },
-  squid:       { name: 'イカの切り身',     icon: '🦑', price: 60,  level: 1,  luck: 25, lure: 0,  resilience: 10, desc: 'Luck+25・粘り+10' },
-  coralshrimp: { name: 'サンゴエビ',       icon: '🦐', price: 50,  level: 8,  luck: 20, lure: 30, resilience: 5,  desc: 'Luck+20・Lure+30・粘り+5（珊瑚島限定）' },
-  plankton:    { name: '星屑プランクトン', icon: '✨', price: 60, level: 6,  luck: 40, lure: 10, resilience: 10, desc: 'Luck+40・Lure+10・粘り+10（星屑島限定）' },
-  lavaworm:    { name: '溶岩ミミズ',       icon: '🔥', price: 90, level: 12, luck: 55, lure: 15, resilience: 20, desc: 'Luck+55・Lure+15・粘り+20（火山島限定）' },
-  yukimushi:   { name: '雪虫',             icon: '❄️', price: 110, level: 15, luck: 65, lure: 20, resilience: 20, desc: 'Luck+65・Lure+20・粘り+20（雪原島限定）' },
-  sakuraebi:   { name: '桜エビ',           icon: '🦐', price: 140, level: 18, luck: 75, lure: 25, resilience: 25, desc: 'Luck+75・Lure+25・粘り+25（桜島限定）' },
-  ryubait:     { name: '竜鱗フレーク',     icon: '🐉', price: 220, level: 26, luck: 95, lure: 30, resilience: 35, desc: 'Luck+95・Lure+30・粘り+35（雷島・竜島限定）' },
+  worm:        { name: 'ミミズ',           icon: '🪱', price: 5,   level: 1,  luck: 10, lure: 0,  resilience: 0,  mutationMult: 1.2,  mutationMaxLevel: 5,  desc: 'Luck+10・変異の出やすさ×1.2（Lv5までの島）' },
+  shrimp:      { name: 'エビ',             icon: '🦐', price: 5,   level: 1,  luck: 0,  lure: 15, resilience: 0,  mutationMult: 1.2,  mutationMaxLevel: 5,  desc: 'Lure+15・変異の出やすさ×1.2（Lv5までの島）' },
+  ami:         { name: '夕凪アミ',         icon: '🦐', price: 10,  level: 3,  luck: 15, lure: 20, resilience: 0,  mutationMult: 1.25, mutationMaxLevel: 7,  desc: 'Luck+15・Lure+20・変異の出やすさ×1.25（Lv7までの島）' },
+  squid:       { name: 'イカの切り身',     icon: '🦑', price: 25,  level: 1,  luck: 25, lure: 0,  resilience: 10, mutationMult: 1.3,  mutationMaxLevel: 8,  desc: 'Luck+25・粘り+10・変異の出やすさ×1.3（Lv8までの島）' },
+  coralshrimp: { name: 'サンゴエビ',       icon: '🦐', price: 25,  level: 8,  luck: 20, lure: 30, resilience: 5,  mutationMult: 1.35, mutationMaxLevel: 12, desc: 'Luck+20・Lure+30・粘り+5・変異の出やすさ×1.35（Lv12までの島）' },
+  plankton:    { name: '星屑プランクトン', icon: '✨', price: 25,  level: 6,  luck: 40, lure: 10, resilience: 10, mutationMult: 1.4,  mutationMaxLevel: 8,  desc: 'Luck+40・Lure+10・粘り+10・変異の出やすさ×1.4（Lv8までの島）' },
+  lavaworm:    { name: '溶岩ミミズ',       icon: '🔥', price: 55,  level: 12, luck: 55, lure: 15, resilience: 20, mutationMult: 1.5,  mutationMaxLevel: 15, desc: 'Luck+55・Lure+15・粘り+20・変異の出やすさ×1.5（Lv15までの島）' },
+  yukimushi:   { name: '雪虫',             icon: '❄️', price: 70,  level: 15, luck: 65, lure: 20, resilience: 20, mutationMult: 1.6,  mutationMaxLevel: 18, desc: 'Luck+65・Lure+20・粘り+20・変異の出やすさ×1.6（Lv18までの島）' },
+  sakuraebi:   { name: '桜エビ',           icon: '🦐', price: 85,  level: 18, luck: 75, lure: 25, resilience: 25, mutationMult: 1.7,  mutationMaxLevel: 22, desc: 'Luck+75・Lure+25・粘り+25・変異の出やすさ×1.7（Lv22までの島）' },
+  ryubait:     { name: '竜鱗フレーク',     icon: '🐉', price: 170, level: 26, luck: 95, lure: 30, resilience: 35, mutationMult: 1.85, mutationMaxLevel: 30, desc: 'Luck+95・Lure+30・粘り+35・変異の出やすさ×1.85（Lv30までの島）' },
 };
 // 船カタログ: 安い船は遅く、高い船は速い（speed=units/sec）
 // よりみち島→夕凪島は130units: 木約23秒／モーター約12秒／ジェット約8秒
@@ -2277,7 +2300,6 @@ async function fetchWithTimeout(url, options, timeoutMs = 5000) {
 // 台帳の蓄積は続く（復旧後に同期される）。
 // FISHING_WALLET_STORE=memory はテスト専用（本番では設定しない）。
 const BAG_MAX = 40;
-const MIGRATION_COINS_MAX = 1000000; // 旧Webコイン合算の sanity 上限
 
 function coinSyncSecret() {
   return (process.env.COIN_SYNC_SECRET || '').trim();
@@ -2598,22 +2620,69 @@ async function walletView(store, user) {
 function validTxId(v) {
   return (typeof v === 'string' && /^[A-Za-z0-9:_-]{8,80}$/.test(v)) ? v : null;
 }
-async function storedTxResult(store, txId, uid) {
+// 取引IDの冪等判定。同じ取引の再送（同一ユーザー・同一種別・同一内容）
+// だけを duplicate として保存済み結果を返し、それ以外の再利用
+// （別ユーザー／別種別／別商品・別魚など内容違い／結果なし台帳の流用）は
+// conflict として取引を成立させない。内容は result_json 内の
+// _txFingerprint で照合し、指紋のない旧台帳は legacyMatch（明細・金額等）
+// で照合する。
+function txConflict() {
+  return {
+    status: 409,
+    data: { ok: false, error: 'その取引IDはもう使われているよ。もう一度試してね' },
+  };
+}
+function publicTxResult(result) {
+  const { _txFingerprint, ...rest } = result;
+  return rest;
+}
+async function txReplay(store, txId, uid, expect) {
   if (!txId) return null;
   const tx = await store.getTx(txId);
-  if (!tx || tx.discord_id !== uid || !tx.result_json) return null;
+  if (!tx) return null;
+  if (tx.discord_id !== uid || tx.kind !== expect.kind) return { conflict: true };
+  if (!tx.result_json) {
+    // クエスト報酬など結果JSONのない旧台帳は、明細・金額が一致する
+    // 場合だけ「支払い済み」として扱う（呼び出し側で確定処理をする）
+    if (expect.legacyMatch && expect.legacyMatch(tx, null)) {
+      return { paidNoResult: true, tx };
+    }
+    return { conflict: true };
+  }
+  let result;
+  try { result = JSON.parse(tx.result_json); } catch (_) { return { conflict: true }; }
+  if (result._txFingerprint !== undefined) {
+    if (result._txFingerprint !== expect.fingerprint) return { conflict: true };
+  } else if (expect.legacyMatch && !expect.legacyMatch(tx, result)) {
+    return { conflict: true };
+  }
+  return { dup: { ...publicTxResult(result), duplicate: true } };
+}
+// 台帳挿入。既存IDで挿入できなければ false（取引は成立させない）。
+// Turso側は主キー競合で例外になるため、台帳が存在すれば false に寄せる。
+// DB障害など台帳が無いままの失敗は例外のまま伝播させる（500）。
+async function insertLedgerChecked(store, entry) {
   try {
-    const result = JSON.parse(tx.result_json);
-    return { ...result, duplicate: true };
-  } catch (_) { return null; }
+    return await store.insertLedger(entry);
+  } catch (err) {
+    const tx = await store.getTx(entry.tx_id).catch(() => null);
+    if (tx) return false;
+    throw err;
+  }
 }
 
 // 売却：サーバー記録のある魚だけ。金額は記録時のサーバー計算価格。
 async function walletSell(store, user, body) {
   const txId = validTxId(body.txId) || ('sell:' + crypto.randomBytes(8).toString('hex'));
   return withWalletLock(user.id, async () => {
-    const dup = await storedTxResult(store, txId, user.id);
-    if (dup) return { status: 200, data: dup };
+    const fingerprint = body.all === true ? 'sell:all'
+      : 'sell:' + [...new Set((Array.isArray(body.fishIds) ? body.fishIds : [])
+        .filter((x) => typeof x === 'string'))].sort().join(',');
+    const replay = await txReplay(store, txId, user.id, {
+      kind: 'sell', fingerprint, legacyMatch: () => true,
+    });
+    if (replay && replay.dup) return { status: 200, data: replay.dup };
+    if (replay) return txConflict();
     const bag = await store.listBag(user.id);
     let targets;
     if (body.all === true) {
@@ -2636,7 +2705,6 @@ async function walletSell(store, user, body) {
     }
     const total = targets.reduce((sum, r) => sum + r.price, 0);
     const before = await walletView(store, user);
-    await store.markSold(user.id, targets.map((r) => r.id));
     const names = targets.slice(0, 3).map((r) => (r.fish && r.fish.name) || '魚').join('・');
     const detail = targets.length > 3 ? `${names}ほか${targets.length}匹` : `${names} ${targets.length}匹`;
     const result = {
@@ -2644,14 +2712,19 @@ async function walletSell(store, user, body) {
       pendingDelta: before.pendingDelta + total,
       bag: before.bag.filter((f) => !targets.some((r) => r.id === f.id)),
       soldTotal: total, soldCount: targets.length, txId,
+      _txFingerprint: fingerprint,
     };
-    await store.insertLedger({
+    // 台帳を先に確定させる。挿入できない（取引ID再利用等）場合は
+    // 魚を消さずにエラーにする
+    const inserted = await insertLedgerChecked(store, {
       tx_id: txId, discord_id: user.id, delta: total, kind: 'sell',
       detail, created_at: Date.now(), synced_at: null,
       result_json: JSON.stringify(result),
     });
+    if (!inserted) return txConflict();
+    await store.markSold(user.id, targets.map((r) => r.id));
     await questProgress(user.id, { sellCoins: total }).catch(() => {});
-    return { status: 200, data: result };
+    return { status: 200, data: publicTxResult(result) };
   });
 }
 
@@ -2660,13 +2733,23 @@ async function walletSell(store, user, body) {
 async function walletBuy(store, user, body, ctx) {
   const txId = validTxId(body.txId) || ('buy:' + crypto.randomBytes(8).toString('hex'));
   return withWalletLock(user.id, async () => {
-    const dup = await storedTxResult(store, txId, user.id);
-    if (dup) return { status: 200, data: dup };
     const kind = body.kind;
     const itemId = typeof body.itemId === 'string' ? body.itemId : '';
     const catalog = kind === 'rod' ? RODS : kind === 'boat' ? BOATS
       : kind === 'bait' ? BAITS : null;
     const item = catalog ? catalog[itemId] : null;
+    const packs = kind === 'bait'
+      ? Math.max(1, Math.min(20, Math.floor(Number(body.packs) || 1))) : 1;
+    const price = item ? (kind === 'bait' ? item.price * 5 * packs : item.price) : 0;
+    const detail = item
+      ? (kind === 'bait' ? `${item.name}×${packs * 5}` : item.name) : '';
+    const fingerprint = `buy:${kind}:${itemId}:${packs}`;
+    const replay = await txReplay(store, txId, user.id, {
+      kind: 'buy', fingerprint,
+      legacyMatch: (tx) => !!item && tx.detail === detail && tx.delta === -price,
+    });
+    if (replay && replay.dup) return { status: 200, data: replay.dup };
+    if (replay) return txConflict();
     if (!item || item.price <= 0) {
       return { status: 400, data: { ok: false, error: '買えない商品だよ' } };
     }
@@ -2691,13 +2774,6 @@ async function walletBuy(store, user, body, ctx) {
         data: { ok: false, error: `${item.name}はLv${item.level}で解放されるよ` },
       };
     }
-    let price = item.price;
-    let detail = item.name;
-    if (kind === 'bait') {
-      const packs = Math.max(1, Math.min(20, Math.floor(Number(body.packs) || 1)));
-      price = item.price * 5 * packs;
-      detail = `${item.name}×${packs * 5}`;
-    }
     const before = await walletView(store, user);
     if (before.balance < price) {
       return {
@@ -2711,19 +2787,24 @@ async function walletBuy(store, user, body, ctx) {
     const result = {
       ...before, balance: before.balance - price,
       pendingDelta: before.pendingDelta - price,
-      spent: price, txId,
+      spent: price, txId, _txFingerprint: fingerprint,
     };
-    await store.insertLedger({
+    const inserted = await insertLedgerChecked(store, {
       tx_id: txId, discord_id: user.id, delta: -price, kind: 'buy',
       detail, created_at: Date.now(), synced_at: null,
       result_json: JSON.stringify(result),
     });
-    return { status: 200, data: result };
+    if (!inserted) return txConflict();
+    return { status: 200, data: publicTxResult(result) };
   });
 }
 
-// 旧Webコイン＋旧バッグの初回移行（一度だけ。二重合算は台帳IDと
-// migrated_at の両方で防ぐ）。魚はカタログで検証し、価格は上限で抑える。
+// 旧Webコイン＋旧バッグの移行は終了した。申告値（legacyCoins /
+// legacyBag）は互換のため受け取るだけで、入金・バッグ追加には使わない
+// （申告するだけでコインや売れる魚が増える穴を閉じるため）。
+// 移行済みプレイヤーの残高・バッグには触れず、新規参加者は従来通り
+// Discordコイン側の初期残高（1000）から始まる。ここでは初回に
+// migrated_at を立てて財布ビューを返すだけにする。
 async function walletInit(store, user, body) {
   return withWalletLock(user.id, async () => {
     const w = await store.getWallet(user);
@@ -2731,46 +2812,11 @@ async function walletInit(store, user, body) {
       const view = await walletView(store, user);
       return { status: 200, data: { ...view, migratedAlready: true } };
     }
-    let coins = Math.floor(Number(body.legacyCoins) || 0);
-    if (!Number.isFinite(coins) || coins < 0) coins = 0;
-    coins = Math.min(coins, MIGRATION_COINS_MAX);
-    const legacyBag = Array.isArray(body.legacyBag) ? body.legacyBag.slice(0, BAG_MAX) : [];
-    let movedFish = 0;
-    for (const raw of legacyBag) {
-      if (!raw || typeof raw !== 'object') continue;
-      const cat = allFishDefs().find((f) => f.name === raw.name);
-      if (!cat) continue;
-      const maxPrice = Math.ceil(cat.value * 1.6 * 10);
-      const price = Math.max(1, Math.min(maxPrice, Math.floor(Number(raw.price) || 0)));
-      if (!price) continue;
-      const fish = {
-        name: cat.name, value: cat.value, rarity: cat.rarity,
-        color: cat.color, model: cat.model,
-        size: Math.max(cat.minCm, Math.min(cat.maxCm, Math.floor(Number(raw.size) || cat.minCm))),
-        sizeFactor: Number(raw.sizeFactor) || 1,
-        weightKg: Number(raw.weightKg) || 0.1,
-        variant: sanitizeText(raw.variant || raw.mutation || 'なし', 8) || 'なし',
-        variantMult: Number(raw.variantMult || raw.mutationMult) || 1,
-        mutation: sanitizeText(raw.mutation || raw.variant || 'なし', 8) || 'なし',
-        mutationMult: Number(raw.mutationMult || raw.variantMult) || 1,
-        price,
-      };
-      const rec = await store.addBag(user.id, fish);
-      if (!rec) break; // バッグ満杯
-      movedFish++;
-    }
-    if (coins > 0) {
-      await store.insertLedger({
-        tx_id: 'migrate:' + user.id, discord_id: user.id, delta: coins,
-        kind: 'migrate', detail: '旧Webコイン合算',
-        created_at: Date.now(), synced_at: null, result_json: null,
-      });
-    }
     await store.setMigrated(user.id, Date.now());
     const view = await walletView(store, user);
     return {
       status: 200,
-      data: { ...view, migratedCoins: coins, migratedFish: movedFish },
+      data: { ...view, migratedCoins: 0, migratedFish: 0 },
     };
   });
 }
@@ -3064,25 +3110,48 @@ async function questClaim(store, fs2, user, body) {
     if (q.progress < q.need) {
       return { status: 409, data: { ok: false, error: 'まだ達成していないよ', quest: publicQuest(q) } };
     }
+    const txId = 'quest:' + q.id;
+    const detail = `クエスト「${q.title}」報酬`;
+    const fingerprint = 'quest:' + q.id;
+    const replay = await txReplay(store, txId, user.id, {
+      kind: 'quest', fingerprint,
+      legacyMatch: (tx) => tx.detail === detail && tx.delta === q.reward_coins,
+    });
+    if (replay && replay.conflict) return txConflict();
+    const rest = active.filter((x) => x.id !== q.id).map(publicQuest);
+    if (replay && (replay.dup || replay.paidNoResult)) {
+      // 報酬は支払い済みだがクエスト確定だけ漏れた状態。二重払いせず
+      // 確定だけ行って保存済み結果（旧台帳なら現在の財布）を返す
+      q.status = 'claimed';
+      await fs2.updateQuest(q);
+      if (replay.dup) return { status: 200, data: replay.dup };
+      const view = await walletView(store, user);
+      return {
+        status: 200,
+        data: {
+          ...view, rewardCoins: q.reward_coins, rewardXp: q.reward_xp,
+          quest: publicQuest(q), quests: rest,
+        },
+      };
+    }
+    const before = await walletView(store, user);
+    const result = {
+      ...before, balance: before.balance + q.reward_coins,
+      pendingDelta: before.pendingDelta + q.reward_coins,
+      rewardCoins: q.reward_coins, rewardXp: q.reward_xp,
+      quest: publicQuest(q), quests: rest, _txFingerprint: fingerprint,
+    };
+    // 台帳を先に確定させる。挿入できない場合はクエストを消費しない
+    const inserted = await insertLedgerChecked(store, {
+      tx_id: txId, discord_id: user.id, delta: q.reward_coins,
+      kind: 'quest', detail,
+      created_at: Date.now(), synced_at: null,
+      result_json: JSON.stringify(result),
+    });
+    if (!inserted) return txConflict();
     q.status = 'claimed';
     await fs2.updateQuest(q);
-    const txId = 'quest:' + q.id;
-    const before = await walletView(store, user);
-    await store.insertLedger({
-      tx_id: txId, discord_id: user.id, delta: q.reward_coins,
-      kind: 'quest', detail: `クエスト「${q.title}」報酬`,
-      created_at: Date.now(), synced_at: null, result_json: null,
-    });
-    const rest = (await fs2.listQuests(user.id)).map(publicQuest);
-    return {
-      status: 200,
-      data: {
-        ...before, balance: before.balance + q.reward_coins,
-        pendingDelta: before.pendingDelta + q.reward_coins,
-        rewardCoins: q.reward_coins, rewardXp: q.reward_xp,
-        quest: publicQuest(q), quests: rest,
-      },
-    };
+    return { status: 200, data: publicTxResult(result) };
   });
 }
 async function questAbandon(fs2, user, body) {
@@ -3098,20 +3167,33 @@ async function questAbandon(fs2, user, body) {
     };
   });
 }
-// 鑑定: 料金は価格の5%（最低10）。確率で変異が付く/1段階上がる。
-// なし→下表の確率で変異が付く（合計約42%、残りは変化なし）。
-// 変異ありは35%で1段階アップ（VARIANTSの倍率昇順）。虹色は対象外。
+// 鑑定: 料金は価格の12%（最低10）、1匹につき3回まで。
+// 確率で変異が付く/1段階上がる。
+// なし→下表の確率で変異が付く（合計約21%、残りは変化なし）。
+// 変異ありは40%で1段階アップ（VARIANTSの倍率昇順）。虹色は対象外。
 // 表はVARIANTSのindex 1.. に対応する付与確率。
+// 期待値: 変異なし魚への1回は期待倍率約1.158倍で、料金12%を引いて
+// 約+3.8%。3回上限まで最適に繰り返しても期待値は額面の約1.10倍に
+// 収まる（旧仕様は料金5%・付与約42%で1回+40.9%、無制限の最適繰り返し
+// で約2.27倍になる印刷機だった）。回数は魚レコードの appraised に
+// 残るため、贈り物で渡してもリセットされない。
 const APPRAISE_FROM_NONE = [
-  0.20, 0.09, 0.045, 0.028, 0.017, 0.011, 0.008, 0.0055, 0.004,
-  0.003, 0.0018, 0.0012, 0.0007, 0.0003, 0.0002, 0.0001,
+  0.16, 0.028, 0.010, 0.005, 0.003, 0.002, 0.0014, 0.001, 0.0007,
+  0.0005, 0.0003, 0.0002, 0.0001, 0.00005, 0.00006, 0.00003,
 ];
-function appraiseFee(price) { return Math.max(10, Math.ceil(price * 0.05)); }
+const APPRAISE_MAX = 3;
+const APPRAISE_UP_RATE = 0.40;
+function appraiseFee(price) { return Math.max(10, Math.ceil(price * 0.12)); }
 async function walletAppraise(store, user, body) {
   const txId = validTxId(body.txId) || ('appraise:' + crypto.randomBytes(8).toString('hex'));
   return withWalletLock(user.id, async () => {
-    const dup = await storedTxResult(store, txId, user.id);
-    if (dup) return { status: 200, data: dup };
+    const fingerprint = 'appraise:' + String(body.fishId || '');
+    const replay = await txReplay(store, txId, user.id, {
+      kind: 'appraise', fingerprint,
+      legacyMatch: (tx, result) => !!result && result.fishId === body.fishId,
+    });
+    if (replay && replay.dup) return { status: 200, data: replay.dup };
+    if (replay) return txConflict();
     const bag = await store.listBag(user.id);
     const rec = bag.find((r) => r.id === body.fishId);
     if (!rec) return { status: 400, data: { ok: false, error: '記録のない魚は鑑定できないよ' } };
@@ -3122,6 +3204,9 @@ async function walletAppraise(store, user, body) {
     const curIdx = VARIANTS.findIndex((v) => v[0] === curName);
     if (curIdx >= VARIANTS.length - 1) {
       return { status: 409, data: { ok: false, error: '虹色の魚はもう鑑定できないよ' } };
+    }
+    if (((rec.fish && rec.fish.appraised) || 0) >= APPRAISE_MAX) {
+      return { status: 409, data: { ok: false, error: `鑑定は1匹${APPRAISE_MAX}回までだよ` } };
     }
     const fee = appraiseFee(rec.price);
     const before = await walletView(store, user);
@@ -3137,7 +3222,7 @@ async function walletAppraise(store, user, body) {
         acc += APPRAISE_FROM_NONE[i];
         if (r < acc) { nextIdx = i + 1; break; }
       }
-    } else if (r < 0.35) {
+    } else if (r < APPRAISE_UP_RATE) {
       nextIdx = curIdx + 1;
     }
     const fish = { ...rec.fish };
@@ -3148,7 +3233,6 @@ async function walletAppraise(store, user, body) {
     fish.appraised = (fish.appraised || 0) + 1;
     const newPrice = Math.max(1, Math.round(rec.price * next[1] / oldMult));
     fish.price = newPrice;
-    await store.updateBag(user.id, rec.id, fish, newPrice);
     const result = {
       ...before, balance: before.balance - fee,
       pendingDelta: before.pendingDelta - fee,
@@ -3157,14 +3241,17 @@ async function walletAppraise(store, user, body) {
         : f)),
       fee, changed: nextIdx !== curIdx,
       fromMutation: VARIANTS[Math.max(0, curIdx)][0], toMutation: next[0],
-      fishId: rec.id, txId,
+      fishId: rec.id, txId, _txFingerprint: fingerprint,
     };
-    await store.insertLedger({
+    // 台帳を先に確定させる。挿入できない場合は魚を変更しない
+    const inserted = await insertLedgerChecked(store, {
       tx_id: txId, discord_id: user.id, delta: -fee, kind: 'appraise',
       detail: `鑑定 ${fish.name}`, created_at: Date.now(),
       synced_at: null, result_json: JSON.stringify(result),
     });
-    return { status: 200, data: result };
+    if (!inserted) return txConflict();
+    await store.updateBag(user.id, rec.id, fish, newPrice);
+    return { status: 200, data: publicTxResult(result) };
   });
 }
 // 保存（ロック）切替
@@ -3498,6 +3585,19 @@ function validateSaveData(v) {
   for (const key of ['baitStock', 'book', 'enchants']) {
     if (v[key] !== undefined
       && (!v[key] || typeof v[key] !== 'object' || Array.isArray(v[key]))) return false;
+  }
+  // 図鑑（魚名 -> {n: 釣った数, max: 最大サイズcm}。自己ベスト判定の正本）。
+  // クライアントは読み込み時に整形してから送るので、形が違うものは弾く
+  if (v.book !== undefined) {
+    const entries = Object.entries(v.book);
+    if (entries.length > 1000) return false;
+    for (const [name, e] of entries) {
+      if (!name || name.length > 64) return false;
+      if (!e || typeof e !== 'object' || Array.isArray(e)) return false;
+      for (const key of ['n', 'max']) {
+        if (e[key] !== undefined && (!Number.isFinite(e[key]) || e[key] < 0)) return false;
+      }
+    }
   }
   for (const key of ['rodId', 'boatId', 'baitId']) {
     if (v[key] !== undefined && v[key] !== null && typeof v[key] !== 'string') return false;
@@ -4052,8 +4152,13 @@ const server = http.createServer(async (req, res) => {
           const txId = validTxId(body.txId)
             || ('admin:' + crypto.randomBytes(8).toString('hex'));
           const out = await withWalletLock(user.id, async () => {
-            const dup = await storedTxResult(store, txId, user.id);
-            if (dup) return { status: 200, data: dup };
+            const fingerprint = 'admin:' + delta;
+            const replay = await txReplay(store, txId, user.id, {
+              kind: 'admin', fingerprint,
+              legacyMatch: (tx) => tx.delta === delta,
+            });
+            if (replay && replay.dup) return { status: 200, data: replay.dup };
+            if (replay) return txConflict();
             const before = await walletView(store, user);
             if (before.balance + delta < 0) {
               return {
@@ -4064,13 +4169,15 @@ const server = http.createServer(async (req, res) => {
             const result = {
               ...before, balance: before.balance + delta,
               pendingDelta: before.pendingDelta + delta, delta, txId,
+              _txFingerprint: fingerprint,
             };
-            await store.insertLedger({
+            const inserted = await insertLedgerChecked(store, {
               tx_id: txId, discord_id: user.id, delta, kind: 'admin',
               detail: '管理者パネル', created_at: Date.now(), synced_at: null,
               result_json: JSON.stringify(result),
             });
-            return { status: 200, data: result };
+            if (!inserted) return txConflict();
+            return { status: 200, data: publicTxResult(result) };
           });
           return sendJson(res, out.status, out.data);
         }
@@ -4764,8 +4871,10 @@ const server = http.createServer(async (req, res) => {
         // （ラバーバンディング）。速度上限自体は維持するので、経過時間に
         // 比例した分しか進めず、テレポート防止はそのまま効く。
         const dt = Math.max(0.05, Math.min(2.0, (now - p.lastMoveAt) / 1000));
-        let dx = x - p.boat.x;
-        let dz = z - p.boat.z;
+        // 極端な座標では距離がInfinityになり移動量が0に潰れるため、
+        // 海の境界へクランプしてから差分を取る
+        let dx = Math.max(SEA_BOUNDS.minX, Math.min(SEA_BOUNDS.maxX, x)) - p.boat.x;
+        let dz = Math.max(SEA_BOUNDS.minZ, Math.min(SEA_BOUNDS.maxZ, z)) - p.boat.z;
         const dist = Math.hypot(dx, dz);
         const boatSpeed = BOATS[p.boat.boatId].speed * BOAT_SPEED_MULT;
         const maxDist = boatSpeed * 1.4 * dt + 1.2;
@@ -4925,7 +5034,8 @@ const server = http.createServer(async (req, res) => {
         const rodId = validRodId(body.rodId);
         const baitId = validBaitId(body.baitId);
         const rod = RODS[rodId];
-        const bait = baitId ? BAITS[baitId] : { luck: 0, lure: 0, resilience: 0 };
+        const bait = baitId ? BAITS[baitId]
+          : { luck: 0, lure: 0, resilience: 0, mutationMult: 1, mutationMaxLevel: 0 };
         let power = Number(body.power);
         if (!Number.isFinite(power)) power = 50;
         power = Math.max(0, Math.min(100, power));
@@ -4966,10 +5076,15 @@ const lure = Math.max(0, rod.lure + bait.lure + (ench.lure || 0) + weather.lure)
         const fixed = (!autoCast && p.adminNextFish)
           ? adminFishFromSpec(p.adminNextFish) : null;
         if (!autoCast) p.adminNextFish = null;
+        // 餌の変異効果は格上の島では無効（安い餌の持ち込み対策。
+        // エンチャントの変異倍率とは掛け算で、drawFish側で上限12）
+        const baitMutationMult = (castIsland.requiredLevel || 1)
+          <= (bait.mutationMaxLevel || 0) ? (bait.mutationMult || 1) : 1;
         p.fish = (fixed && fixed.fish)
           ? fixed.fish
           : drawFish(luck, castIsland.id, castTarget.kind, {
-mutationMult: ench.mutationMult, sizeBias: ench.sizeBias, auto: autoCast,
+mutationMult: (ench.mutationMult || 1) * baitMutationMult,
+sizeBias: ench.sizeBias, auto: autoCast,
 }); // 秘匿抽選
         p.state = 'waiting';
         p.shakeCount = 0;
@@ -5069,7 +5184,13 @@ heavyIgnore:!!ench.heavyIgnore,
             escape(p, 'timeout');
             return sendJson(res, 200, { ok: true, caught: false, reason: 'timeout' });
           }
-           const fish = p.fish;
+          // await（バッグ記録・クエスト進捗）の前に状態を確定させる。
+          // 並行送信された2件目の reel_result は reeling でないため
+          // 409になり、同じ魚が2回バッグに入らない
+          const fish = p.fish;
+          p.fish = null;
+          p.state = 'resolving';
+          clearTimers(p);
 const ench = p.castEnchant || { };
 if (ench.priceMult) fish.price = Math.max(1, Math.round(fish.price * ench.priceMult));
 if (ench.xpMult) fish.xp = Math.round(fish.xp * ench.xpMult);
@@ -5104,7 +5225,7 @@ if (ench.xpMult) fish.xp = Math.round(fish.xp * ench.xpMult);
           };
           feed.push(entry);
           if (feed.length > 20) feed.shift();
-          setIdle(p);
+          if (p.state === 'resolving') setIdle(p);
           broadcast('catch', entry);
           broadcast('state', publicPlayer(p));
           return sendJson(res, 200, { ok: true, caught: true, fish });
@@ -5506,6 +5627,8 @@ module.exports = {
   get OBSTACLES() { return OBSTACLES; },
   authConfig, signSession, verifySession, validateSaveData,
   walletSell, walletBuy, walletInit, walletView, memoryStore, BAG_MAX,
+  normalizeAngle,
   weatherAt, WEATHERS, npcDefs, ABYSS_ISLAND, ABYSS_BUOY, ABYSS_FISH,
   inAbyssZone, generateQuest, appraiseFee,
+  APPRAISE_FROM_NONE, APPRAISE_MAX, APPRAISE_UP_RATE,
 };

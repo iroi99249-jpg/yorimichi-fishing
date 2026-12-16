@@ -165,6 +165,12 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   }
   #objtoggle:active { transform: scale(0.92); }
   #objective .objbody { font-size: 13px; font-weight: 800; line-height: 1.5; }
+  /* 短期目標（次の竿・図鑑・連続匹数から1行だけ。クエスト表示の上） */
+  #shortgoal {
+    margin-top: 3px; font-size: 12px; font-weight: 800; line-height: 1.45;
+    color: #a8e6ff; text-shadow: 0 1px 3px rgba(0,0,0,.6);
+  }
+  #shortgoal:empty { display: none; }
   /* 目標を隠した状態：バッグ匹数「n/40」だけ小さく出す。タップで再表示 */
   #objmini {
     display: none; cursor: pointer; font-family: inherit;
@@ -175,6 +181,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   #objective.collapsed { width: auto; padding: 4px 10px; border-radius: 999px; }
   #objective.collapsed .objhead,
   #objective.collapsed .objbody,
+  #objective.collapsed #shortgoal,
   #objective.collapsed #questtracker,
   #objective.collapsed #cloudstatus,
   #objective.collapsed #coinstatus { display: none; }
@@ -267,6 +274,31 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     background: rgba(10,14,20,0.78); border-radius: 10px;
   }
   #result.highrare { box-shadow: 0 0 0 1.5px rgba(255,209,102,.85), 0 0 18px rgba(255,209,102,.35); }
+  /* 山場表示: 図鑑初登録（NEW）とサイズ自己ベスト。カード内のバッジ＋枠発光だけ
+     （画面を塞ぐ紙吹雪・バナーは出さない） */
+  #result.newfish { box-shadow: 0 0 0 1.5px rgba(255,93,143,.9), 0 0 22px rgba(255,93,143,.45); }
+  #result.bestfish { box-shadow: 0 0 0 1.5px rgba(255,209,102,.95), 0 0 22px rgba(255,209,102,.5); }
+  #resultbadges {
+    display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 3px 0 1px;
+  }
+  #resultbadges:empty { display: none; }
+  .resultbadge {
+    font-size: 11.5px; font-weight: 900; line-height: 1.5; letter-spacing: .05em;
+    padding: 1px 10px; border-radius: 999px; white-space: nowrap;
+    animation: resultbadgepop .35s ease-out;
+  }
+  .resultbadge.new {
+    background: #FF5D8F; color: #fff; box-shadow: 0 0 12px rgba(255,93,143,.7);
+  }
+  .resultbadge.best {
+    background: #FFD166; color: #4a3200; box-shadow: 0 0 12px rgba(255,209,102,.65);
+  }
+  @keyframes resultbadgepop {
+    from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .resultbadge { animation: none; }
+  }
   #result.show { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
   /* シフトロック中の照準ドット（画面中央） */
   #crosshair {
@@ -888,6 +920,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   <div id="objective">
     <div class="objhead"><span>目標</span><button id="objtoggle" title="目標を隠す（バッグ匹数だけ表示）" aria-label="目標を隠す">－</button></div>
     <div class="objbody" id="objbody">水辺で魚を釣ろう（海・ため池）</div>
+    <div id="shortgoal"></div>
     <div id="questtracker"></div>
     <div id="cloudstatus"></div>
     <div id="coinstatus"></div>
@@ -937,6 +970,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 
 <div id="result" class="glass">
   <div class="rare" id="resultrare"></div>
+  <div id="resultbadges"></div>
   <div class="fishname" id="resultname"></div>
   <div class="detail" id="resultdetail"></div>
   <div class="price" id="resultprice"></div>
@@ -1071,8 +1105,8 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     <p>魚にはたまに<b>変異</b>が付く。良型・泡・大物・感電・発光・凍結・毒・炎・桜・黄金・結晶・影・星屑・幽霊・溶岩・虹色の順に高く売れて、虹色は10倍。感電はビリビリ、凍結はカチカチ、幽霊は半透明…見た目でも分かるよ。</p>
     <p>釣った魚はバッグ（40匹まで）に入る。バッグの魚は<b>手に持つ</b>ことができ、手に持った状態で他のプレイヤーに近づくと「あげる」ボタンが出て、その魚を相手のバッグへ渡せるよ（相手のバッグが満杯だと渡せない。もらった魚は図鑑にも記録される）。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
     <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から船を出して<b>自分で操縦</b>できる。PCはW/S（前進・後退）とA/D（旋回）、矢印キーでもOK。スマホは左下スティック（上が前進、左右で旋回）。安い船は遅く、高い船は速い。島の陸地には乗り上げられないので、島の近くまで寄せれば、船着き場じゃなくても海岸のどこからでも「降りる」ボタンで下船できるよ。島に柵は無く、海岸の砂地を歩いて一周できる（崖は滑り降りられるけど登れない場所もあるよ）。操縦中はコンパスに島のアイコンが出るよ。<b>他の人の船に同乗</b>もできる（船が近くに来たら海岸などどこでも「○○の船に乗る」。運転手＋3人まで）。船の上では釣りと買い物はできない。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜、雪原島Lv15〜、桜島Lv18〜、きのこ島Lv22〜、雷島Lv26〜、竜島Lv30〜）。レベルが足りない島でも投げることはできるけど、リールゲージの進みはレベル差で変わるよ（差が小さいと少し遅いだけ、差が大きいとかなり進みにくく、外れるとすぐ減る）（移動と商人の利用はできる）。新しい島や魚がプレイ中に追加されることもある。</p>
-    <p>桟橋と後ろの大きな島（丘やため池があるよ）を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りは水がある場所ならどこでもできるよ（海でも南西のため池でも。池では淡水魚が釣れる）。急な斜面は登れないけど、滑り降りたり斜面沿いに歩いたりはできるよ。池の中には入れない。ハマって動けなくなったら、右上の⚙設定から「広場に戻る」で今いる島の広場へ戻れるよ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。左の「目標」は<b>－ボタン</b>で隠せて、バッグ匹数（n/40）だけの表示になるよ（タップで戻る）。</p>
-    <p><b>天候</b>：晴れ・曇り・雨・嵐・霧が3分ごとに切り替わるよ（全員同じ）。雨はLuck+15、嵐はLuck+35、霧はLure+15。コンパスの下に表示されるよ。<b>依頼（クエスト）</b>：商人のお店の「📜 依頼」タブや、島の住人から依頼を受けられる（同時に3つまで）。達成したら商人か住人に報告してコイン＋XPをもらおう。<b>鑑定</b>：バッグの魚を鑑定料（価格の5%・最低10コイン）で鑑定すると、確率で変異が付いたり1段階上がったりするよ。<b>保存</b>：バッグの魚に🔒を付けると「全て売る」でも売られず、鑑定・送る・手に持つもできなくなる（誤操作防止）。<b>贈り物</b>：バッグの魚をDiscord名で検索して、オフラインの人にも手紙付きで送れるよ。届いた贈り物はバッグの「🎁 受け取り箱」から受け取ってね。<b>深海</b>：南東の沖にある潜水ブイ（コンパスの🌊）に船で近づくと深海へ潜れるよ（Lv10〜）。足場の縁から投げると深海魚が釣れる。浮上ボタンでブイに戻れるよ。<b>住人</b>：各島に住人がいて、話しかけるとヒントや依頼をくれるよ。</p>
+    <p>桟橋と後ろの大きな島（丘やため池があるよ）を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りは水がある場所ならどこでもできるよ（海でも南西のため池でも。池では淡水魚が釣れる）。急な斜面は登れないけど、滑り降りたり斜面沿いに歩いたりはできるよ。池の中には入れない。ハマって動けなくなったら、右上の⚙設定から「広場に戻る」で今いる島の広場へ戻れるよ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。左の「目標」は<b>－ボタン</b>で隠せて、バッグ匹数（n/40）だけの表示になるよ（タップで戻る）。目標の下には短期目標（あと○コインで次の竿・この島の図鑑・連続○匹など）が1行出るよ。図鑑に初めて載る魚は釣果カードに<b>NEW</b>、サイズの自己ベスト更新は<b>自己ベスト！</b>と表示されるよ。</p>
+    <p><b>天候</b>：晴れ・曇り・雨・嵐・霧が3分ごとに切り替わるよ（全員同じ）。雨はLuck+15、嵐はLuck+35、霧はLure+15。コンパスの下に表示されるよ。<b>依頼（クエスト）</b>：商人のお店の「📜 依頼」タブや、島の住人から依頼を受けられる（同時に3つまで）。達成したら商人か住人に報告してコイン＋XPをもらおう。<b>鑑定</b>：バッグの魚を鑑定料（価格の12%・最低10コイン）で鑑定すると、確率で変異が付いたり1段階上がったりするよ（1匹につき3回まで）。<b>保存</b>：バッグの魚に🔒を付けると「全て売る」でも売られず、鑑定・送る・手に持つもできなくなる（誤操作防止）。<b>贈り物</b>：バッグの魚をDiscord名で検索して、オフラインの人にも手紙付きで送れるよ。届いた贈り物はバッグの「🎁 受け取り箱」から受け取ってね。<b>深海</b>：南東の沖にある潜水ブイ（コンパスの🌊）に船で近づくと深海へ潜れるよ（Lv15〜）。足場の縁から投げると深海魚が釣れる。浮上ボタンでブイに戻れるよ。<b>住人</b>：各島に住人がいて、話しかけるとヒントや依頼をくれるよ。</p>
     <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。BGMと効果音の音量は右上の⚙から調整でき、島ごとにBGMの雰囲気が変わるよ。右上の🔊は全体ミュート。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
     <button class="bigbtn closebtn" data-close="helpoverlay">閉じる</button>
@@ -1420,16 +1454,16 @@ let BOATS = [
 ];
 const boatById = (id) => BOATS.find((b) => b.id === id) || null;
 let BAITS = [
-  { id: 'worm',        icon: '🪱', name: 'ミミズ',           price: 10,  level: 1,  luck: 10, lure: 0,  resilience: 0,  desc: 'Luck+10（レア魚が出やすい）' },
-  { id: 'shrimp',      icon: '🦐', name: 'エビ',             price: 25,  level: 1,  luck: 0,  lure: 15, resilience: 0,  desc: 'Lure+15（アタリが早い）' },
-  { id: 'ami',         icon: '🦐', name: '夕凪アミ',         price: 30,  level: 3,  luck: 15, lure: 20, resilience: 0,  desc: 'Luck+15・Lure+20（夕凪島限定）' },
-  { id: 'squid',       icon: '🦑', name: 'イカの切り身',     price: 60,  level: 1,  luck: 25, lure: 0,  resilience: 10, desc: 'Luck+25・粘り+10' },
-  { id: 'coralshrimp', icon: '🦐', name: 'サンゴエビ',       price: 50,  level: 8,  luck: 20, lure: 30, resilience: 5,  desc: 'Luck+20・Lure+30・粘り+5（珊瑚島限定）' },
-  { id: 'plankton',    icon: '✨', name: '星屑プランクトン', price: 60, level: 6,  luck: 40, lure: 10, resilience: 10, desc: 'Luck+40・Lure+10・粘り+10（星屑島限定）' },
-  { id: 'lavaworm',    icon: '🔥', name: '溶岩ミミズ',       price: 90, level: 12, luck: 55, lure: 15, resilience: 20, desc: 'Luck+55・Lure+15・粘り+20（火山島限定）' },
-  { id: 'yukimushi',   icon: '❄️', name: '雪虫',             price: 110, level: 15, luck: 65, lure: 20, resilience: 20, desc: 'Luck+65・Lure+20・粘り+20（雪原島限定）' },
-  { id: 'sakuraebi',   icon: '🦐', name: '桜エビ',           price: 140, level: 18, luck: 75, lure: 25, resilience: 25, desc: 'Luck+75・Lure+25・粘り+25（桜島限定）' },
-  { id: 'ryubait',     icon: '🐉', name: '竜鱗フレーク',     price: 220, level: 26, luck: 95, lure: 30, resilience: 35, desc: 'Luck+95・Lure+30・粘り+35（雷島・竜島限定）' },
+  { id: 'worm',        icon: '🪱', name: 'ミミズ',           price: 5,   level: 1,  luck: 10, lure: 0,  resilience: 0,  mutationMult: 1.2,  mutationMaxLevel: 5,  desc: 'Luck+10・変異の出やすさ×1.2（Lv5までの島）' },
+  { id: 'shrimp',      icon: '🦐', name: 'エビ',             price: 5,   level: 1,  luck: 0,  lure: 15, resilience: 0,  mutationMult: 1.2,  mutationMaxLevel: 5,  desc: 'Lure+15・変異の出やすさ×1.2（Lv5までの島）' },
+  { id: 'ami',         icon: '🦐', name: '夕凪アミ',         price: 10,  level: 3,  luck: 15, lure: 20, resilience: 0,  mutationMult: 1.25, mutationMaxLevel: 7,  desc: 'Luck+15・Lure+20・変異の出やすさ×1.25（Lv7までの島）' },
+  { id: 'squid',       icon: '🦑', name: 'イカの切り身',     price: 25,  level: 1,  luck: 25, lure: 0,  resilience: 10, mutationMult: 1.3,  mutationMaxLevel: 8,  desc: 'Luck+25・粘り+10・変異の出やすさ×1.3（Lv8までの島）' },
+  { id: 'coralshrimp', icon: '🦐', name: 'サンゴエビ',       price: 25,  level: 8,  luck: 20, lure: 30, resilience: 5,  mutationMult: 1.35, mutationMaxLevel: 12, desc: 'Luck+20・Lure+30・粘り+5・変異の出やすさ×1.35（Lv12までの島）' },
+  { id: 'plankton',    icon: '✨', name: '星屑プランクトン', price: 25,  level: 6,  luck: 40, lure: 10, resilience: 10, mutationMult: 1.4,  mutationMaxLevel: 8,  desc: 'Luck+40・Lure+10・粘り+10・変異の出やすさ×1.4（Lv8までの島）' },
+  { id: 'lavaworm',    icon: '🔥', name: '溶岩ミミズ',       price: 55,  level: 12, luck: 55, lure: 15, resilience: 20, mutationMult: 1.5,  mutationMaxLevel: 15, desc: 'Luck+55・Lure+15・粘り+20・変異の出やすさ×1.5（Lv15までの島）' },
+  { id: 'yukimushi',   icon: '❄️', name: '雪虫',             price: 70,  level: 15, luck: 65, lure: 20, resilience: 20, mutationMult: 1.6,  mutationMaxLevel: 18, desc: 'Luck+65・Lure+20・粘り+20・変異の出やすさ×1.6（Lv18までの島）' },
+  { id: 'sakuraebi',   icon: '🦐', name: '桜エビ',           price: 85,  level: 18, luck: 75, lure: 25, resilience: 25, mutationMult: 1.7,  mutationMaxLevel: 22, desc: 'Luck+75・Lure+25・粘り+25・変異の出やすさ×1.7（Lv22までの島）' },
+  { id: 'ryubait',     icon: '🐉', name: '竜鱗フレーク',     price: 170, level: 26, luck: 95, lure: 30, resilience: 35, mutationMult: 1.85, mutationMaxLevel: 30, desc: 'Luck+95・Lure+30・粘り+35・変異の出やすさ×1.85（Lv30までの島）' },
 ];
 const baitById = (id) => BAITS.find((b) => b.id === id) || null;
 // サーバーカタログを適用（色は数値化）。壊れた定義ではフォールバック維持
@@ -1468,16 +1502,16 @@ const WHIRLPOOL = { x: -330, z: -385, r: 4.5 }; // 潜れる渦（遠い海域�
 // 深海エリア（公開）。沖の潜水ブイから潜れる。図鑑・コンパスに出してよい。
 let ABYSS_BUOY = { x: 170, z: 190, r: 6 };
 let ABYSS_FISH = [
-  { name: '深海アンコウ', value: 220, weight: 26, minCm: 30, maxCm: 70, rarity: 'コモン', weightCoef: 14, color: '#4a5a7d', model: 'angler' },
-  { name: 'デメニギス', value: 300, weight: 20, minCm: 10, maxCm: 20, rarity: 'アンコモン', weightCoef: 6, color: '#7dc9a8', model: 'fish' },
-  { name: 'リュウグウノツカイ', value: 650, weight: 12, minCm: 200, maxCm: 400, rarity: 'レア', weightCoef: 10, color: '#c9d6e8', model: 'long' },
-  { name: '深海クラゲ', value: 900, weight: 8, minCm: 30, maxCm: 80, rarity: 'エピック', weightCoef: 8, color: '#b197fc', model: 'round' },
-  { name: 'ダイオウイカ', value: 2400, weight: 3.5, minCm: 300, maxCm: 600, rarity: 'レジェンダリー', weightCoef: 12, color: '#e05a7d', model: 'squid' },
-  { name: '深海クマ魚', value: 20000, weight: 0.1, minCm: 50, maxCm: 50, rarity: 'シークレット', weightCoef: 20, color: '#3a9ad8', model: 'bear' },
+  { name: '深海アンコウ', value: 170, weight: 30, minCm: 30, maxCm: 70, rarity: 'コモン', weightCoef: 14, color: '#4a5a7d', model: 'angler' },
+  { name: 'デメニギス', value: 230, weight: 22, minCm: 10, maxCm: 20, rarity: 'アンコモン', weightCoef: 6, color: '#7dc9a8', model: 'fish' },
+  { name: 'リュウグウノツカイ', value: 390, weight: 11, minCm: 200, maxCm: 400, rarity: 'レア', weightCoef: 10, color: '#c9d6e8', model: 'long' },
+  { name: '深海クラゲ', value: 570, weight: 6, minCm: 30, maxCm: 80, rarity: 'エピック', weightCoef: 8, color: '#b197fc', model: 'round' },
+  { name: 'ダイオウイカ', value: 1100, weight: 2.5, minCm: 300, maxCm: 600, rarity: 'レジェンダリー', weightCoef: 12, color: '#e05a7d', model: 'squid' },
+  { name: '深海クマ魚', value: 10000, weight: 0.08, minCm: 50, maxCm: 50, rarity: 'シークレット', weightCoef: 20, color: '#3a9ad8', model: 'bear' },
 ];
 const ABYSS_ISLAND = normalizeIslandDef({
-  id: '__abyss', name: '深海', icon: '🌊', ox: 220, oz: 400, requiredLevel: 10,
-  merchant: '', desc: '沖の潜水ブイから潜れる深海（Lv10〜）',
+  id: '__abyss', name: '深海', icon: '🌊', ox: 220, oz: 400, requiredLevel: 15,
+  merchant: '', desc: '沖の潜水ブイから潜れる深海（Lv15〜）',
   shop: { rods: [], baits: [], boats: [] },
   theme: {
     sand: '#8a94a8', grass: '#1c3a5e', path: '#6b7d94', pierWood: '#4a5a6b', pierDark: '#33424f',
@@ -1990,6 +2024,22 @@ tier: Math.max(1, Math.min(3, Math.floor(Number(e.tier)) || 1)),
 }
   if (!Array.isArray(d.bag)) d.bag = [];
   if (!d.book || typeof d.book !== 'object' || Array.isArray(d.book)) d.book = {};
+  // 図鑑は魚名 -> {n: 釣った数, max: 最大サイズcm}。自己ベスト判定はこの
+  // max を使う（新フィールドは増やさない）。旧セーブ・壊れた値はここで整え、
+  // 数値だけの旧形式は {n: 数値, max: 0} として発見記録を残す
+  for (const [name, e] of Object.entries(d.book)) {
+    if (Number.isFinite(e) && e > 0) {
+      d.book[name] = { n: Math.floor(e), max: 0 };
+    } else if (e && typeof e === 'object' && !Array.isArray(e)) {
+      const max = Number.isFinite(e.max) && e.max > 0 ? e.max : 0;
+      // maxだけある壊れた値は「1回は釣った」とみなす（NEW判定と図鑑表示を揃える）
+      const n = Number.isFinite(e.n) && e.n > 0 ? Math.floor(e.n) : (max > 0 ? 1 : 0);
+      if (n > 0) d.book[name] = { n, max };
+      else delete d.book[name];
+    } else {
+      delete d.book[name];
+    }
+  }
   if (!Number.isFinite(d.updatedAt) || d.updatedAt < 0) d.updatedAt = 0;
   return d;
 }
@@ -2015,6 +2065,23 @@ function persist() {
   scheduleCloudSave();
 }
 writeLocalSave(); // 起動時はupdatedAtを進めない（同期判定を壊さないため）
+// 図鑑へ1匹記録し、山場判定を返す。isNew=図鑑初登録、
+// isBest=既登録の魚でサイズ自己ベスト更新（初登録時はNEWだけ出すのでfalse）。
+// 釣果・もらった魚・受け取り・管理者付与の全経路で共通に使う
+function recordBookFish(fish) {
+  const prev = save.book[fish.name];
+  // 数値だけの旧形式（{n}化前）でも発見済みとして扱う
+  const prevN = Number.isFinite(prev) && prev > 0 ? Math.floor(prev)
+    : (prev && Number.isFinite(prev.n) && prev.n > 0) ? Math.floor(prev.n) : 0;
+  const prevMax = (prev && Number.isFinite(prev.max) && prev.max > 0) ? prev.max : 0;
+  const size = Number.isFinite(fish.size) && fish.size > 0 ? fish.size : 0;
+  save.book[fish.name] = { n: prevN + 1, max: Math.max(prevMax, size) };
+  return {
+    isNew: prevN === 0,
+    isBest: prevN > 0 && size > prevMax,
+    prevMax,
+  };
+}
 // 竿のエンチャント（石1個消費。毎回リセット方式で45種からランダムに1種、
 // 段階I〜III。竿ごとに個別保持。カタログはサーバーと同一）
 const ENCHANTS = [{"id": "luck1", "name": "幸運の糸", "rarity": "コモン", "effects": {"luck": 12}}, {"id": "luck2", "name": "大漁の糸", "rarity": "レア", "effects": {"luck": 22}}, {"id": "luck3", "name": "星屑の祝福", "rarity": "エピック", "effects": {"luck": 38}}, {"id": "lure1", "name": "早合わせ", "rarity": "コモン", "effects": {"lure": 14}}, {"id": "lure2", "name": "疾風の誘い", "rarity": "レア", "effects": {"lure": 26}}, {"id": "lure3", "name": "深海の呼び声", "rarity": "エピック", "effects": {"lure": 42}}, {"id": "control1", "name": "安定のグリップ", "rarity": "コモン", "effects": {"control": 8}}, {"id": "control2", "name": "職人の手", "rarity": "レア", "effects": {"control": 15}}, {"id": "control3", "name": "龍の指先", "rarity": "エピック", "effects": {"control": 24}}, {"id": "resil1", "name": "粘りの糸", "rarity": "コモン", "effects": {"resilience": 10}}, {"id": "resil2", "name": "不屈の糸", "rarity": "レア", "effects": {"resilience": 20}}, {"id": "resil3", "name": "岩盤の粘り", "rarity": "エピック", "effects": {"resilience": 34}}, {"id": "maxkg1", "name": "大物吊り", "rarity": "コモン", "effects": {"maxKgPct": 0.6}}, {"id": "maxkg2", "name": "巨魚吊り", "rarity": "レア", "effects": {"maxKgPct": 1.5}}, {"id": "maxkg3", "name": "竜吊り", "rarity": "レジェンダリー", "effects": {"maxKgPct": 3.5}}, {"id": "mut1", "name": "変異の雫", "rarity": "コモン", "effects": {"mutationMult": 1.6}}, {"id": "mut2", "name": "虹色の雫", "rarity": "レア", "effects": {"mutationMult": 2.6}}, {"id": "mut3", "name": "幻色の雫", "rarity": "エピック", "effects": {"mutationMult": 4.5}}, {"id": "xp1", "name": "学びの糸", "rarity": "コモン", "effects": {"xpMult": 1.3}}, {"id": "xp2", "name": "賢者の糸", "rarity": "レア", "effects": {"xpMult": 1.7}}, {"id": "xp3", "name": "悟りの糸", "rarity": "エピック", "effects": {"xpMult": 2.4}}, {"id": "stone1", "name": "石拾い", "rarity": "コモン", "effects": {"stoneMult": 2}}, {"id": "stone2", "name": "石探し", "rarity": "レア", "effects": {"stoneMult": 3.5}}, {"id": "stone3", "name": "石の磁石", "rarity": "エピック", "effects": {"stoneMult": 6}}, {"id": "price1", "name": "商人の糸", "rarity": "コモン", "effects": {"priceMult": 1.15}}, {"id": "price2", "name": "黄金の糸", "rarity": "レア", "effects": {"priceMult": 1.35}}, {"id": "price3", "name": "宝船の糸", "rarity": "エピック", "effects": {"priceMult": 1.7}}, {"id": "start1", "name": "先手必勝", "rarity": "レア", "effects": {"startProgress": 12}}, {"id": "gain1", "name": "巻き上げ上手", "rarity": "レア", "effects": {"gainMult": 1.25}}, {"id": "size1", "name": "魚群探知", "rarity": "レア", "effects": {"sizeBias": 0.8}}, {"id": "fishslow1", "name": "魚の眠気", "rarity": "コモン", "effects": {"fishSpeedMult": 0.85}}, {"id": "fishslow2", "name": "深海の子守唄", "rarity": "レア", "effects": {"fishSpeedMult": 0.7}}, {"id": "decay1", "name": "減衰耐性", "rarity": "コモン", "effects": {"decayMult": 0.8}}, {"id": "decay2", "name": "不滅の進捗", "rarity": "レア", "effects": {"decayMult": 0.62}}, {"id": "fatigue1", "name": "疲労促進", "rarity": "コモン", "effects": {"fatigueSec": 6}}, {"id": "fatigue2", "name": "疲れさせる糸", "rarity": "レア", "effects": {"fatigueSec": 12}}, {"id": "hook1", "name": "反応速度", "rarity": "コモン", "effects": {"hookWindowMs": 400}}, {"id": "hook2", "name": "神経研ぎ", "rarity": "レア", "effects": {"hookWindowMs": 900}}, {"id": "shake1", "name": "シェイク名人", "rarity": "コモン", "effects": {"shakeMult": 1.8}}, {"id": "shake2", "name": "渦巻きシェイク", "rarity": "レア", "effects": {"shakeMult": 3}}, {"id": "bait1", "name": "餌節約", "rarity": "コモン", "effects": {"baitSave": 0.3}}, {"id": "bait2", "name": "餌の錬金", "rarity": "レア", "effects": {"baitSave": 0.6}}, {"id": "heavy1", "name": "重量無効", "rarity": "エピック", "effects": {"heavyIgnore": 1}}, {"id": "twin1", "name": "双子の糸", "rarity": "レジェンダリー", "effects": {"luck": 15, "mutationMult": 1.8}}, {"id": "dragon1", "name": "竜神の祝福", "rarity": "ミシック", "effects": {"luck": 30, "lure": 25, "control": 15, "resilience": 20, "priceMult": 1.3, "xpMult": 1.5, "stoneMult": 3}}];
@@ -2262,18 +2329,29 @@ function newTxId(prefix) {
   return prefix + ':' + Date.now().toString(36) + ':'
     + Math.random().toString(36).slice(2, 10);
 }
+// 取引系API（売買・鑑定・贈り物・クエスト・保存ロック）の共通
+// 二重押しガード。処理中に来た次の取引は送信せずエラーにする
+// （新しい取引IDで二重に買う／鑑定する等を防ぐ）。
+let tradeBusy = false;
+async function withTradeBusy(fn) {
+  if (tradeBusy) throw new Error('処理中だよ。少し待ってね');
+  tradeBusy = true;
+  try { return await fn(); } finally { tradeBusy = false; }
+}
 async function walletTrade(pathname, body) {
-  const res = await fetch(pathname, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+  return withTradeBusy(async () => {
+    const res = await fetch(pathname, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || !data.ok) {
+      throw new Error((data && data.error) || '取引に失敗しました');
+    }
+    applyWallet(data);
+    return data;
   });
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data || !data.ok) {
-    throw new Error((data && data.error) || '取引に失敗しました');
-  }
-  applyWallet(data);
-  return data;
 }
 setInterval(() => { if (account.user) refreshWallet(); }, 20000);
 
@@ -2376,9 +2454,10 @@ async function initAccount() {
   }
 }
 function gainXp(amount) {
-  save.xp += amount;
+  // 極端なXP値でレベルアップ判定が回り続けないよう上限を付ける
+  save.xp += Number.isFinite(Number(amount)) ? Math.max(0, Number(amount)) : 0;
   let leveled = false;
-  while (save.xp >= xpNeed(save.level)) {
+  while (save.level < 99 && save.xp >= xpNeed(save.level)) {
     save.xp -= xpNeed(save.level);
     save.level += 1;
     leveled = true;
@@ -3933,7 +4012,7 @@ function buildAbyssZone() {
     g.add(b);
     abyssBubbles.push(b);
   }
-  const label = textSprite('🌊 深海（Lv10〜）', { color: '#9fe8ff', worldH: 0.9 });
+  const label = textSprite('🌊 深海（Lv15〜）', { color: '#9fe8ff', worldH: 0.9 });
   label.position.set(0, GROUND_Y + 4.2, 6);
   g.add(label);
   g.position.set(ABYSS_ISLAND.ox, 0, ABYSS_ISLAND.oz);
@@ -5032,6 +5111,9 @@ let myHolding = null; // 手に持っているもの {fish}（バッグの魚へ
 // オート釣り（運営付与制。付与状態の正本はサーバー）
 let autoGranted = false;
 let autoFishing = false;
+// 連続で釣り上げた匹数（短期目標のコンボ表示用。セッション内だけ数え、
+// 逃げられたら0に戻る。セーブには保存しない）
+let catchStreak = 0;
 let autoTimer = null;
 let reel = null; // リールバー: {power, minReelMs, startedAt, progress, zonePos, zoneWidth, fishPos, fishVel, nextTurnAt, holding, heavy, resilience, done}
 let charging = null; // キャストパワー溜め中 {startedAt}
@@ -5434,7 +5516,11 @@ function connectEvents() {
   on('ping', () => {}); // 生存確認（lastEventAtの更新だけ）
   on('snapshot', (d) => {
     if (d.world) applyWorld(d.world, { silent: true });
-    for (const p of d.players) { leftIds.delete(p.id); upsertPlayer(p); }
+    for (const p of d.players) {
+      leftIds.delete(p.id);
+      upsertPlayer(p);
+      if (p.id === me.playerId) syncMyState(p.state, true);
+    }
     for (const id of [...avatars.keys()]) {
       if (!d.players.some((p) => p.id === id)) removeAvatar(avatars.get(id));
     }
@@ -5446,6 +5532,7 @@ function connectEvents() {
   on('join', (d) => {
     leftIds.delete(d.player.id); // スペクテーター解除の再出現など
     upsertPlayer(d.player);
+    if (d.player.id === me.playerId) syncMyState(d.player.state, true);
     updatePeople(d.count);
     if (d.player.id !== me.playerId && !d.silent) addFeed(`${d.player.name} が桟橋に来たよ`, d.player.color);
   });
@@ -5535,7 +5622,7 @@ function connectEvents() {
       av.x = myPos.x; av.z = myPos.z; av.targetX = myPos.x; av.targetZ = myPos.z;
     }
     setHint(d.abyss
-      ? '🌊 深海だ…！足場の縁から投げると深海魚が釣れるよ（Lv10〜）'
+      ? '🌊 深海だ…！足場の縁から投げると深海魚が釣れるよ（Lv15〜）'
       : '🫧 水中だ…！中央の祭壇が光ってる');
     updateActionBtn();
     updateChips();
@@ -5634,7 +5721,9 @@ function connectEvents() {
       sfx.escape();
       endReel();
       myState = 'idle';
+      catchStreak = 0; // 逃げられたら連続記録はリセット
       updateActionBtn();
+      updateChips(); // 短期目標のコンボ表示を消す
       if (autoFishing) scheduleAutoCast(1100);
     }
   });
@@ -5655,9 +5744,7 @@ function connectEvents() {
   });
   on('fish_gift', (d) => {
     const f = d.fish;
-    const entry = save.book[f.name] || { n: 0, max: 0 };
-    entry.n += 1; entry.max = Math.max(entry.max, f.size);
-    save.book[f.name] = entry;
+    recordBookFish(f);
     if (!account.user) {
       if (save.bag.length < BAG_MAX) save.bag.push(f);
     }
@@ -5740,12 +5827,51 @@ function rodTip(av) {
   return av.rodPivot.localToWorld(v);
 }
 
-function syncMyState(state) {
-  if (state === 'idle' && myState !== 'reeling') {
+// サーバー正本の自分の釣り状態へ合わせる。再接続時のsnapshot/joinでは
+// 取りこぼしたescape/catch/biteで「待ち」等に固まらないよう全状態を
+// 同期する（snapshot=true）。通常のstateイベントでは、catch表示待ちの
+// reelingをidleで潰さないよう従来通り控えめにする。
+function syncMyState(state, snapshot) {
+  if (!state || state === myState) return;
+  if (state === 'idle') {
+    if (myState === 'reeling' && !snapshot) return;
     hideShake();
+    endReel();
+    charging = null;
+    $('powerwrap').classList.remove('show');
     myState = 'idle';
     updateActionBtn();
+    if (autoFishing) scheduleAutoCast(1100);
+  } else if (state === 'waiting') {
+    endReel();
+    myState = 'waiting';
+    updateActionBtn();
+    scheduleShake();
+  } else if (state === 'bite') {
+    endReel();
+    hideShake();
+    myState = 'bite';
+    updateActionBtn();
+    setHint('いまだ！合わせる！');
+    if (autoFishing) {
+      setTimeout(() => { if (autoFishing && myState === 'bite') doHook(); },
+        300 + Math.random() * 400);
+    }
+  } else if (state === 'reeling' && snapshot) {
+    // リールUIのパラメータは復元できないため、待ちのまま固まらない
+    // よう魚を逃がしてidleへ戻す（通常のstateでは楽観遷移済みのはず）
+    hideShake();
+    myState = 'reeling';
+    updateActionBtn();
+    action('reel_result', { success: false }).then(() => {
+      if (myState === 'reeling' && !reel) {
+        myState = 'idle';
+        updateActionBtn();
+        if (autoFishing) scheduleAutoCast(1100);
+      }
+    });
   }
+  // resolving等の未知状態は無視する（直後のcatch/stateで確定する）
 }
 
 // ---- 自分の釣り操作 ----
@@ -6038,9 +6164,8 @@ function onMyCatch(fish) {
   sfx.catch();
   if (navigator.vibrate) navigator.vibrate(save.rodId === 'admin' ? [70, 40, 110] : [40, 60, 40]);
   save.count += 1;
-  const entry = save.book[fish.name] || { n: 0, max: 0 };
-  entry.n += 1; entry.max = Math.max(entry.max, fish.size);
-  save.book[fish.name] = entry;
+  catchStreak += 1; // バッグ満杯で逃がしても釣り上げ自体は連続に数える
+  const bookMark = recordBookFish(fish); // NEW／自己ベスト判定つきで図鑑へ記録
   let bagNote;
   if (account.user) {
     // バッグはサーバー管理（釣果はサーバーが記録済み）
@@ -6087,10 +6212,27 @@ function onMyCatch(fish) {
     `${mutationLabel(fish)}${fish.name}（${fish.size}cm・${fmtWeight(fish.weightKg)}）`;
   $('resultname').style.color =
     (MUTATION_STYLES[resultMut] || {}).css || '';
+  // 山場バッジ（図鑑初登録=NEW／サイズ自己ベスト）。カード内だけで完結させ、
+  // オート釣り中も次の釣果でそのまま差し替わる（表示時間は従来通り6秒）
+  const badgesEl = $('resultbadges');
+  badgesEl.innerHTML = '';
+  const addBadge = (cls, text) => {
+    const b = document.createElement('span');
+    b.className = `resultbadge ${cls}`;
+    b.textContent = text;
+    badgesEl.appendChild(b);
+  };
+  if (bookMark.isNew) addBadge('new', '✨ NEW');
+  if (bookMark.isBest) addBadge('best', '🏆 自己ベスト！');
   $('resultdetail').textContent =
-    `基本${fish.value} × サイズ${fish.sizeFactor}倍 × 変異${fish.mutationMult || fish.variantMult}倍 ／ XP+${fish.xp || 5}`;
+    `基本${fish.value} × サイズ${fish.sizeFactor}倍 × 変異${fish.mutationMult || fish.variantMult}倍 ／ XP+${fish.xp || 5}`
+    + (bookMark.isNew ? ' ／ 📖 図鑑に初登録！'
+      : bookMark.isBest && bookMark.prevMax > 0
+        ? ` ／ 🏆 ${bookMark.prevMax}cm→${fish.size}cm` : '');
   $('resultprice').textContent = `売却額 🪙 ${fish.price.toLocaleString()} コイン`;
   $('result').classList.toggle('highrare', ['レジェンダリー', 'ミシック', 'シークレット'].includes(rarity));
+  $('result').classList.toggle('newfish', bookMark.isNew);
+  $('result').classList.toggle('bestfish', bookMark.isBest);
   $('result').classList.add('show');
   setHint(bagNote);
   clearTimeout(onMyCatch._t);
@@ -6122,6 +6264,90 @@ function catchFeedText(d) {
 // ---- UI ----
 const ROD_SHORT = { wood: '木の竿', bamboo: '竹の竿', carbon: 'カーボン', yunagi: '夕凪の竿', sky: '水色の竿', coral: '珊瑚の竿', kuma: 'クマ竿', stardust: '星屑の竿', volcano: '火山の竿', ice: '氷の竿', sakura: '桜の竿', ryu: '竜の竿', admin: '👑運営の竿' };
 const BAIT_SHORT = { worm: 'ミミズ', shrimp: 'エビ', ami: '夕凪アミ', squid: 'イカ', coralshrimp: 'サンゴエビ', plankton: 'プランクトン', lavaworm: '溶岩ミミズ', yukimushi: '雪虫', sakuraebi: '桜エビ', ryubait: '竜鱗' };
+// ---- 短期目標（目標トラッカーに1行だけ） ----
+// 次の購入（未所有の竿・船のうち一番近いもの。どこでも売っていない
+// 運営用などは除く）
+function nextPurchaseGoal() {
+  const coins = coinsNow();
+  const here = currentIsland();
+  const candidates = [];
+  const consider = (kind, item, owned) => {
+    if (!item || owned || !(item.price > 0)) return;
+    if (item.id === 'admin' || item.id === 'adminboat') return;
+    const soldAt = soldAtNames(kind, item.id);
+    if (!soldAt.length) return;
+    const key = kind === 'rod' ? 'rods' : 'boats';
+    const soldHere = !!(here && here.shop && here.shop[key].includes(item.id));
+    candidates.push({
+      icon: kind === 'rod' ? '🎣' : '⛵', name: item.name,
+      price: item.price, level: item.level || 1,
+      remaining: item.price - coins,
+      // 今の島で売っていないものは販売島を添える（買える表示のときだけ使う）
+      away: soldHere ? '' : soldAt[0],
+    });
+  };
+  for (const r of RODS) consider('rod', r, save.ownedRods.includes(r.id));
+  for (const b of BOATS) consider('boat', b, save.ownedBoats.includes(b.id));
+  // 今すぐ買えるものを最優先し、あとは残りコインが少ない順
+  candidates.sort((a, b) => {
+    const aBuyable = a.remaining <= 0 && save.level >= a.level ? 0 : 1;
+    const bBuyable = b.remaining <= 0 && save.level >= b.level ? 0 : 1;
+    return aBuyable - bBuyable || a.remaining - b.remaining || a.price - b.price;
+  });
+  return candidates[0] || null;
+}
+// 今いる島（深海含む）の図鑑進捗。隠しエリアは図鑑対象外なので出さない
+function islandBookGoal() {
+  const isl = currentIsland();
+  if (!isl || isl.id === DEEP_ISLAND.id) return null;
+  const pool = isl.id === ABYSS_ISLAND.id
+    ? ABYSS_FISH : isl.fish.concat(isl.pondFish || []);
+  const names = [...new Set(pool.map((f) => f.name))];
+  if (!names.length) return null;
+  const found = names.filter((name) => {
+    const e = save.book[name];
+    return e && e.n > 0;
+  }).length;
+  return { label: isl.name, found, total: names.length };
+}
+// 状況に応じて一番近い／意味のある目標を1行選ぶ（純粋関数。テスト対象）
+// 優先順: 今買える > 連続5匹以上 > あと少しで買える > 図鑑あと少し >
+// 次の購入 > 島の図鑑 > 連続2匹以上 > 図鑑コンプリート
+function shortGoalText(g) {
+  const buy = g.buy || null;
+  const book = g.book || null;
+  const streak = g.streak || 0;
+  let buyText = '';
+  let buyable = false;
+  let nearBuy = false;
+  if (buy) {
+    const remaining = buy.price - g.coins;
+    const levelDiff = (buy.level || 1) - g.level;
+    buyable = remaining <= 0 && levelDiff <= 0;
+    nearBuy = remaining > 0 && remaining <= Math.max(150, buy.price * 0.3);
+    if (buyable) {
+      buyText = `${buy.icon} ${buy.name}が買える！`
+        + (buy.away ? `（${buy.away}）` : '');
+    }
+    else if (remaining <= 0) buyText = `${buy.icon} あとLv${levelDiff}で${buy.name}`;
+    else {
+      buyText = `${buy.icon} あと${remaining.toLocaleString()}コインで${buy.name}`
+        + (levelDiff > 0 ? `（Lv${buy.level}〜）` : '');
+    }
+  }
+  const bookRemaining = book ? book.total - book.found : 0;
+  const nearBook = !!book && book.found > 0 && bookRemaining > 0
+    && bookRemaining <= Math.max(3, Math.ceil(book.total * 0.25));
+  if (buyable) return buyText;
+  if (streak >= 5) return `🔥 連続${streak}匹中！`;
+  if (nearBuy) return buyText;
+  if (nearBook) return `📖 図鑑 ${book.found}/${book.total}（あと${bookRemaining}種）`;
+  if (buyText) return buyText;
+  if (book && bookRemaining > 0) return `📖 ${book.label}の図鑑 ${book.found}/${book.total}`;
+  if (streak >= 2) return `🔥 連続${streak}匹中！`;
+  if (book) return `📖 ${book.label}の図鑑コンプリート！`;
+  return '';
+}
 function updateChips() {
   $('lvchip').firstChild.textContent = `レベル ${save.level}`;
   $('xpfill').style.width = Math.min(100, save.xp / xpNeed(save.level) * 100) + '%';
@@ -6159,6 +6385,11 @@ function updateChips() {
   } else {
     $('objbody').textContent = '水辺で魚を釣ろう（海・ため池）';
   }
+  // 短期目標1行（数値が変わるたび updateChips 経由で更新される）
+  $('shortgoal').textContent = shortGoalText({
+    coins: coinsNow(), level: save.level, streak: catchStreak,
+    buy: nextPurchaseGoal(), book: islandBookGoal(),
+  });
   renderBaitIndicator();
 }
 // 装備中の餌を表示するだけ（装備変更はバッグから）。タップでバッグが開く
@@ -6487,10 +6718,7 @@ $('admingrantbtn').addEventListener('click', async () => {
     applyWallet(data);
     // 図鑑へ記録（釣った扱い）
     for (const fish of data.granted) {
-      const entry = save.book[fish.name] || { n: 0, max: 0 };
-      entry.n += 1;
-      entry.max = Math.max(entry.max, fish.size);
-      save.book[fish.name] = entry;
+      recordBookFish(fish);
       save.count += 1;
     }
     persist();
@@ -6683,8 +6911,7 @@ function pressDown(source) {
   if (autoFishing) stopAutoFishing(); // 手動操作したらオート停止
   if (myState === 'idle') startCharge();
   else if (myState === 'waiting') {
-    if (source === 'space') doShake(); // SpaceはShake
-    else doHook(); // ボタンは早合わせ
+    doShake(); // 待機中はボタンもSpaceもShake（早合わせで魚を失わない）
   }
   else if (myState === 'bite') doHook();
   else if (myState === 'reeling' && reel) reel.holding = true;
@@ -8140,8 +8367,10 @@ chips: [
   } else {
     for (const f of bag) {
       const held = !!(myHolding && myHolding.fish === f);
-      const fee = Math.max(10, Math.ceil(f.price * 0.05));
+      // 鑑定料はサーバーと同じ式（価格の12%・最低10、1匹3回まで）
+      const fee = Math.max(10, Math.ceil(f.price * 0.12));
       const mut = f.mutation || f.variant || 'なし';
+      const appraiseMaxed = (f.appraised || 0) >= 3;
       box.appendChild(fishCard(f, null, [
         held ? {
           label: '✋ 持つのをやめる', cls: 'ghost',
@@ -8159,10 +8388,11 @@ chips: [
         },
         {
           label: `🔍 鑑定 🪙 ${fee.toLocaleString()}`,
-          disabled: !!f.locked || mut === '虹色' || !account.user,
+          disabled: !!f.locked || mut === '虹色' || appraiseMaxed || !account.user,
           reason: !account.user ? '鑑定はログイン中だけ'
             : f.locked ? '保存中は鑑定できないよ'
-            : mut === '虹色' ? '虹色は鑑定できないよ' : null,
+            : mut === '虹色' ? '虹色は鑑定できないよ'
+            : appraiseMaxed ? '鑑定は1匹3回までだよ' : null,
           onClick: () => appraiseFish(f),
         },
         {
@@ -8221,7 +8451,7 @@ async function refreshGifts() {
   } catch (_) { /* 次回に再取得 */ }
 }
 async function acceptQuest(giver) {
-  const data = await apiJson('/api/quests/accept', { giver });
+  const data = await withTradeBusy(() => apiJson('/api/quests/accept', { giver }));
   myQuests = data.quests || [];
   renderQuestTracker();
   return data.quest;
@@ -8238,7 +8468,7 @@ async function claimQuest(questId) {
   return data;
 }
 async function abandonQuest(questId) {
-  const data = await apiJson('/api/quests/abandon', { questId });
+  const data = await withTradeBusy(() => apiJson('/api/quests/abandon', { questId }));
   myQuests = data.quests || [];
   renderQuestTracker();
   return data;
@@ -8380,7 +8610,7 @@ async function diveAbyss() {
   if (av) { av.boat = null; av.riding = null; }
   applyTeleport(data.x, data.z, data.rotY);
   sfx.splash();
-  setHint('🌊 深海だ…！足場の縁から投げると深海魚が釣れるよ（Lv10〜）');
+  setHint('🌊 深海だ…！足場の縁から投げると深海魚が釣れるよ（Lv15〜）');
   updateActionBtn();
   updateChips();
 }
@@ -8485,9 +8715,7 @@ async function claimGift(g) {
     myGifts = data.gifts || [];
     const f = data.claimedFish;
     if (f) {
-      const entry = save.book[f.name] || { n: 0, max: 0 };
-      entry.n += 1; entry.max = Math.max(entry.max, f.size);
-      save.book[f.name] = entry;
+      recordBookFish(f);
       persist();
     }
     renderBag();
