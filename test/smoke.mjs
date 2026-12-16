@@ -239,6 +239,10 @@ try {
     page.includes('id="autobtn"') && page.includes('オート釣り付与')
     && page.includes('/api/admin/panel/auto-grant')
     && page.includes('バッグが満杯') && page.includes('オート釣りを止めたよ'));
+  check('バッグのカテゴリタブ（魚/竿/餌/アイテム/受け取り）が配信される',
+    page.includes('id="bagtabs"') && page.includes('BAG_TABS')
+    && page.includes("openBag('rods')") && page.includes("openBag('baits')")
+    && page.includes("'actrow' + (actions.length > 1 ? ' multi' : '')"));
   check('アタリ「！」のレアリティ色分け（シークレット虹色）が配信される',
     page.includes('BANG_TIER_COLORS') && page.includes('av.bangTier >= 6')
     && page.includes('setHSL'));

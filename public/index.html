@@ -735,6 +735,26 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   #bagcontent .card .icon { flex-basis: 42px; width: 42px; height: 42px; font-size: 22px; }
   #bagcontent .shopbtn { min-width: 92px; padding: 10px; font-size: 13.5px; }
   #bagoverlay .statsbar { flex-wrap: wrap; }
+  /* バッグのカテゴリタブ（スクロールしても上部に固定） */
+  #bagoverlay .panel.wide { padding-top: 0; }
+  #bagoverlay h2 { margin-top: 18px; }
+  #bagtabs {
+    position: sticky; top: 0; z-index: 5; display: flex; gap: 6px;
+    margin-bottom: 10px; padding: 8px 0;
+    background: rgba(13, 26, 36, 0.97);
+  }
+  #bagtabs button {
+    flex: 1 1 0; min-width: 0; min-height: 48px; cursor: pointer; font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    background: rgba(255,255,255,0.08); color: #fff;
+    border: 2px solid rgba(255,255,255,0.28); border-radius: 14px; padding: 6px 2px;
+  }
+  #bagtabs button .tablabel { font-size: 14.5px; font-weight: 900; white-space: nowrap; }
+  #bagtabs button .tabcount { font-size: 11px; font-weight: 800; opacity: .8; white-space: nowrap; }
+  #bagtabs button.sel {
+    background: #55D6F5; color: #0b2b38; border-color: #bdefff;
+    box-shadow: 0 4px 16px rgba(85,214,245,0.45);
+  }
   #bagoverlay .statsbar .stat { font-size: 13.5px; padding: 5px 11px; }
   .statsbar {
     display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 12px;
@@ -866,6 +886,15 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     /* 上部ピルは小さく折り返して全部見せる */
     .statsbar { gap: 6px; }
     .statsbar .stat, #bagoverlay .statsbar .stat { font-size: 12.5px; padding: 4px 9px; }
+    #bagoverlay h2 { margin-top: 14px; }
+    #bagtabs { gap: 5px; }
+    #bagtabs button { min-height: 46px; padding: 5px 1px; border-radius: 12px; }
+    #bagtabs button .tablabel { font-size: 13px; }
+    #bagtabs button .tabcount { font-size: 10.5px; }
+    /* 魚カードの複数ボタンは2列×2行（横並びの重なり防止） */
+    #bagcontent .card .act { display: block; }
+    #bagcontent .actrow.multi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    #bagcontent .actrow.multi .shopbtn { min-width: 0; padding: 11px 4px; font-size: 13.5px; }
     /* ショップタブ */
     #shoptabs { gap: 6px; }
     #shoptabs button { font-size: 14px; padding: 11px 2px; min-width: 0; }
@@ -1053,6 +1082,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   <div class="panel glass wide">
     <h2>🎒 バッグ</h2>
     <div class="statsbar" id="bagstats"></div>
+    <div id="bagtabs" role="tablist" aria-label="バッグのカテゴリ"></div>
     <div id="bagmsg"></div>
     <div id="bagcontent"></div>
     <button class="bigbtn closebtn" data-close="bagoverlay">閉じる</button>
@@ -6887,10 +6917,10 @@ function bindHud() {
   $('objmini').addEventListener('click', () => applyObjectiveHidden(false));
 
   // ホットバー（餌スロットはバッグを開くだけ。装備変更はバッグから。お店は商人まるから）
-  $('hotrod').addEventListener('click', openBag);
-  $('hotbag').addEventListener('click', openBag);
+  $('hotrod').addEventListener('click', () => openBag('rods'));
+  $('hotbag').addEventListener('click', () => openBag());
   $('hotbook').addEventListener('click', openBook);
-  $('hotbait').addEventListener('click', openBag);
+  $('hotbait').addEventListener('click', () => openBag('baits'));
   $('result').addEventListener('click', () => $('result').classList.remove('show'));
 }
 
@@ -6957,7 +6987,7 @@ function bindInput() {
     if (e.code === 'KeyE' && !e.repeat && !spectator) tryTalk();
     // ホットバーの数字キー（1:竿 2:バッグ 3:図鑑 4:餌）
     if (joined && !spectator && !e.repeat && /^Digit[1-4]$/.test(e.code)) {
-      [openBag, openBag, openBook, openBag][Number(e.code.slice(5)) - 1]();
+      [() => openBag('rods'), () => openBag(), openBook, () => openBag('baits')][Number(e.code.slice(5)) - 1]();
     }
     if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) {
       if (!shiftDownAt) shiftDownAt = performance.now();
@@ -7172,7 +7202,7 @@ function bindInput() {
   reelWrap.addEventListener('pointerup', reelRelease);
   reelWrap.addEventListener('pointercancel', reelRelease);
   reelWrap.addEventListener('contextmenu', (e) => e.preventDefault());
-  $('baitchip').addEventListener('click', openBag);
+  $('baitchip').addEventListener('click', () => openBag('baits'));
   $('shakebtn').addEventListener('contextmenu', (e) => e.preventDefault());
   $('talkbtn').addEventListener('click', () => {
     const isl = nearMerchantIsland();
@@ -7192,7 +7222,7 @@ function bindInput() {
   });
   $('altarbtn').addEventListener('click', () => openEnchant());
   $('givebtn').addEventListener('click', () => giveFish());
-  $('bagbtn').addEventListener('click', openBag);
+  $('bagbtn').addEventListener('click', () => openBag());
   document.querySelectorAll('#shoptabs button').forEach((b) => {
     b.addEventListener('click', () => openShop(b.dataset.tab));
   });
@@ -7888,7 +7918,7 @@ function makeCard(opts) {
   const actions = opts.actions || (opts.action ? [opts.action] : null);
   if (actions && actions.length) {
     const act = mkEl('div', 'act');
-    const row = mkEl('div', 'actrow');
+    const row = mkEl('div', 'actrow' + (actions.length > 1 ? ' multi' : ''));
     for (const a of actions) {
       const b = mkEl('button', 'shopbtn' + (a.cls ? ' ' + a.cls : ''), a.label);
       b.disabled = !!a.disabled;
@@ -8214,7 +8244,13 @@ function selectBoat(boat, msg) {
   openShop('boats', msg || `${boat.name}を選んだ！`);
 }
 
-function openBag() {
+let bagTab = 'fish'; // 最後に開いたタブを覚える
+const BAG_TABS = [
+  ['fish', '🐟 魚'], ['rods', '🎣 竿'], ['baits', '🪱 餌'],
+  ['items', '✨ アイテム'], ['gifts', '🎁 受け取り'],
+];
+function openBag(tab) {
+  if (BAG_TABS.some(([id]) => id === tab)) bagTab = tab;
   stopAutoFishing();
   renderBag();
   $('bagoverlay').classList.remove('hidden');
@@ -8222,12 +8258,38 @@ function openBag() {
     if (!$('bagoverlay').classList.contains('hidden')) renderBag();
   });
 }
+function renderBagTabs() {
+  const bar = $('bagtabs');
+  bar.innerHTML = '';
+  const counts = {
+    fish: `${bagNow().length}/${BAG_MAX}`,
+    rods: `${save.ownedRods.length}本`,
+    baits: `在庫 ${Object.values(save.baitStock).reduce((a, n) => a + (n || 0), 0)}`,
+    items: `石 ×${save.stones}`,
+    gifts: myGifts.length ? `${myGifts.length}件` : 'なし',
+  };
+  for (const [id, label] of BAG_TABS) {
+    const b = mkEl('button', id === bagTab ? 'sel' : '');
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', id === bagTab ? 'true' : 'false');
+    b.append(mkEl('span', 'tablabel', label), mkEl('span', 'tabcount', counts[id]));
+    b.addEventListener('click', () => {
+      if (bagTab === id) return;
+      bagTab = id;
+      renderBag();
+      document.querySelector('#bagoverlay .panel').scrollTop = 0;
+    });
+    bar.appendChild(b);
+  }
+}
 function renderBag() {
   const box = $('bagcontent');
   box.innerHTML = '';
   renderStats($('bagstats'));
+  renderBagTabs();
   const nearIsl = nearMerchantIsland();
-  $('bagmsg').textContent = nearIsl
+  $('bagmsg').textContent = bagTab !== 'fish' ? ''
+    : nearIsl
     ? `${nearIsl.merchant}の近くにいるよ。下の魚はお店で売れる`
     : currentIsland().id === DEEP_ISLAND.id
       ? '🫧 水中だよ。魚の売却は島の商人の近くでできる'
@@ -8235,6 +8297,7 @@ function renderBag() {
         ? '🌊 深海だよ。魚の売却は島の商人の近くでできる'
         : `魚の売却は広場の${currentIsland().merchant}の近くでできるよ`;
 
+  if (bagTab === 'items') {
   // アイテム（エンチャント石。釣りでまれに入手、売却不可）
   box.appendChild(sectionTitle('✨ アイテム', ''));
   const holdingStone = !!(myHolding && myHolding.stone);
@@ -8252,6 +8315,8 @@ function renderBag() {
     } : { label: '在庫なし', disabled: true, cls: 'ghost', reason: '釣りでまれに手に入るよ' },
   }));
 
+  }
+  if (bagTab === 'rods') {
   // 竿（装備とエンチャント状態）
   box.appendChild(sectionTitle('🎣 竿', '所有済みの竿はどこでも装備できるよ'));
   for (const rod of RODS) {
@@ -8291,6 +8356,8 @@ chips: [
     }));
   }
 
+  }
+  if (bagTab === 'baits') {
   // 餌セクション（装備はここから）
   box.appendChild(sectionTitle('🪱 餌', '装備する餌を選んでね（キャストごとに1個消費）'));
   for (const bait of BAITS) {
@@ -8330,8 +8397,13 @@ chips: [
     }));
   }
 
+  }
+  if (bagTab === 'gifts') {
   // 受け取り箱（贈り物・手紙）
-  if (account.user) {
+  if (!account.user) {
+    box.appendChild(sectionTitle('🎁 受け取り箱', ''));
+    box.appendChild(emptyCard('🎁 受け取り箱はログイン中だけ使えるよ'));
+  } else {
     box.appendChild(sectionTitle(`🎁 受け取り箱 ${myGifts.length}件`,
       'オフラインでも魚と手紙を受け取れるよ'));
     if (!myGifts.length) {
@@ -8356,6 +8428,8 @@ chips: [
     }
   }
 
+  }
+  if (bagTab === 'fish') {
   // 魚セクション
   const bag = bagNow();
   const sellable = bag.filter((f) => !f.locked);
@@ -8404,6 +8478,7 @@ chips: [
         },
       ]));
     }
+  }
   }
 }
 
