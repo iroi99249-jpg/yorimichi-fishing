@@ -301,7 +301,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     background: rgba(10, 24, 34, 0.45); padding: 16px;
   }
   .overlay.hidden { display: none; }
-  .panel { padding: 26px 28px; text-align: center; max-width: min(440px, 94vw); max-height: 88vh; overflow-y: auto; }
+  .panel { padding: 26px 28px; text-align: center; width: 100%; max-width: min(440px, 100%); max-height: 88vh; overflow-y: auto; overflow-x: hidden; }
   .panel h1 { margin: 0 0 6px; font-size: 30px; font-weight: 900; letter-spacing: .03em; }
   .panel h2 { margin: 0 0 12px; font-size: 21px; font-weight: 900; }
   .panel p { margin: 6px 0; font-size: 14px; line-height: 1.65; }
@@ -350,7 +350,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   #coinstatus { font-size: 11.5px; font-weight: 800; opacity: .9; margin-top: 3px; }
   #coinstatus:empty { display: none; }
   /* 図鑑：横レイアウトのパネル＋島タブ＋進捗バー＋魚カードグリッド */
-  #bookoverlay .panel.wide { width: min(880px, 97vw); max-width: min(880px, 97vw); }
+  #bookoverlay .panel.wide { width: min(880px, 100%); max-width: min(880px, 100%); }
   #booksummary { margin-bottom: 10px; }
   .bookprogress {
     height: 10px; border-radius: 999px; overflow: hidden;
@@ -456,7 +456,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     padding: 26px 10px;
   }
   @media (max-width: 560px) {
-    .bookgrid { grid-template-columns: 1fr 1fr; }
+    .bookgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .bookcard { padding: 8px; gap: 8px; }
     .bookcard .fishicon { flex-basis: 44px; width: 44px; height: 44px; font-size: 25px; }
     .bookcard .name { font-size: 13.5px; }
@@ -684,16 +684,16 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   /* ショップ・バッグ */
   .overlay { touch-action: pan-y; }
   .panel.wide {
-    width: min(620px, 97vw); max-width: min(620px, 97vw); text-align: left;
+    width: min(620px, 100%); max-width: min(620px, 100%); text-align: left;
     max-height: 92dvh; padding: 18px 16px 20px;
     background: rgba(13, 26, 36, 0.94);
     overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   }
   .panel.wide h2 { text-align: center; margin-bottom: 10px; font-size: 23px; }
   /* バッグは横レイアウト：広いパネル＋カード2列グリッド */
-  #bagoverlay .panel.wide { width: min(880px, 97vw); max-width: min(880px, 97vw); }
+  #bagoverlay .panel.wide { width: min(880px, 100%); max-width: min(880px, 100%); }
   #bagcontent {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: start;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start;
   }
   #bagcontent .sectiontitle, #bagcontent .emptycard { grid-column: 1 / -1; }
   #bagcontent .card { padding: 10px; gap: 8px; flex-wrap: wrap; }
@@ -702,7 +702,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
   #bagcontent .card .sub { font-size: 12px; }
   #bagcontent .card .icon { flex-basis: 42px; width: 42px; height: 42px; font-size: 22px; }
   #bagcontent .shopbtn { min-width: 92px; padding: 10px; font-size: 13.5px; }
-  #bagoverlay .statsbar { flex-wrap: nowrap; }
+  #bagoverlay .statsbar { flex-wrap: wrap; }
   #bagoverlay .statsbar .stat { font-size: 13.5px; padding: 5px 11px; }
   .statsbar {
     display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 12px;
@@ -784,7 +784,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     padding: 10px 18px; border-radius: 999px; margin-top: 12px;
   }
   /* 管理者パネル（管理者のみ表示。魚付与・次回釣果固定・レベル・コイン） */
-  #adminoverlay .panel.wide { width: min(640px, 97vw); max-width: min(640px, 97vw); }
+  #adminoverlay .panel.wide { width: min(640px, 100%); max-width: min(640px, 100%); }
   #adminmsg { min-height: 22px; font-weight: 800; font-size: 14px; color: #FFD166; text-align: center; margin-bottom: 6px; }
   .adminrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
   .adminrow label { font-size: 13.5px; font-weight: 900; white-space: nowrap; }
@@ -815,6 +815,36 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     #feed .line { font-size: 13.5px; }
     #lvchip, #coinchip { font-size: 15px; }
     .hotslot { width: 52px; height: 56px; }
+    /* スマホ: オーバーレイの横はみ出し・横スクロールを無くす */
+    .overlay { padding: 8px; }
+    .panel { padding: 18px 14px; max-height: 94dvh; }
+    .panel.wide { padding: 14px 12px 12px; max-height: 94dvh; }
+    .panel.wide h2 { font-size: 20px; }
+    /* バッグは1列。説明文が自然に折り返す幅にする */
+    #bagcontent { grid-template-columns: minmax(0, 1fr); }
+    #bagcontent .card { padding: 12px; }
+    #bagcontent .card .name { font-size: 16px; }
+    #bagcontent .card .sub { font-size: 13px; line-height: 1.6; }
+    #bagcontent .card .icon { flex-basis: 48px; width: 48px; height: 48px; font-size: 25px; }
+    /* カード共通: ボタンは下段に回して横幅いっぱいに（ショップ等も） */
+    .card { flex-wrap: wrap; }
+    .card .act { flex-basis: 100%; flex-direction: row; flex-wrap: wrap; }
+    .card .act .shopbtn, #bagcontent .shopbtn { flex: 1 1 0; min-width: 0; }
+    .shopbtn { min-width: 0; }
+    /* 上部ピルは小さく折り返して全部見せる */
+    .statsbar { gap: 6px; }
+    .statsbar .stat, #bagoverlay .statsbar .stat { font-size: 12.5px; padding: 4px 9px; }
+    /* ショップタブ */
+    #shoptabs { gap: 6px; }
+    #shoptabs button { font-size: 14px; padding: 11px 2px; min-width: 0; }
+    /* 閉じるボタンは低くして内容を隠しすぎない */
+    .panel .closebtn {
+      bottom: calc(4px + env(safe-area-inset-bottom));
+      padding: 11px; font-size: 16px; margin-top: 10px;
+    }
+    /* 管理パネル・贈り物の入力欄がはみ出さないように */
+    .admininput { max-width: 100%; }
+    .giftsearchrow { flex-wrap: wrap; }
   }
 </style>
 </head>
