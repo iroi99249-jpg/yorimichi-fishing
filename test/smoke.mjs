@@ -1925,8 +1925,10 @@ try {
     JSON.stringify({ shake: shake1.data, biteInMs: cast.data.biteInMs }));
   await sleep(240);
   const shake2 = await act(a, 'shake');
-  check('Shake連打も受付（下限あり）',
-    shake2.data.ok === true && shake2.data.remainingMs >= 350,
+  // 2回目は残り400ms下限に当たってほぼ短縮されない（後ろへもずれない）
+  check('Shake連打も受付（下限あり・後ろへずれない）',
+    shake2.data.ok === true && shake2.data.remainingMs <= 400
+    && shake2.data.remainingMs < shake1.data.remainingMs,
     JSON.stringify(shake2.data));
   const moveWhileFishing = await act(a, 'move', { x: 0, z: 1.5, rotY: 0, moving: true });
   check('釣り中の移動は拒否', moveWhileFishing.status === 409);

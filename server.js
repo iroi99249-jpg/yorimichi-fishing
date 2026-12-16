@@ -1169,8 +1169,13 @@ function validateIslandDef(raw, opts = {}) {
 
 const HOOK_WINDOW_MS = 1200;
 const HOOK_GRACE_MS = 300;
-const BITE_MIN_MS = Number(process.env.FISHING_BITE_MIN_MS || 2500);
-const BITE_MAX_MS = Number(process.env.FISHING_BITE_MAX_MS || 7000);
+// アタリ待ちの基準（Lure短縮前）。押さないと平均9.5秒かかる代わりに、
+// Shake1回で平均2.1秒前倒しできるので、しっかり押せば旧仕様
+// （基準2.5〜7秒・Shake平均0.75秒短縮）と同程度の約3.6秒でアタリが来る
+const BITE_MIN_MS = Number(process.env.FISHING_BITE_MIN_MS || 5000);
+const BITE_MAX_MS = Number(process.env.FISHING_BITE_MAX_MS || 14000);
+const SHAKE_REDUCE_MIN_MS = 1700;
+const SHAKE_REDUCE_RANGE_MS = 800;
 const BODY_LIMIT = 4096;
 
 // 変異: [名前, 価格倍率, 出現重み%]。倍率の昇順に並べる
@@ -5091,7 +5096,10 @@ sizeBias: ench.sizeBias, auto: autoCast,
         p.bobber = {
           x: castTarget.x, y: castTarget.y, z: castTarget.z, kind: castTarget.kind,
         };
-        const baseDelay = BITE_MIN_MS + Math.random() * Math.max(0, BITE_MAX_MS - BITE_MIN_MS);
+        // オート釣りはShakeを自分で押せないので、基準待ちは旧仕様のまま
+        // （半分）にして放置のペースを変えない
+        const baseDelay = (BITE_MIN_MS + Math.random() * Math.max(0, BITE_MAX_MS - BITE_MIN_MS))
+          * (autoCast ? 0.5 : 1);
         const delay = Math.round(baseDelay * 100 / (100 + lure)); // Lureで短縮
         p.biteAt = Date.now() + delay;
         clearTimers(p);
@@ -5114,10 +5122,11 @@ sizeBias: ench.sizeBias, auto: autoCast,
         }
         p.shakeCount += 1;
         const now = Date.now();
-         const want = (500 + Math.random() * 500)
+         const want = (SHAKE_REDUCE_MIN_MS + Math.random() * SHAKE_REDUCE_RANGE_MS)
 * ((p.castEnchant && p.castEnchant.shakeMult) || 1); // 前倒し（エンチャントで増幅）
-        // 即時アタリにはならないよう、最低400msは残す
-        const newBiteAt = Math.max(now + 400, p.biteAt - want);
+        // 即時アタリにはならないよう、最低400msは残す。
+        // ただし残り400ms未満で押してもアタリを後ろへずらさない
+        const newBiteAt = Math.min(p.biteAt, Math.max(now + 400, p.biteAt - want));
         const reducedMs = Math.max(0, p.biteAt - newBiteAt);
         p.biteAt = newBiteAt;
         scheduleBite(p);
