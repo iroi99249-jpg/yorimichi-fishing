@@ -580,9 +580,9 @@ const DEEP_ISLAND = {
   fish: [], pondFish: [],
 };
 const WHIRLPOOL = { x: -330, z: -385, r: 4.5 }; // 潜れる渦（遠い海域の隅。目印はほぼなし）
-// 深海エリア（公開）。沖の潜水ブイから船で潜れる。隠しの水中エリアとは別物で、
+// 深海エリア（公開）。沖の深海の渦からだけ船で潜れる。隠しの水中エリアとは別物で、
 // コンパス・図鑑・ヘルプに出してよい。海底の足場から周りの深海へ投げて釣る。
-const ABYSS_BUOY = { x: 170, z: 190, r: 6 }; // 潜水ブイ（南東の沖）
+const ABYSS_VORTEX = { x: 170, z: 190, r: 6 }; // 深海の渦（南東の沖）
 // 深海の期待値（Luck0・二重変異込み）は約481コイン/匹で、雪原島（約438）と
 // 桜島（約561）の間。必要レベルも雪原島と同じLv15にし、島の進行を
 // 飛ばさない「寄り道」程度の稼ぎに抑えている（旧: Lv10・約838で
@@ -599,7 +599,7 @@ const ABYSS_FISH = [
 const ABYSS_ISLAND = {
   id: '__abyss', name: '深海', icon: '🌊', ox: 220, oz: 400, requiredLevel: 15,
   merchant: '', merchantColor: '#2a6b9a', merchantHat: '#ffffff',
-  desc: '沖の潜水ブイから潜れる深海。発光する魚たちが棲む（Lv15〜）',
+  desc: '沖の深海の渦からだけ潜れる深海。発光する魚たちが棲む（Lv15〜）',
   shop: { rods: [], baits: [], boats: [] },
   theme: {
     sand: '#8a94a8', grass: '#1c3a5e', path: '#6b7d94', pierWood: '#4a5a6b', pierDark: '#33424f',
@@ -1137,7 +1137,8 @@ function worldDef() {
     },
     npcs: npcDefs(),
     abyss: {
-      buoy: ABYSS_BUOY, island: ABYSS_ISLAND, fish: ABYSS_FISH,
+      vortex: ABYSS_VORTEX, buoy: ABYSS_VORTEX, // buoyは旧クライアント互換
+      island: ABYSS_ISLAND, fish: ABYSS_FISH,
     },
   };
 }
@@ -1241,7 +1242,7 @@ const NPC_TABLE = {
         '大事な魚はバッグで🔒付けとけ。間違えて売っちまう前にさ。',
         '腰がね、雨の前日だけ疼くんだ。今日は平気だよ。'] },
     { name: 'みなと', role: '港の子', color: '#55a8d8', hat: '#ffffff', x: -6, z: 16, quest: false,
-      lines: ['沖の南東に潜水ブイがあるんだって！船で近づくと深海に潜れるらしいよ。',
+      lines: ['沖の南東に深海の渦があるんだって！船で近づいて潜ると深海へ行けるらしいよ。',
         '霧の日はアタリが早いんだって。ほんとかな？',
         'ため池の錦鯉、朝いちばんが一番きれいだよ。',
         'ねえ、感電した魚って見たことある？ビリビリ光るんだって。'] },
@@ -2089,7 +2090,7 @@ function giantSpotOk(x, z) {
     if (isl.portal) continue;
     if (Math.hypot(x - isl.ox, z - isl.oz) < 85) return false;
   }
-  if (Math.hypot(x - ABYSS_BUOY.x, z - ABYSS_BUOY.z) < 60) return false;
+  if (Math.hypot(x - ABYSS_VORTEX.x, z - ABYSS_VORTEX.z) < 60) return false;
   if (Math.hypot(x - WHIRLPOOL.x, z - WHIRLPOOL.z) < 80) return false;
   if (SEA_OBSTACLES.some((o) => Math.hypot(x - o.x, z - o.z) < 30)) return false;
   return true;
@@ -5013,6 +5014,55 @@ function adminPanelUser(req) {
   const user = cfg.configured ? sessionUser(req) : null;
   return (user && user.id === ADMIN_DISCORD_ID) ? user : null;
 }
+// ---- 観戦スペース専用管理API（/api/admin/space/*） ----
+// Museスペース「釣り3D観戦」の管理タブ用。管理者のDiscordセッションは
+// スペースから使えないため、専用キー（ヘッダー x-space-admin-key）で守る。
+// サーバーには平文を置かずSHA-256ハッシュだけを持つ。環境変数
+// SPACE_ADMIN_KEY_SHA256 があればそちらを優先（テスト・キー回転用）。
+const SPACE_ADMIN_KEY_SHA256 =
+  '1aea5b5d7c59198390dc47980f8240d09a41653e9191b4ea3a4c291d0e6136ec';
+function spaceAdminAuth(req) {
+  const given = String(req.headers['x-space-admin-key'] || '');
+  if (!given) return false;
+  const expectHex = /^[0-9a-f]{64}$/.test(process.env.SPACE_ADMIN_KEY_SHA256 || '')
+    ? process.env.SPACE_ADMIN_KEY_SHA256 : SPACE_ADMIN_KEY_SHA256;
+  const a = crypto.createHash('sha256').update(given).digest();
+  const b = Buffer.from(expectHex, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+// スペース管理タブ用の入室中プレイヤー一覧（Discord IDは出さない）
+function spaceAdminPlayers() {
+  return [...players.values()]
+    .filter((q) => !q.spectator)
+    .map((q) => {
+      const hit = islandAt(q.x, q.z);
+      return {
+        playerId: q.id, name: q.name, level: q.level || 1,
+        autoGranted: !!q.autoGranted,
+        island: hit && hit.island ? hit.island.id : null,
+        islandName: hit && hit.island ? hit.island.name : null,
+      };
+    });
+}
+// 付与用魚カタログ（全島の海・ため池。魚名は一意なので名前がID代わり）
+function spaceAdminFishCatalog() {
+  const out = [];
+  for (const isl of ISLANDS) {
+    for (const f of isl.fish) {
+      out.push({
+        name: f.name, island: isl.id, islandName: isl.name,
+        water: 'sea', rarity: f.rarity, minCm: f.minCm, maxCm: f.maxCm,
+      });
+    }
+    for (const f of (isl.pondFish || [])) {
+      out.push({
+        name: f.name, island: isl.id, islandName: isl.name,
+        water: 'pond', rarity: f.rarity, minCm: f.minCm, maxCm: f.maxCm,
+      });
+    }
+  }
+  return out;
+}
 // 魚名から定義を探す（全島の海・ため池。魚名は全島で一意）
 function findFishDef(name) {
   if (typeof name !== 'string' || !name) return null;
@@ -5557,6 +5607,151 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- ゲーム内管理者パネル（管理者セッションのみ） ----
+    // ---- 観戦スペース専用管理API（専用キー認証） ----
+    if (url.pathname.startsWith('/api/admin/space/')) {
+      if (!spaceAdminAuth(req)) {
+        return sendJson(res, 403, { ok: false, error: '管理キーが必要です' });
+      }
+      await ensureWorldLoaded();
+      const cfg = authConfig();
+      try {
+        if (req.method === 'GET' && url.pathname === '/api/admin/space/state') {
+          return sendJson(res, 200, {
+            ok: true,
+            players: spaceAdminPlayers(),
+            giantEvent: publicGiantEvent(),
+            fish: spaceAdminFishCatalog(),
+            variants: VARIANTS.map((v) => v[0]),
+          });
+        }
+        if (req.method === 'GET' && url.pathname === '/api/admin/space/backpack') {
+          const target = players.get(url.searchParams.get('playerId'));
+          if (!target || !target.discordId) {
+            return sendJson(res, 400, { ok: false, error: 'その人はいないよ' });
+          }
+          const store = walletStore(cfg);
+          if (!store) return sendJson(res, 503, { ok: false, error: '財布が使えません' });
+          const bag = await store.listBag(target.discordId);
+          return sendJson(res, 200, {
+            ok: true, name: target.name,
+            bag: bag.map(publicBagFish), bagMax: BAG_MAX,
+          });
+        }
+        const body = await readBody(req);
+        // 巨大魚イベントの即時発生／終了（パネル版と同一処理）
+        if (req.method === 'POST' && url.pathname === '/api/admin/space/giant-event') {
+          if (body && body.action === 'end') {
+            if (!endGiantEvent('admin')) {
+              return sendJson(res, 409, { ok: false, error: '巨大魚イベントは開催中じゃないよ' });
+            }
+            return sendJson(res, 200, { ok: true, giantEvent: null });
+          }
+          if (!body || body.action !== 'start') {
+            return sendJson(res, 400, { ok: false, error: 'actionはstartかendだよ' });
+          }
+          const ev = startGiantEvent(false);
+          if (!ev) {
+            return sendJson(res, 409, {
+              ok: false, error: '巨大魚イベントは既に開催中だよ',
+              giantEvent: publicGiantEvent(),
+            });
+          }
+          return sendJson(res, 200, { ok: true, giantEvent: publicGiantEvent() });
+        }
+        // オート釣りの付与／取り消し（パネル版と同じ永続化・本人通知）
+        if (req.method === 'POST' && url.pathname === '/api/admin/space/auto-grant') {
+          const target = players.get(body && body.playerId);
+          if (!target || !target.discordId) {
+            return sendJson(res, 400, { ok: false, error: 'その人はいないよ' });
+          }
+          const granted = body.granted === true;
+          await saveAutoGrant(target.discordId, granted, 'space-admin');
+          for (const q of players.values()) {
+            if (q.discordId !== target.discordId) continue;
+            q.autoGranted = granted;
+            sendTo(q, 'autogrant', { granted });
+          }
+          return sendJson(res, 200, {
+            ok: true, granted, name: target.name,
+            players: spaceAdminPlayers(),
+          });
+        }
+        // アイテム付与: kind='fish'（バッグへ直接）／'coins'（台帳経由）
+        // エンチャント石はクライアントセーブが正本のため遠隔付与不可。
+        if (req.method === 'POST' && url.pathname === '/api/admin/space/grant-item') {
+          const target = players.get(body && body.playerId);
+          if (!target || !target.discordId) {
+            return sendJson(res, 400, { ok: false, error: 'その人はいないよ' });
+          }
+          const store = walletStore(cfg);
+          if (!store) return sendJson(res, 503, { ok: false, error: '財布が使えません' });
+          if (body.kind === 'fish') {
+            const made = adminFishFromSpec(body || {});
+            if (made.error) return sendJson(res, 400, { ok: false, error: made.error });
+            const count = Math.max(1, Math.min(10, Math.floor(Number(body.count)) || 1));
+            const granted = await withWalletLock(target.discordId, async () => {
+              const out = [];
+              for (let i = 0; i < count; i++) {
+                const rec = await store.addBag(target.discordId, { ...made.fish });
+                if (!rec) break; // バッグ満杯
+                out.push({ ...made.fish, bagId: rec.id, bagged: true });
+              }
+              return out;
+            });
+            if (!granted.length) {
+              return sendJson(res, 409, { ok: false, error: 'バッグが満杯だよ' });
+            }
+            return sendJson(res, 200, {
+              ok: true, name: target.name, granted,
+              grantedCount: granted.length, bagFull: granted.length < count,
+            });
+          }
+          if (body.kind === 'coins') {
+            const delta = Math.floor(Number(body.delta));
+            if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > 10000000) {
+              return sendJson(res, 400, { ok: false, error: '金額が不正だよ（±1000万まで）' });
+            }
+            const txId = validTxId(body.txId)
+              || ('space-admin:' + crypto.randomBytes(8).toString('hex'));
+            const targetUser = { id: target.discordId, name: target.name };
+            const out = await withWalletLock(target.discordId, async () => {
+              const fingerprint = 'admin:' + delta;
+              const replay = await txReplay(store, txId, target.discordId, {
+                kind: 'admin', fingerprint,
+                legacyMatch: (tx) => tx.delta === delta,
+              });
+              if (replay && replay.dup) return { status: 200, data: replay.dup };
+              if (replay) return txConflict();
+              const before = await walletView(store, targetUser);
+              if (before.balance + delta < 0) {
+                return {
+                  status: 400,
+                  data: { ok: false, error: '残高より多くは減らせないよ', balance: before.balance },
+                };
+              }
+              const result = {
+                ...before, balance: before.balance + delta,
+                pendingDelta: before.pendingDelta + delta, delta, txId,
+                _txFingerprint: fingerprint,
+              };
+              const inserted = await insertLedgerChecked(store, {
+                tx_id: txId, discord_id: target.discordId, delta, kind: 'admin',
+                detail: '観戦スペース管理', created_at: Date.now(), synced_at: null,
+                result_json: JSON.stringify(result),
+              });
+              if (!inserted) return txConflict();
+              return { status: 200, data: publicTxResult(result) };
+            });
+            return sendJson(res, out.status, { name: target.name, ...out.data });
+          }
+          return sendJson(res, 400, { ok: false, error: 'kindはfishかcoinsだよ' });
+        }
+      } catch (_) {
+        return sendJson(res, 500, { ok: false, error: 'スペース管理の処理に失敗しました' });
+      }
+      return sendJson(res, 404, { ok: false, error: 'not found' });
+    }
+
     if (url.pathname.startsWith('/api/admin/panel')) {
       const user = adminPanelUser(req);
       if (!user) {
@@ -6363,7 +6558,14 @@ const server = http.createServer(async (req, res) => {
           dx *= maxDist / dist;
           dz *= maxDist / dist;
         }
-        const next = resolveWalkMove({ x: p.x, z: p.z }, { x: p.x + dx, z: p.z + dz });
+        let next = resolveWalkMove({ x: p.x, z: p.z }, { x: p.x + dx, z: p.z + dz });
+        // 深海・水中ゾーンへは専用の渦から潜る以外入らせない。
+        // 位置申告でゾーン内へ寄せられても、元いた場所へ戻す
+        // （管理者TP・Flyは確認用に別経路で残す）。
+        if ((!inAbyssZone(p.x, p.z) && inAbyssZone(next.x, next.z))
+            || (!inDeepZone(p.x, p.z) && inDeepZone(next.x, next.z))) {
+          next = { x: p.x, z: p.z };
+        }
         p.x = Math.round(next.x * 100) / 100;
         p.z = Math.round(next.z * 100) / 100;
         if (Number.isFinite(rotY)) {
@@ -7073,7 +7275,7 @@ fish.shadow = !!p.castShadow;
         return sendJson(res, 200, { ok: true, caught: false });
       }
 
-      // 深海へ潜る（公開エリア。潜水ブイの近くで船から。同乗者も一緒に潜る）
+      // 深海へ潜る（公開エリア。深海の渦の近くで船から。同乗者も一緒に潜る）
       if (type === 'dive_abyss') {
         if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は潜れない' });
         if (p.state !== 'idle' || (!p.boat && !p.riding)) {
@@ -7083,8 +7285,8 @@ fish.shadow = !!p.castShadow;
         if (!driver || !driver.boat) {
           return sendJson(res, 409, { ok: false, error: 'いまは潜れない' });
         }
-        if (Math.hypot(driver.boat.x - ABYSS_BUOY.x, driver.boat.z - ABYSS_BUOY.z) > ABYSS_BUOY.r) {
-          return sendJson(res, 409, { ok: false, error: '潜水ブイの近くへ行こう' });
+        if (Math.hypot(driver.boat.x - ABYSS_VORTEX.x, driver.boat.z - ABYSS_VORTEX.z) > ABYSS_VORTEX.r) {
+          return sendJson(res, 409, { ok: false, error: '深海の渦の近くへ行こう' });
         }
         if (!rateOk(p, 'dive', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
         const occupants = [driver, ...driver.boat.passengers
@@ -7151,7 +7353,7 @@ fish.shadow = !!p.castShadow;
         const boatId = usableBoatId(p.discordId, body.boatId);
         if (boatId) {
           let spot = fromAbyss
-            ? { x: ABYSS_BUOY.x, z: ABYSS_BUOY.z }
+            ? { x: ABYSS_VORTEX.x, z: ABYSS_VORTEX.z }
             : { x: WHIRLPOOL.x, z: WHIRLPOOL.z };
           for (let i = 0; i < 12; i++) {
             const clash = [...players.values()].some((q) => q.boat
@@ -7467,7 +7669,7 @@ module.exports = {
   authConfig, signSession, verifySession, validateSaveData,
   walletSell, walletBuy, walletInit, walletView, memoryStore, BAG_MAX,
   normalizeAngle,
-  weatherAt, WEATHERS, npcDefs, ABYSS_ISLAND, ABYSS_BUOY, ABYSS_FISH,
+  weatherAt, WEATHERS, npcDefs, ABYSS_ISLAND, ABYSS_VORTEX, ABYSS_FISH,
   islandUnlockProgress, unlockConditionLabel, unlockSummaryText,
   portalPoint, portalArrivalPoint, isPortalIsland, hasPortal, PORTAL_LOCAL,
   getUnlockState, emptyCatchStats, sanitizeCatchStats, MAX_ISLANDS,

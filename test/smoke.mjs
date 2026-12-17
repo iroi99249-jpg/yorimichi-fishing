@@ -238,11 +238,13 @@ try {
     && page.includes('function travelPortal')
     && page.includes('船では行けない'));
   {
-    // マップ描画コードに隠しエリアを出さない
+    // マップ描画コードに隠しエリアを出さない（公開の深海の渦は出してよい）
     const mapCode = page.slice(page.indexOf('function renderWorldMap()'),
       page.indexOf('function openWorldMap()'));
     check('ワールドマップに隠しエリアが出ない',
-      mapCode.length > 500 && !mapCode.includes('DEEP') && !mapCode.includes('渦'));
+      mapCode.length > 500 && !mapCode.includes('DEEP')
+      && !mapCode.includes('WHIRLPOOL') && !mapCode.includes('祭壇')
+      && mapCode.includes('深海の渦'));
     const guestUnlock = await (await fetch(BASE + '/api/islands/unlock')).json();
     check('認証未設定（ゲスト）では解放状態は全島解放扱い',
       guestUnlock.ok === true && guestUnlock.bypass === true
@@ -982,6 +984,9 @@ try {
       TURSO_AUTH_TOKEN: 'test-turso-token',
       SESSION_SECRET: 'test-session-secret',
       FISHING_WALLET_STORE: 'memory',
+      // 観戦スペース管理APIのテストキー（'test-space-admin-key'のSHA-256）
+      SPACE_ADMIN_KEY_SHA256:
+        'a7d906f0696e4a94da30ca3e9c55fbac27971a59b50f9227de713be852bb1579',
       COIN_SYNC_SECRET: 'test-sync-secret',
       FISHING_BITE_MIN_MS: '300', FISHING_BITE_MAX_MS: '400',
       FISHING_BOAT_SPEED_MULT: '20',
@@ -1398,6 +1403,28 @@ try {
         JSON.stringify(newIslands.map((i) => [i.id,
           srv.findCastTarget(i.ox + 13.5, i.oz + 1.5, 0, 60)?.kind,
           srv.findCastTarget(i.ox - 19, i.oz + 26.5, Math.PI, 60)?.kind])));
+      // 深海足場（z=400）は通常海域の外。船は南の境界沿いを自由に
+      // 航行でき、足場へ乗り上げる経路はない。巨大魚も足場や渦の
+      // 近くには出ない。クライアントは深海・水中ゾーンを中に入った
+      // ときだけ表示し、海面では深海の渦だけが見える。
+      const abyssPage = await (await fetch(WALLET_BASE + '/')).text();
+      const giantSpot = srv.pickGiantSpot();
+      check('深海足場が海面から見えず船を止めない（渦だけが入口）',
+        srv.isSea(220, 295) === true
+        && srv.resolveBoatMove({ x: 200, z: 295 }, { x: 240, z: 295 }).blocked === false
+        && srv.isSea(srv.ABYSS_VORTEX.x, srv.ABYSS_VORTEX.z) === true
+        && srv.isSea(220, 400) === false
+        && srv.giantSpotOk(220, 400) === false
+        && srv.giantSpotOk(srv.ABYSS_VORTEX.x, srv.ABYSS_VORTEX.z) === false
+        && giantSpot && srv.giantSpotOk(giantSpot.x, giantSpot.z) === true
+        && world0.abyss.vortex
+        && world0.abyss.vortex.x === srv.ABYSS_VORTEX.x
+        && abyssPage.includes("insideOnly: 'abyss'")
+        && abyssPage.includes("insideOnly: 'deep'")
+        && abyssPage.includes('🌀 深海の渦')
+        && abyssPage.includes('🌀 深海へ潜る')
+        && !abyssPage.includes('潜水ブイ'),
+        JSON.stringify({ giantSpot, vortex: world0.abyss.vortex }));
       const shonyu = srv.ISLANDS.find((i) => i.id === 'shonyu');
       const lockedProg = srv.islandUnlockProgress(shonyu, {
         level: 50, questClaimed: 0,
@@ -1844,6 +1871,109 @@ try {
     check('剥奪後はオートキャストが再び403になる',
       autoRevoke.status === 200 && autoCastAfterRevoke.status === 403,
       JSON.stringify([autoRevoke.data, autoCastAfterRevoke.status]));
+
+    // ---- 観戦スペース専用管理API（専用キー認証） ----
+    {
+      const sFetch = async (pathname, opts = {}) => {
+        const res = await fetch(WALLET_BASE + pathname, {
+          ...opts,
+          headers: {
+            'Content-Type': 'application/json',
+            'x-space-admin-key': 'test-space-admin-key',
+            ...(opts.headers || {}),
+          },
+        });
+        return { status: res.status, data: await res.json().catch(() => null) };
+      };
+      const spaceNoKey = await fetch(WALLET_BASE + '/api/admin/space/state');
+      const spaceBadKey = await sFetch('/api/admin/space/state', {
+        headers: { 'x-space-admin-key': 'wrong-key' },
+      });
+      check('スペース管理APIはキーなし・誤キーで403',
+        spaceNoKey.status === 403 && spaceBadKey.status === 403,
+        JSON.stringify([spaceNoKey.status, spaceBadKey.status]));
+      const spaceState = await sFetch('/api/admin/space/state');
+      check('スペース管理state（プレイヤー・魚カタログ・変異・イベント欄）',
+        spaceState.status === 200 && spaceState.data.ok === true
+        && spaceState.data.players.some((pl) => pl.playerId === ap.playerId
+          && pl.autoGranted === false && !('discordId' in pl))
+        && spaceState.data.fish.length > 100
+        && spaceState.data.fish.some((f) => f.name === 'アジ' && f.island === 'home'
+          && f.rarity && f.water === 'sea')
+        && spaceState.data.variants.includes('虹色')
+        && 'giantEvent' in spaceState.data,
+        JSON.stringify(spaceState.data).slice(0, 300));
+      const spaceAuto = await sFetch('/api/admin/space/auto-grant', {
+        method: 'POST', body: JSON.stringify({ playerId: ap.playerId, granted: true }),
+      });
+      const spaceAutoState = await sFetch('/api/admin/space/state');
+      const spaceAutoRevoke = await sFetch('/api/admin/space/auto-grant', {
+        method: 'POST', body: JSON.stringify({ playerId: ap.playerId, granted: false }),
+      });
+      check('スペース管理でauto釣りを付与・取り消しできる',
+        spaceAuto.status === 200 && spaceAuto.data.granted === true
+        && spaceAutoState.data.players.some((pl) => pl.playerId === ap.playerId
+          && pl.autoGranted === true)
+        && spaceAutoRevoke.status === 200
+        && spaceAutoRevoke.data.players.some((pl) => pl.playerId === ap.playerId
+          && pl.autoGranted === false),
+        JSON.stringify([spaceAuto.data, spaceAutoRevoke.data]).slice(0, 300));
+      const spaceFish = await sFetch('/api/admin/space/grant-item', {
+        method: 'POST',
+        body: JSON.stringify({
+          playerId: ap.playerId, kind: 'fish', name: 'タイ', variant: '黄金', count: 2,
+        }),
+      });
+      const spaceBackpack = await sFetch(
+        `/api/admin/space/backpack?playerId=${ap.playerId}`);
+      check('スペース管理で魚を付与でき、バックパックの中身が見える',
+        spaceFish.status === 200 && spaceFish.data.grantedCount === 2
+        && spaceBackpack.status === 200
+        && spaceBackpack.data.bag.filter((f) => f.name === 'タイ'
+          && f.variant === '黄金').length === 2
+        && spaceBackpack.data.bagMax === 40,
+        JSON.stringify([spaceFish.data, spaceBackpack.data]).slice(0, 300));
+      const spaceCoins = await sFetch('/api/admin/space/grant-item', {
+        method: 'POST',
+        body: JSON.stringify({
+          playerId: ap.playerId, kind: 'coins', delta: 5000, txId: 'test-space-coins',
+        }),
+      });
+      const spaceCoinsDup = await sFetch('/api/admin/space/grant-item', {
+        method: 'POST',
+        body: JSON.stringify({
+          playerId: ap.playerId, kind: 'coins', delta: 5000, txId: 'test-space-coins',
+        }),
+      });
+      const spaceCoinsBad = await sFetch('/api/admin/space/grant-item', {
+        method: 'POST',
+        body: JSON.stringify({ playerId: ap.playerId, kind: 'coins', delta: -99999999 }),
+      });
+      check('スペース管理でコイン付与でき、二重適用・不正金額は防げる',
+        spaceCoins.status === 200 && spaceCoins.data.delta === 5000
+        && spaceCoinsDup.data.balance === spaceCoins.data.balance
+        && spaceCoinsBad.status === 400,
+        JSON.stringify([spaceCoins.data, spaceCoinsBad.data]).slice(0, 300));
+      const spaceEventStart = await sFetch('/api/admin/space/giant-event', {
+        method: 'POST', body: JSON.stringify({ action: 'start' }),
+      });
+      const spaceEventDup = await sFetch('/api/admin/space/giant-event', {
+        method: 'POST', body: JSON.stringify({ action: 'start' }),
+      });
+      const spaceEventEnd = await sFetch('/api/admin/space/giant-event', {
+        method: 'POST', body: JSON.stringify({ action: 'end' }),
+      });
+      const spaceEventEndDup = await sFetch('/api/admin/space/giant-event', {
+        method: 'POST', body: JSON.stringify({ action: 'end' }),
+      });
+      check('スペース管理で巨大魚イベントを開始・終了でき、競合は409',
+        spaceEventStart.status === 200 && !!spaceEventStart.data.giantEvent
+        && spaceEventDup.status === 409
+        && spaceEventEnd.status === 200 && spaceEventEnd.data.giantEvent === null
+        && spaceEventEndDup.status === 409,
+        JSON.stringify([spaceEventStart.status, spaceEventDup.status,
+          spaceEventEnd.status, spaceEventEndDup.status]));
+    }
 
     // ---- 第4段階: 魚影・潮・実績/図鑑報酬・注文・コンボ・熟練度・週間 ----
     const world4 = await (await fetch(WALLET_BASE + '/api/world')).json();
@@ -3392,11 +3522,11 @@ try {
       && featWorld.npcs.every((n) => n.name && n.lines && n.lines.length)
       && featWorld.npcs.some((n) => n.quest),
       JSON.stringify(featWorld.npcs && featWorld.npcs.length));
-    check('深海（ブイ・深海魚6種）が配信される',
-      featWorld.abyss && featWorld.abyss.buoy
+    check('深海（渦・深海魚6種）が配信される',
+      featWorld.abyss && featWorld.abyss.vortex
       && featWorld.abyss.fish.length === 6
       && featWorld.abyss.fish.some((f) => f.rarity === 'シークレット'),
-      JSON.stringify(featWorld.abyss && featWorld.abyss.buoy));
+      JSON.stringify(featWorld.abyss && featWorld.abyss.vortex));
     // 深海バランス: Lv15・Luck0期待値（サイズ倍率平均1.15／固定サイズ0.7、
     // 二重変異込み実効期待倍率約1.4198）が雪原〜桜並みの400〜550に収まる
     const abyssEv = (() => {
@@ -3746,12 +3876,12 @@ try {
         await sleep(60);
       }
     }
-    check('潜水ブイまで航行できる',
+    check('深海の渦まで航行できる',
       Math.hypot(boatCur.x - 170, boatCur.z - 190) <= 6,
       JSON.stringify(boatCur));
     await sleep(1100);
     const diveRes = await featAct('dive_abyss');
-    check('潜水ブイから深海へ潜れる',
+    check('深海の渦から深海へ潜れる',
       diveRes.data.ok && diveRes.data.abyss === true
       && Math.abs(diveRes.data.x - 220) < 3 && diveRes.data.z === 410,
       JSON.stringify(diveRes.data));
@@ -3782,7 +3912,7 @@ try {
       JSON.stringify(abyssReel.data).slice(0, 300));
     await sleep(1100);
     const surfaceRes = await featAct('surface', { boatId: 'jet' });
-    check('深海から潜水ブイへ浮上できる',
+    check('深海から深海の渦へ浮上できる',
       surfaceRes.data.ok && Math.hypot(surfaceRes.data.x - 170, surfaceRes.data.z - 190) < 8,
       JSON.stringify(surfaceRes.data));
   } finally {
