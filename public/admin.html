@@ -267,10 +267,24 @@ function updateSaveButton() {
 }
 
 // ---- 期待値（1回あたり平均コイン。Luckなし・変異込み） ----
+// 二重変異込み: 1つ目が変異ありなら5%で2つ目（同種なし・合計30倍上限）
 function variantMultExpected() {
-  if (!S || !S.variants) return 1.38;
+  if (!S || !S.variants) return 1.42;
   const total = S.variants.reduce((a, v) => a + v[2], 0);
-  return S.variants.reduce((a, v) => a + v[1] * v[2], 0) / total;
+  let ev = 0;
+  for (const v of S.variants) {
+    const p = v[2] / total;
+    if (v[0] === 'なし') { ev += p; continue; }
+    ev += p * 0.95 * v[1];
+    const denom = S.variants
+      .filter((x) => x[0] !== 'なし' && x[0] !== v[0])
+      .reduce((a, x) => a + x[2], 0);
+    for (const w of S.variants) {
+      if (w[0] === 'なし' || w[0] === v[0]) continue;
+      ev += p * 0.05 * (w[2] / denom) * Math.min(30, v[1] * w[1]);
+    }
+  }
+  return ev;
 }
 function expectedValue(fishList) {
   const list = (fishList || []).filter((f) => f && Number(f.weight) > 0);
@@ -311,6 +325,12 @@ function suggestPosition(excludeId) {
   return best ? { ox: best.x, oz: best.z } : { ox: 0, oz: -160 };
 }
 function defaultShop(level) {
+  if (level >= 42) return { rods: ['tenku'], baits: ['aurorabait', 'tenkubait'], boats: ['tenkuboat'] };
+  if (level >= 35) return { rods: ['shonyu', 'momiji'], baits: ['cavebait', 'aurorabait'], boats: ['caveboat', 'tenkuboat'] };
+  if (level >= 31) return { rods: ['ryu', 'shonyu'], baits: ['ryubait', 'cavebait'], boats: ['ryuboat', 'caveboat'] };
+  if (level >= 26) return { rods: ['sakura', 'ryu'], baits: ['sakuraebi', 'ryubait'], boats: ['raiboat', 'ryuboat'] };
+  if (level >= 18) return { rods: ['ice', 'sakura'], baits: ['yukimushi', 'sakuraebi'], boats: ['iceboat', 'raiboat'] };
+  if (level >= 15) return { rods: ['volcano', 'ice'], baits: ['lavaworm', 'yukimushi'], boats: ['lavajet', 'iceboat'] };
   if (level >= 12) return { rods: ['kuma', 'volcano'], baits: ['squid', 'lavaworm'], boats: ['jet', 'lavajet'] };
   if (level >= 8) return { rods: ['sky', 'coral', 'kuma'], baits: ['shrimp', 'squid', 'coralshrimp'], boats: ['motor', 'coralcat', 'jet'] };
   if (level >= 6) return { rods: ['kuma', 'stardust'], baits: ['squid', 'plankton'], boats: ['motor', 'staryacht'] };
@@ -354,7 +374,7 @@ function renderHierarchy() {
     const isBuiltin = builtin.has(isl.id) && !isNew;
     html += nodeHtml(`data-node-island="${esc(isl.id)}"`, esc(isl.icon || '🏝'),
       isl.name || '(名前なし)',
-      `Lv${isl.requiredLevel}〜${isBuiltin ? ' 組み込み' : isNew && isCurrent ? ' 未保存' : ''}`,
+      `Lv${isl.requiredLevel}〜${isl.unlock ? ' 🔒解放条件あり' : ''}${isBuiltin ? ' 組み込み' : isNew && isCurrent ? ' 未保存' : ''}`,
       isCurrent && sel.kind === 'island', isCurrent ? '▾' : '▸');
     if (!isCurrent) continue;
     const d = draft;
@@ -538,6 +558,20 @@ function renderInspector() {
       ${frow('島ID', `<input type="text" data-bind="id" value="${esc(d.id)}" ${isNew ? '' : 'readonly'}>`,
         '英小文字始まり・保存後は変更不可')}
       ${frow('説明', `<input type="text" maxlength="60" data-bind="desc" value="${esc(d.desc || '')}">`)}
+      ${Array.isArray(d.unlock) && d.unlock.length
+        ? frow('解放条件', `<div class="hint">🔒 ${esc(d.unlock.map((c) => {
+            const isl = c.islandId
+              ? (S.islands.find((i) => i.id === c.islandId) || {}).name : null;
+            const labels = {
+              level: `Lv${c.need}以上`, quests: `クエスト${c.need}回達成`,
+              totalCatches: `累計${c.need}匹`, dexSpecies: `図鑑${c.need}種`,
+              mutantCatches: `変異魚${c.need}匹`,
+              islandCatches: `${isl || 'その島'}で${c.need}匹`,
+              islandDex: `${isl || 'その島'}の図鑑${c.need}種`,
+            };
+            return labels[c.type] || c.type;
+          }).join('・'))}（組み込み島のみ・編集不可）</div>`)
+        : ''}
     `)}
     ${comp('Transform（位置）', `
       ${frow('X座標', `<input type="number" step="any" data-bind="ox" value="${esc(d.ox)}">`, '-400〜400')}
@@ -585,7 +619,7 @@ function renderInspector() {
     html = `<div class="insp-title">${isPond ? '🎣 ため池の魚' : '🐟 海の魚'}（${list.length}種）</div>
     ${comp(isPond ? 'Pond Fish' : 'Sea Fish', `
       <div class="ev">${isPond ? 'ため池' : '海'}の期待値 <b>約${ev}コイン/回</b>
-        <div class="hint">Luckなし・変異込み。よりみち島の海は約59、夕凪島は約112、火山島は約319。ため池は海より少し控えめが目安です。</div></div>
+        <div class="hint">Luckなし・変異込み。よりみち島の海は約60、夕凪島は約114、火山島は約325。ため池は海より少し控えめが目安です。</div></div>
       ${isPond ? `<label class="checkline"><input type="checkbox" id="pondDefaultChk"
           ${pondDefault ? 'checked' : ''} ${dis}>
           既定のため池の魚を使う（オフにすると自分で編集できます）</label>` : ''}

@@ -263,6 +263,180 @@ const BUILTIN_ISLANDS = [
       fishDef('竜クマ魚', 80000, 0.08, 50, 50, 'シークレット', 20, '#1f8a6b', 'bear'),
     ],
   },
+  // ---- 第2章の6島（解放条件つき）。解放前は上陸・釣り・ショップ不可で、
+  // 船で近づくことだけできる。解放条件の判定はサーバー記録
+  // （釣果統計・クエスト達成数）で行い、セーブ申告だけでは解放できない。
+  // 解放レベルは必要レベルより2〜3低くしてあるので、解放直後は
+  // 既存の「レベル不足でも投げられるがゲージが遅い」仕様がそのまま効く。
+  // 期待値（Luck0・二重変異込み）は竜島約1,246の先として段階的に上げ、
+  // 最終の天空島でも約2,532コイン/匹に抑えている。
+  {
+    id: 'shonyu', name: '鍾乳島', icon: '🦇', ox: -300, oz: -215, requiredLevel: 32,
+    merchant: '商人つらら', merchantColor: '#2a6b7d', merchantHat: '#cfefff',
+    desc: '洞窟と地下湖の島。鍾乳の竿と地底の魚（Lv32〜・解放条件あり）',
+    pondLabel: '地下湖',
+    unlock: [
+      { type: 'level', need: 30 },
+      { type: 'quests', need: 5 },
+      { type: 'totalCatches', need: 300 },
+    ],
+    shop: { rods: ['ryu', 'shonyu'], baits: ['ryubait', 'cavebait'], boats: ['ryuboat', 'caveboat'] },
+    theme: {
+      sand: '#8a94a0', grass: '#2e4a52', path: '#6b7d84', pierWood: '#4a4238', pierDark: '#332c24',
+      leaves: ['#2a6b7d', '#3a8a9a', '#63e6be'], leafEmissive: '#0a2e3a',
+      lamp: '#9fe8ff', stallRoofs: ['#2a6b7d', '#63e6be'], stallLabels: ['魚買取・釣り具', '鍾乳飴'],
+      flowers: ['#9fe8ff', '#63e6be', '#ffffff', '#b197fc'], rock: '#4a5a62', glow: true,
+    },
+    fish: [
+      fishDef('鍾乳エビ', 370, 20, 10, 22, 'エピック', 20, '#9fd8e8', 'crab'),
+      fishDef('洞窟ハゼ', 560, 15, 12, 26, 'レジェンダリー', 13, '#7da8b8'),
+      fishDef('鍾乳ウナギ', 830, 11, 70, 140, 'レジェンダリー', 8, '#cfe8f2', 'long'),
+      fishDef('洞窟タコ', 1200, 8, 40, 90, 'ミシック', 16, '#6b7db8', 'octopus'),
+      fishDef('鍾乳イカ', 1820, 5, 60, 120, 'ミシック', 9, '#a8e6f5', 'squid'),
+      fishDef('地底ザメ', 3100, 2.5, 180, 320, 'ミシック', 12, '#4a6b7d'),
+      fishDef('鍾乳クマ魚', 98000, 0.08, 50, 50, 'シークレット', 20, '#63e6be', 'bear'),
+    ],
+  },
+  {
+    id: 'sakyu', name: '砂丘島', icon: '🏜', ox: -150, oz: -300, requiredLevel: 34,
+    merchant: '商人サハラ', merchantColor: '#c98a3a', merchantHat: '#f2e3c2',
+    desc: '砂漠とオアシスの島。熱砂の魚が釣れる（Lv34〜・解放条件あり）',
+    pondLabel: 'オアシス',
+    unlock: [
+      { type: 'level', need: 32 },
+      { type: 'dexSpecies', need: 60 },
+      { type: 'mutantCatches', need: 30 },
+    ],
+    shop: { rods: ['shonyu'], baits: ['cavebait'], boats: ['ryuboat', 'caveboat'] },
+    theme: {
+      sand: '#f2d894', grass: '#d8b86b', path: '#e8cc96', pierWood: '#a97d4a', pierDark: '#7d5a32',
+      leaves: ['#7fb069', '#a8c46b', '#e8c96b'], leafEmissive: '#000000',
+      lamp: '#ffe9a8', stallRoofs: ['#e8875a', '#c98a3a'], stallLabels: ['魚買取・釣り具', '砂漠プリン'],
+      flowers: ['#ffb26b', '#ff8fa3', '#ffffff', '#ffd166'], rock: '#c4a06b', glow: false,
+    },
+    fish: [
+      fishDef('オアシスエビ', 400, 20, 10, 22, 'エピック', 20, '#f2b86b', 'crab'),
+      fishDef('砂ハゼ', 600, 15, 12, 28, 'レジェンダリー', 13, '#d8b86b'),
+      fishDef('熱砂タイ', 900, 11, 35, 75, 'レジェンダリー', 16, '#e8875a'),
+      fishDef('砂丘イカ', 1300, 8, 50, 110, 'ミシック', 9, '#f2d8a8', 'squid'),
+      fishDef('ミラージュクラゲ', 2000, 5, 30, 80, 'ミシック', 8, '#ffe3b0', 'round'),
+      fishDef('砂漠ザメ', 3400, 2.5, 190, 340, 'ミシック', 12, '#b88a5a'),
+      fishDef('砂丘クマ魚', 105000, 0.08, 50, 50, 'シークレット', 20, '#e8c96b', 'bear'),
+    ],
+  },
+  {
+    id: 'momiji', name: '紅葉島', icon: '🍁', ox: 30, oz: -330, requiredLevel: 36,
+    merchant: '商人かえで', merchantColor: '#b83a2f', merchantHat: '#ffd166',
+    desc: '紅葉の島。紅葉の竿と秋の魚（Lv36〜・解放条件あり）',
+    pondLabel: '紅葉池',
+    unlock: [
+      { type: 'level', need: 34 },
+      { type: 'quests', need: 15 },
+      { type: 'islandCatches', islandId: 'shonyu', need: 30 },
+    ],
+    shop: { rods: ['shonyu', 'momiji'], baits: ['cavebait'], boats: ['caveboat'] },
+    theme: {
+      sand: '#e8d3a8', grass: '#8a9a4a', path: '#d8bc96', pierWood: '#8a5a3a', pierDark: '#65401f',
+      leaves: ['#d83a2f', '#e8873a', '#f2b84a'], leafEmissive: '#2e0f08',
+      lamp: '#ffd9a0', stallRoofs: ['#d83a2f', '#f2b84a'], stallLabels: ['魚買取・釣り具', 'もみじ饅頭'],
+      flowers: ['#ff8a5a', '#ffd166', '#ffffff', '#d83a2f'], rock: '#8a7a6b', glow: false,
+    },
+    fish: [
+      fishDef('紅葉エビ', 440, 20, 10, 24, 'エピック', 20, '#e0703a', 'crab'),
+      fishDef('紅葉タイ', 660, 15, 35, 80, 'レジェンダリー', 16, '#d85a4a'),
+      fishDef('紅葉サバ', 980, 11, 30, 65, 'レジェンダリー', 15, '#c96a3a'),
+      fishDef('秋イカ', 1400, 8, 50, 115, 'ミシック', 9, '#f2a65a', 'squid'),
+      fishDef('紅葉カニ', 2150, 5, 20, 45, 'ミシック', 30, '#b83a2f', 'crab'),
+      fishDef('秋マグロ', 3600, 2.5, 140, 260, 'ミシック', 16, '#8a4a3a'),
+      fishDef('もみじクマ魚', 6000, 0.8, 50, 50, 'シークレット', 20, '#e8873a', 'bear'),
+      fishDef('紅葉クマ魚', 115000, 0.08, 50, 50, 'シークレット', 20, '#d83a2f', 'bear'),
+    ],
+  },
+  {
+    id: 'kyokko', name: '極光島', icon: '🌌', ox: 215, oz: -300, requiredLevel: 38,
+    merchant: '商人オーロラ', merchantColor: '#2a5a8a', merchantHat: '#63e6be',
+    desc: 'オーロラと氷河の島。極光プランクトンと氷河の魚（Lv38〜・解放条件あり）',
+    pondLabel: '氷河湖',
+    unlock: [
+      { type: 'level', need: 36 },
+      { type: 'dexSpecies', need: 90 },
+      { type: 'mutantCatches', need: 80 },
+    ],
+    shop: { rods: ['momiji'], baits: ['cavebait', 'aurorabait'], boats: ['caveboat'] },
+    theme: {
+      sand: '#dfeaf2', grass: '#3a6b7d', path: '#b8ccd8', pierWood: '#5a6b7d', pierDark: '#3d4a58',
+      leaves: ['#2a8a7d', '#63e6be', '#3a5a9a'], leafEmissive: '#0a2e2a',
+      lamp: '#63ffd8', stallRoofs: ['#2a8a7d', '#6b4a9a'], stallLabels: ['魚買取・釣り具', '極光ソーダ'],
+      flowers: ['#63e6be', '#9fe8ff', '#ffffff', '#b197fc'], rock: '#7d94a8', glow: true,
+    },
+    fish: [
+      fishDef('極光エビ', 490, 20, 10, 24, 'エピック', 20, '#63e6be', 'crab'),
+      fishDef('オーロラタイ', 730, 15, 35, 85, 'レジェンダリー', 16, '#5ad8b8'),
+      fishDef('氷河イカ', 1080, 11, 60, 130, 'レジェンダリー', 9, '#cfefff', 'squid'),
+      fishDef('極光クラゲ', 1550, 8, 35, 90, 'ミシック', 8, '#8affd8', 'round'),
+      fishDef('オーロラザメ', 2400, 5, 200, 360, 'ミシック', 12, '#3a8ab8'),
+      fishDef('極光クジラ', 4000, 2.5, 500, 900, 'ミシック', 14, '#2a6b9a'),
+      fishDef('オーロラクマ魚', 6800, 0.8, 50, 50, 'シークレット', 20, '#63ffd8', 'bear'),
+      fishDef('極光クマ魚', 130000, 0.08, 50, 50, 'シークレット', 20, '#2a8a7d', 'bear'),
+    ],
+  },
+  {
+    id: 'iseki', name: '遺跡島', icon: '🏛', ox: 300, oz: -175, requiredLevel: 41,
+    merchant: '商人ルイン', merchantColor: '#8a7a4a', merchantHat: '#f2e3c2',
+    desc: '古代遺跡の島。天空艇と古代の魚（Lv41〜・解放条件あり）',
+    pondLabel: '遺跡の泉',
+    unlock: [
+      { type: 'level', need: 38 },
+      { type: 'islandDex', islandId: 'ryu', need: 10 },
+      { type: 'quests', need: 30 },
+    ],
+    shop: { rods: ['momiji'], baits: ['aurorabait'], boats: ['caveboat', 'tenkuboat'] },
+    theme: {
+      sand: '#e3d3a8', grass: '#7d9a5a', path: '#cfc09a', pierWood: '#8a7350', pierDark: '#655236',
+      leaves: ['#6b9a4a', '#a8b86b', '#d8c98a'], leafEmissive: '#000000',
+      lamp: '#ffe9a8', stallRoofs: ['#a8894a', '#7d9a5a'], stallLabels: ['魚買取・釣り具', '遺跡クッキー'],
+      flowers: ['#ffd166', '#ffffff', '#ff8fa3', '#a8b86b'], rock: '#a89a7a', glow: false,
+    },
+    fish: [
+      fishDef('遺跡エビ', 540, 20, 10, 25, 'エピック', 20, '#c9b86b', 'crab'),
+      fishDef('古代タイ', 800, 15, 40, 90, 'レジェンダリー', 16, '#b8a86b'),
+      fishDef('化石イカ', 1200, 11, 70, 150, 'レジェンダリー', 9, '#d8cfa8', 'squid'),
+      fishDef('遺跡タコ', 1700, 8, 50, 110, 'ミシック', 16, '#9a8a6b', 'octopus'),
+      fishDef('古代ザメ', 2650, 5, 220, 400, 'ミシック', 12, '#7d735a'),
+      fishDef('古代クジラ', 4400, 2.5, 550, 1000, 'ミシック', 14, '#6b7d8a'),
+      fishDef('遺跡クマ魚', 7500, 0.8, 50, 50, 'シークレット', 20, '#a8894a', 'bear'),
+      fishDef('古代クマ魚', 145000, 0.08, 50, 50, 'シークレット', 20, '#8a7a4a', 'bear'),
+    ],
+  },
+  {
+    id: 'tenku', name: '天空島', icon: '☁️', ox: 310, oz: 55, requiredLevel: 44,
+    merchant: '商人そら', merchantColor: '#55a8d8', merchantHat: '#ffffff',
+    desc: '雲の上の最終島。天空の竿と雲の魚（Lv44〜・解放条件あり）',
+    pondLabel: '雲の池',
+    unlock: [
+      { type: 'level', need: 41 },
+      { type: 'totalCatches', need: 1200 },
+      { type: 'dexSpecies', need: 110 },
+      { type: 'mutantCatches', need: 120 },
+    ],
+    shop: { rods: ['tenku'], baits: ['aurorabait', 'tenkubait'], boats: ['tenkuboat'] },
+    theme: {
+      sand: '#f4f8fb', grass: '#8fd8c9', path: '#e8f2f5', pierWood: '#a8b8c4', pierDark: '#7d94a8',
+      leaves: ['#a8e6f5', '#ffffff', '#ffd6e8'], leafEmissive: '#1a3a4a',
+      lamp: '#ffffff', stallRoofs: ['#55d6f5', '#ff8fa3'], stallLabels: ['魚買取・釣り具', '雲の綿菓子'],
+      flowers: ['#ffffff', '#ffd6e8', '#9fe8ff', '#ffd166'], rock: '#c9d8e2', glow: true,
+    },
+    fish: [
+      fishDef('雲エビ', 600, 20, 10, 25, 'エピック', 20, '#eaf6fb', 'crab'),
+      fishDef('天空タイ', 890, 15, 40, 95, 'レジェンダリー', 16, '#a8d8f2'),
+      fishDef('雲イカ', 1330, 11, 70, 160, 'レジェンダリー', 9, '#ffffff', 'squid'),
+      fishDef('天空クラゲ', 1900, 8, 40, 100, 'ミシック', 8, '#ffd6e8', 'round'),
+      fishDef('雲ザメ', 2950, 5, 240, 430, 'ミシック', 12, '#8ab8d8'),
+      fishDef('天空クジラ', 4900, 2.5, 600, 1100, 'ミシック', 14, '#55a8d8'),
+      fishDef('雲クマ魚', 8500, 0.8, 50, 50, 'シークレット', 20, '#ffffff', 'bear'),
+      fishDef('天空クマ魚', 160000, 0.08, 50, 50, 'シークレット', 20, '#55d6f5', 'bear'),
+    ],
+  },
 ];
 // ため池の魚（淡水魚）。島ごとに池の魚テーブルが違い、図鑑にも載る。
 // 海の魚テーブル・期待値は従来通りで、池は海より少し控えめな稼ぎ。
@@ -332,6 +506,42 @@ const POND_FISH_BY_ISLAND = {
     fishDef('竜ナマズ', 1600, 4.5, 50, 110, 'ミシック', 13, '#1f8a6b', 'long'),
     fishDef('竜錦鯉', 11000, 0.3, 55, 100, 'シークレット', 16, '#2fbf8f'),
   ],
+  shonyu: [
+    fishDef('地下湖フナ', 340, 22, 15, 34, 'エピック', 15, '#9fd8e8'),
+    fishDef('地下湖コイ', 960, 11, 45, 100, 'レジェンダリー', 16, '#63b8c9'),
+    fishDef('地下湖ナマズ', 1850, 4.5, 55, 120, 'ミシック', 13, '#2a6b7d', 'long'),
+    fishDef('地下湖錦鯉', 12500, 0.3, 55, 105, 'シークレット', 16, '#63e6be'),
+  ],
+  sakyu: [
+    fishDef('オアシスフナ', 380, 22, 15, 34, 'エピック', 15, '#f2d894'),
+    fishDef('オアシスコイ', 1080, 11, 45, 100, 'レジェンダリー', 16, '#e8b86b'),
+    fishDef('オアシスナマズ', 2100, 4.5, 55, 120, 'ミシック', 13, '#c98a3a', 'long'),
+    fishDef('オアシス錦鯉', 14000, 0.3, 55, 105, 'シークレット', 16, '#ffd166'),
+  ],
+  momiji: [
+    fishDef('紅葉フナ', 430, 22, 15, 34, 'エピック', 15, '#f2a65a'),
+    fishDef('紅葉コイ', 1220, 11, 45, 105, 'レジェンダリー', 16, '#e0703a'),
+    fishDef('紅葉ナマズ', 2350, 4.5, 55, 125, 'ミシック', 13, '#b83a2f', 'long'),
+    fishDef('紅葉錦鯉', 15500, 0.3, 55, 110, 'シークレット', 16, '#ff8a5a'),
+  ],
+  kyokko: [
+    fishDef('氷河フナ', 480, 22, 15, 34, 'エピック', 15, '#cfefff'),
+    fishDef('氷河コイ', 1360, 11, 45, 105, 'レジェンダリー', 16, '#63e6be'),
+    fishDef('氷河ナマズ', 2600, 4.5, 55, 125, 'ミシック', 13, '#2a8a7d', 'long'),
+    fishDef('氷河錦鯉', 17500, 0.3, 55, 110, 'シークレット', 16, '#8affd8'),
+  ],
+  iseki: [
+    fishDef('遺跡フナ', 530, 22, 15, 34, 'エピック', 15, '#d8cfa8'),
+    fishDef('遺跡コイ', 1500, 11, 45, 110, 'レジェンダリー', 16, '#b8a86b'),
+    fishDef('遺跡ナマズ', 2900, 4.5, 55, 130, 'ミシック', 13, '#8a7a4a', 'long'),
+    fishDef('遺跡錦鯉', 19500, 0.3, 55, 115, 'シークレット', 16, '#ffd166'),
+  ],
+  tenku: [
+    fishDef('雲フナ', 590, 22, 15, 34, 'エピック', 15, '#ffffff'),
+    fishDef('雲コイ', 1670, 11, 45, 110, 'レジェンダリー', 16, '#a8d8f2'),
+    fishDef('雲ナマズ', 3200, 4.5, 55, 130, 'ミシック', 13, '#55a8d8', 'long'),
+    fishDef('雲錦鯉', 22000, 0.3, 55, 115, 'シークレット', 16, '#ffd6e8'),
+  ],
 };
 const DEFAULT_POND_FISH = [
   fishDef('ため池フナ', 16, 24, 10, 25, 'コモン', 15, '#a89a6b'),
@@ -340,7 +550,8 @@ const DEFAULT_POND_FISH = [
   fishDef('ため池錦鯉', 440, 0.5, 40, 80, 'ミシック', 16, '#f28c5a'),
 ];
 const BUILTIN_ISLAND_IDS = new Set(BUILTIN_ISLANDS.map((i) => i.id));
-const MAX_ISLANDS = 20;
+// 組み込み16島＋管理者追加10島まで（旧: 組み込み10＋追加10）
+const MAX_ISLANDS = 26;
 const MAX_FISH_PER_ISLAND = 40;
 
 // 管理者が追加した定義（Tursoから読み込む。未設定環境ではメモリのみ）
@@ -370,11 +581,11 @@ const WHIRLPOOL = { x: -330, z: -385, r: 4.5 }; // 潜れる渦（遠い海域�
 // 深海エリア（公開）。沖の潜水ブイから船で潜れる。隠しの水中エリアとは別物で、
 // コンパス・図鑑・ヘルプに出してよい。海底の足場から周りの深海へ投げて釣る。
 const ABYSS_BUOY = { x: 170, z: 190, r: 6 }; // 潜水ブイ（南東の沖）
-// 深海の期待値（Luck0・変異込み）は約473コイン/匹で、雪原島（約431）と
-// 桜島（約551）の間。必要レベルも雪原島と同じLv15にし、島の進行を
+// 深海の期待値（Luck0・二重変異込み）は約481コイン/匹で、雪原島（約438）と
+// 桜島（約561）の間。必要レベルも雪原島と同じLv15にし、島の進行を
 // 飛ばさない「寄り道」程度の稼ぎに抑えている（旧: Lv10・約838で
 // 火山〜きのこ島を飛ばしていた）。高レアの価格を圧縮してLuckでの
-// 伸びも抑えた（氷の竿Luck140で約709、桜島の約757未満）。
+// 伸びも抑えた（氷の竿Luck140で約721、桜島の約770未満）。
 const ABYSS_FISH = [
   fishDef('深海アンコウ', 170, 30, 30, 70, 'コモン', 14, '#4a5a7d', 'angler'),
   fishDef('デメニギス', 230, 22, 10, 20, 'アンコモン', 6, '#7dc9a8', 'fish'),
@@ -902,6 +1113,12 @@ function worldDef() {
   return {
     version: worldVersion, islands: ISLANDS, catalog: catalogDef(),
     weather: weatherAt(),
+    tide: tideAt(),
+    shadow: {
+      slotMs: SHADOW_SLOT_MS, luck: SHADOW_LUCK, lure: SHADOW_LURE,
+      radius: SHADOW_RADIUS,
+      spots: ISLANDS.map((isl) => shadowSpotAt(isl)),
+    },
     npcs: npcDefs(),
     abyss: {
       buoy: ABYSS_BUOY, island: ABYSS_ISLAND, fish: ABYSS_FISH,
@@ -932,6 +1149,70 @@ function weatherAt(now = Date.now()) {
       : r < 0.88 ? 'rain' : r < 0.95 ? 'fog' : 'storm';
   }
   return { ...WEATHERS[id], endsAt: (slot + 1) * WEATHER_SLOT_MS };
+}
+
+// ---- 潮の満ち引き（昼夜12分周期に連動。全員同期・決定的） ----
+// 3分ごとに満潮→下げ潮→干潮→上げ潮。海だけに効き、ため池・深海・
+// 水中では無効。平均Luck+3.75・平均Lure+6.25で、天候（平均Luck約+6.7）
+// より控えめ。満潮Luck+10でも期待値はLuck0比で約+5〜10%（3分間だけ）。
+const DAY_CYCLE_MS = 12 * 60 * 1000;
+const TIDES = [
+  { id: 'high', name: '満潮', icon: '🌊', luck: 10, lure: 0 },
+  { id: 'ebb', name: '下げ潮', icon: '🌊', luck: 0, lure: 10 },
+  { id: 'low', name: '干潮', icon: '🏖️', luck: 0, lure: 0 },
+  { id: 'flood', name: '上げ潮', icon: '🌊', luck: 5, lure: 5 },
+];
+function tideAt(now = Date.now()) {
+  const slotMs = DAY_CYCLE_MS / 4;
+  const slot = Math.floor(now / slotMs);
+  const tide = TIDES[((slot % 4) + 4) % 4];
+  return { ...tide, endsAt: (slot + 1) * slotMs };
+}
+
+// ---- 魚影ポイント（島ごとに1か所。4分ごとに決定的に移動） ----
+// 水面に魚影と波紋が見え、ウキが半径内に入るとLuck+15・Lure+10
+// （雨のLuck+15と同程度。そのキャストの期待値はLuck0比約+8〜13%）。
+// 候補は全島共通のローカル配置で、海岸・桟橋・池の岸から届く場所だけ。
+// クライアントも同じ式で位置を計算するので常時通信は増えない。
+// オート釣りではボーナス無効（放置で魚影を稼げない）。
+const SHADOW_SLOT_MS = 4 * 60 * 1000;
+const SHADOW_LUCK = 15;
+const SHADOW_LURE = 10;
+const SHADOW_RADIUS = 4.5;
+const SHADOW_CANDIDATES = [
+  { x: -14, z: -7, kind: 'sea' }, { x: -7, z: -7.5, kind: 'sea' },
+  { x: 0, z: -8, kind: 'sea' }, { x: 7, z: -7.5, kind: 'sea' },
+  { x: 14, z: -7, kind: 'sea' },
+  { x: 39, z: 10, kind: 'sea' }, { x: 39.5, z: 24, kind: 'sea' },
+  { x: 39, z: 38, kind: 'sea' },
+  { x: -39, z: 10, kind: 'sea' }, { x: -39.5, z: 24, kind: 'sea' },
+  { x: -39, z: 38, kind: 'sea' },
+  { x: -20, z: 51, kind: 'sea' }, { x: 0, z: 51.5, kind: 'sea' },
+  { x: 20, z: 51, kind: 'sea' },
+  { x: -21, z: 31.5, kind: 'pond' }, { x: -16.5, z: 34.5, kind: 'pond' },
+];
+function shadowSpotAt(island, now = Date.now()) {
+  if (!island) return null;
+  const slot = Math.floor(now / SHADOW_SLOT_MS);
+  let h = (slot * 2654435761) >>> 0;
+  const id = String(island.id || '');
+  for (let i = 0; i < id.length; i++) {
+    h = ((h ^ id.charCodeAt(i)) * 16777619) >>> 0;
+  }
+  h ^= h >> 13; h = (h * 2246822519) >>> 0; h ^= h >> 15;
+  const cand = SHADOW_CANDIDATES[h % SHADOW_CANDIDATES.length];
+  return {
+    islandId: island.id,
+    x: island.ox + cand.x, z: island.oz + cand.z,
+    y: cand.kind === 'pond' ? POND_WATER_Y : 0.12,
+    kind: cand.kind, radius: SHADOW_RADIUS,
+    endsAt: (slot + 1) * SHADOW_SLOT_MS,
+  };
+}
+function shadowHit(island, x, z, kind, now = Date.now()) {
+  const spot = shadowSpotAt(island, now);
+  if (!spot || spot.kind !== kind) return null;
+  return Math.hypot(x - spot.x, z - spot.z) <= SHADOW_RADIUS ? spot : null;
 }
 
 // ---- 住人NPC（各島1〜2人。商人とは別。位置・セリフは全員同じ） ----
@@ -1002,6 +1283,42 @@ const NPC_TABLE = {
       lines: ['この島には、滅多に見られない魚が二種類棲んでいます。',
         '深海の底にも、クマの気配がするとか…。',
         '竜の像は、昔からずっと海を見ています。何を待っているのでしょうね。'] },
+  ],
+  shonyu: [
+    { name: '洞窟ガイド・ルミ', role: '洞窟ガイド', color: '#2a6b7d', hat: '#cfefff', x: 6, z: 14, quest: true,
+      lines: ['南西の地下湖は静かで、大きな魚がゆっくり泳いでいるよ。',
+        '鍾乳石は100年で数センチしか伸びないんだって。気が遠くなるね。',
+        '洞窟の中は涼しいから、夏でも上着がいるよ。'] },
+  ],
+  sakyu: [
+    { name: '隊商のハル', role: '隊商長', color: '#c98a3a', hat: '#f2e3c2', x: -7, z: 14, quest: true,
+      lines: ['オアシスの水は冷たくて甘いんだ。魚もよく集まるよ。',
+        '砂漠の夜は星がすごい。蜃気楼クラゲも見えるかもね。',
+        'ラクダは三日水を飲まなくても平気なんだ。すごいだろう。'] },
+  ],
+  momiji: [
+    { name: '歌人アキ', role: '歌人', color: '#b83a2f', hat: '#ffd166', x: 6, z: 14, quest: true,
+      lines: ['紅葉が池に落ちると、魚が寄ってくる気がするの。',
+        '秋マグロは脂がのって最高よ。釣れたら自慢してね。',
+        '夕方の紅葉は燃えるみたいに赤いの。一度見てほしいな。'] },
+  ],
+  kyokko: [
+    { name: '天文家ホクト', role: '天文家', color: '#2a5a8a', hat: '#63e6be', x: -7, z: 14, quest: true,
+      lines: ['オーロラは太陽の風が作る光のカーテンなんだ。',
+        '氷河湖の魚は冷たい水でゆっくり育つから大きいよ。',
+        '今夜は極光が強いはず。釣りの合間に空も見てね。'] },
+  ],
+  iseki: [
+    { name: '考古学者ミヤ', role: '考古学者', color: '#8a7a4a', hat: '#f2e3c2', x: 6, z: 14, quest: true,
+      lines: ['この遺跡は千年以上前のものらしいよ。柱の文字はまだ読めないの。',
+        '古代ザメは昔から姿が変わらないんだって。生きた化石だね。',
+        '遺跡の泉は澄んでいて、錦鯉がよく見えるよ。'] },
+  ],
+  tenku: [
+    { name: '雲の配達人ツバサ', role: '配達人', color: '#55a8d8', hat: '#ffffff', x: -7, z: 14, quest: true,
+      lines: ['雲の池は空を映して真っ白なんだ。雲フナも真っ白だよ。',
+        '天空クジラが雲の間を泳ぐのを見たことがあるよ。',
+        'ここまで来た釣り人は滅多にいないよ。すごいね！'] },
   ],
 };
 function npcDefs() {
@@ -1159,6 +1476,7 @@ function validateIslandDef(raw, opts = {}) {
       merchantColor: validHex(raw.merchantColor, '#2f7d6b'),
       merchantHat: validHex(raw.merchantHat, '#ffd166'),
       desc: sanitizeText(raw.desc, 60) || '',
+      pondLabel: sanitizeText(raw.pondLabel, 12) || 'ため池',
       shop: shopV.shop,
       theme: sanitizeTheme(raw.theme),
       fish,
@@ -1179,27 +1497,104 @@ const SHAKE_REDUCE_RANGE_MS = 800;
 const BODY_LIMIT = 4096;
 
 // 変異: [名前, 価格倍率, 出現重み%]。倍率の昇順に並べる
-// （鑑定の「1段階アップ」はこの順序で進む。虹色が最上位）。
-// 期待倍率は旧6種の1.38倍に対し約1.40倍（ほぼ据え置き）。
+// （鑑定の「1段階アップ」はこの順序で進む。宇宙が最上位）。
+// 第2段階で紅葉・月光・極光・竜鱗・宇宙を追加し、全体の確率を
+// 下げる方向に再配分した（幽霊が溶岩・虹色より出にくい逆転も解消。
+// 出現重みは倍率が上がるほど単調に下がる）。
+// 1つ目の期待倍率は約1.370倍（旧約1.395倍）。変異が付いた魚は
+// 5%で2つ目も抽選され（同種重複なし、合計倍率は30倍上限）、
+// 2つ目込みの実効期待倍率は約1.420倍（島の期待値は旧比約+1.7%）。
 const VARIANTS = [
-  ['なし', 1.0, 71.95],
-  ['良型', 1.5, 11],
-  ['泡', 2.0, 5],
-  ['大物', 2.5, 3.5],
-  ['感電', 2.8, 2.4],
-  ['発光', 3.0, 1.6],
-  ['凍結', 3.4, 1.15],
-  ['毒', 3.8, 0.9],
-  ['炎', 4.2, 0.7],
-  ['桜', 4.6, 0.55],
-  ['黄金', 5.0, 0.4],
-  ['結晶', 5.8, 0.3],
-  ['影', 6.5, 0.2],
+  ['なし', 1.0, 75.231],
+  ['良型', 1.5, 9.6],
+  ['泡', 2.0, 4.3],
+  ['大物', 2.5, 3.0],
+  ['感電', 2.8, 2.1],
+  ['発光', 3.0, 1.4],
+  ['凍結', 3.4, 1.0],
+  ['毒', 3.8, 0.78],
+  ['炎', 4.2, 0.6],
+  ['桜', 4.6, 0.47],
+  ['黄金', 5.0, 0.34],
+  ['紅葉', 5.4, 0.29],
+  ['結晶', 5.8, 0.24],
+  ['影', 6.5, 0.17],
   ['星屑', 7.2, 0.13],
-  ['幽霊', 8.2, 0.05],
-  ['溶岩', 9.0, 0.07],
-  ['虹色', 10.0, 0.1],
+  ['幽霊', 8.2, 0.10],
+  ['溶岩', 9.0, 0.08],
+  ['虹色', 10.0, 0.06],
+  ['月光', 11.0, 0.045],
+  ['極光', 12.0, 0.032],
+  ['竜鱗', 13.5, 0.02],
+  ['宇宙', 15.0, 0.012],
 ];
+// 変異の重複（最大2つ）。倍率は掛け算だが合計は30倍で頭打ち。
+// 2つ目は「1つ目が変異あり」のときだけ5%で抽選する
+// （全釣果の約1.24%、変異魚の20匹に1匹が二重変異になる）。
+const MUTATION_TOTAL_CAP = 30;
+const MUTATION_SECOND_RATE = 0.05;
+const AUTO_MUTATION_CAP = 3; // オート制限抽選では合計倍率3倍まで
+function variantByName(name) {
+  return VARIANTS.find((v) => v[0] === name) || null;
+}
+// 変異名／{name}／VARIANTS要素の配列を、重複なし・最大2つ・
+// 倍率降順のVARIANTS要素配列へ正規化する（'なし'と不明名は除く）
+function normalizeMutations(input) {
+  const names = (Array.isArray(input) ? input : [input]).map((x) => (
+    typeof x === 'string' ? x
+      : (Array.isArray(x) ? x[0] : (x && typeof x.name === 'string' ? x.name : null))));
+  const out = [];
+  for (const name of names) {
+    if (!name || name === 'なし' || name === '通常') continue;
+    const v = variantByName(name);
+    if (v && !out.some((o) => o[0] === v[0])) out.push(v);
+    if (out.length >= 2) break;
+  }
+  return out.sort((a, b) => b[1] - a[1]);
+}
+// 魚オブジェクトから変異一覧を取り出す。新形式は mutations 配列、
+// 旧セーブ／旧バッグ記録は mutation（+mutation2）単体でも読める。
+function fishMutationEntries(fish) {
+  if (!fish || typeof fish !== 'object') return [];
+  if (Array.isArray(fish.mutations) && fish.mutations.length) {
+    const entries = normalizeMutations(fish.mutations);
+    if (entries.length) return entries;
+  }
+  return normalizeMutations([
+    fish.mutation || fish.variant,
+    fish.mutation2 || fish.variant2,
+  ]);
+}
+function mutationTotalMult(entries) {
+  const list = normalizeMutations(entries || []);
+  if (!list.length) return 1;
+  return Math.min(MUTATION_TOTAL_CAP,
+    list.reduce((prod, v) => prod * v[1], 1));
+}
+// 魚へ変異を書き込む（正本は mutations 配列。mutation/mutationMult 等の
+// 旧フィールドも互換のため併記する。mutation は倍率の高い方、
+// mutationMult は合計倍率（30倍上限）で、価格計算はこれを使う）
+function applyMutationsToFish(fish, entries) {
+  const list = normalizeMutations(entries || []);
+  const total = mutationTotalMult(list);
+  fish.mutations = list.map((v) => ({ name: v[0], mult: v[1] }));
+  fish.mutation = list.length ? list[0][0] : 'なし';
+  fish.mutation2 = list.length > 1 ? list[1][0] : null;
+  fish.mutationMult = total;
+  fish.variant = fish.mutation;
+  fish.variant2 = fish.mutation2;
+  fish.variantMult = total;
+  return total;
+}
+// 変異抽選の候補。first が無ければ1つ目、あれば2つ目（同種・なし除く）。
+// オート制限抽選では、1つ目・合計とも3倍を超える候補を出さない。
+function mutationCandidates(autoFish, first) {
+  if (!first) {
+    return VARIANTS.filter((v) => !autoFish || v[1] <= AUTO_MUTATION_CAP);
+  }
+  return VARIANTS.filter((v) => v[0] !== 'なし' && v[0] !== first[0]
+    && (!autoFish || first[1] * v[1] <= AUTO_MUTATION_CAP + 1e-9));
+}
 // 商品カタログ（竿・餌・船。サーバーが正本で、GET /api/world の
 // catalog としてクライアントへ配る。販売島は島定義の shop が決める）
 // 竿: luck=レア魚の出やすさ / lure=アタリ短縮 / control=リールバー幅 /
@@ -1217,9 +1612,12 @@ const RODS = {
   ice:      { name: '氷の竿',       price: 22000, level: 16, luck: 140, lure: 70, control: 44, resilience: 56, maxKg: 2000, color: '#9fd8f2', emissive: '#2a6b9a', desc: '氷の結晶が瞬く雪原島の竿' },
   sakura:   { name: '桜の竿',       price: 34000, level: 20, luck: 165, lure: 78, control: 48, resilience: 64, maxKg: 3000, color: '#ff8fb8', emissive: '#9a2a5a', desc: '桜色に光るしなやかな竿' },
   ryu:      { name: '竜の竿',       price: 60000, level: 28, luck: 200, lure: 90, control: 55, resilience: 75, maxKg: 5000, color: '#2fbf8f', emissive: '#0a5e42', desc: '竜の力を宿す最強の竿' },
+  shonyu:   { name: '鍾乳の竿',     price: 85000, level: 31, luck: 215, lure: 94, control: 58, resilience: 80, maxKg: 6000, color: '#63e6be', emissive: '#0a4a3a', desc: '鍾乳石の結晶が光る洞窟の竿' },
+  momiji:   { name: '紅葉の竿',     price: 120000, level: 35, luck: 235, lure: 100, control: 62, resilience: 88, maxKg: 8000, color: '#d83a2f', emissive: '#5e1408', desc: '紅葉色に燃える秋の竿' },
+  tenku:    { name: '天空の竿',     price: 180000, level: 42, luck: 260, lure: 108, control: 68, resilience: 100, maxKg: 12000, color: '#a8e6f5', emissive: '#2a6b9a', desc: '雲と空の力を宿す最終の竿' },
   // 管理者限定竿：どの島のショップ品揃えにも入れない（購入不可）。
   // 管理者で入室したクライアントへ自動で所有付与される
-  admin:    { name: '👑 運営の竿',   price: 0,     level: 1,  luck: 220, lure: 95, control: 60, resilience: 85, maxKg: 9999, color: '#f7f3e8', emissive: '#6b5f3a', desc: '運営だけが持てる天使の白い竿。左右の羽がゆっくり羽ばたき、釣り上げると釣った場所に天の光と羽根が降る' },
+  admin:    { name: '👑 運営の竿',   price: 0,     level: 1,  luck: 275, lure: 112, control: 72, resilience: 105, maxKg: 9999, color: '#f7f3e8', emissive: '#6b5f3a', desc: '運営だけが持てる天使の白い竿。左右の羽がゆっくり羽ばたき、釣り上げると釣った場所に天の光と羽根が降る' },
 };
 // 餌カタログ（1個あたりの価格。購入は5個単位、キャストごとに1個消費）
 // mutationMult は変異の出現重み倍率（エンチャントの変異倍率と掛け算）。
@@ -1239,6 +1637,9 @@ const BAITS = {
   yukimushi:   { name: '雪虫',             icon: '❄️', price: 70,  level: 15, luck: 65, lure: 20, resilience: 20, mutationMult: 1.6,  mutationMaxLevel: 18, desc: 'Luck+65・Lure+20・粘り+20・変異の出やすさ×1.6（Lv18までの島）' },
   sakuraebi:   { name: '桜エビ',           icon: '🦐', price: 85,  level: 18, luck: 75, lure: 25, resilience: 25, mutationMult: 1.7,  mutationMaxLevel: 22, desc: 'Luck+75・Lure+25・粘り+25・変異の出やすさ×1.7（Lv22までの島）' },
   ryubait:     { name: '竜鱗フレーク',     icon: '🐉', price: 170, level: 26, luck: 95, lure: 30, resilience: 35, mutationMult: 1.85, mutationMaxLevel: 30, desc: 'Luck+95・Lure+30・粘り+35・変異の出やすさ×1.85（Lv30までの島）' },
+  cavebait:    { name: '鍾乳ミミズ',       icon: '🪱', price: 210, level: 31, luck: 105, lure: 32, resilience: 38, mutationMult: 1.95, mutationMaxLevel: 36, desc: 'Luck+105・Lure+32・粘り+38・変異の出やすさ×1.95（Lv36までの島）' },
+  aurorabait:  { name: '極光プランクトン', icon: '🌌', price: 260, level: 37, luck: 118, lure: 36, resilience: 42, mutationMult: 2.05, mutationMaxLevel: 41, desc: 'Luck+118・Lure+36・粘り+42・変異の出やすさ×2.05（Lv41までの島）' },
+  tenkubait:   { name: '雲の綿菓子',       icon: '☁️', price: 320, level: 42, luck: 132, lure: 40, resilience: 48, mutationMult: 2.15, mutationMaxLevel: 44, desc: 'Luck+132・Lure+40・粘り+48・変異の出やすさ×2.15（Lv44までの島）' },
 };
 // 船カタログ: 安い船は遅く、高い船は速い（speed=units/sec）
 // よりみち島→夕凪島は130units: 木約23秒／モーター約12秒／ジェット約8秒
@@ -1252,6 +1653,8 @@ const BOATS = {
   iceboat:  { name: '氷船',             icon: '🧊', price: 16000, level: 15, speed: 23,   color: '#9fd8f2', accent: '#ffffff', emissive: '#2a6b9a', desc: '氷を割って進む雪原島の船' },
   raiboat:  { name: '雷艇',             icon: '⚡', price: 24000, level: 22, speed: 26,   color: '#ffd166', accent: '#3a3f7d', emissive: '#8a6b00', desc: '雷のように速い艇（きのこ島・雷島限定）' },
   ryuboat:  { name: '竜船',             icon: '🐉', price: 40000, level: 30, speed: 30,   color: '#2f8a6b', accent: '#ffd166', emissive: '#0a5e42', desc: '竜の加護を受けた最速の船（竜島限定）' },
+  caveboat: { name: '鍾乳ボート',       icon: '🦇', price: 55000, level: 31, speed: 32,   color: '#2a6b7d', accent: '#63e6be', emissive: '#0a2e3a', desc: '洞窟の結晶をまとう高速ボート（鍾乳島限定）' },
+  tenkuboat:{ name: '天空艇',           icon: '☁️', price: 90000, level: 40, speed: 34.5, color: '#a8e6f5', accent: '#ffffff', emissive: '#2a6b9a', desc: '雲の上を滑るような最速の艇（遺跡島・天空島限定）' },
   adminboat:{ name: '🪽 運営の船',      icon: '🪽', price: 0,     level: 1,  speed: 36,   color: '#f7f3e8', accent: '#ffd166', emissive: '#6b5f3a', desc: '運営だけが乗れる天使の白い船。左右の大きな羽が羽ばたき、海をいちばん速く渡る' },
 };
 const CATALOGS = { rods: RODS, baits: BAITS, boats: BOATS };
@@ -1263,6 +1666,9 @@ function catalogDef() {
 // 島の品揃え（shop）の検証。未指定なら必要レベルに応じた既定の品揃え。
 // 不明な商品IDはエラー（不正定義でクライアントを壊さない）。
 function defaultShop(requiredLevel) {
+  if (requiredLevel >= 42) return { rods: ['tenku'], baits: ['aurorabait', 'tenkubait'], boats: ['tenkuboat'] };
+  if (requiredLevel >= 35) return { rods: ['shonyu', 'momiji'], baits: ['cavebait', 'aurorabait'], boats: ['caveboat', 'tenkuboat'] };
+  if (requiredLevel >= 31) return { rods: ['ryu', 'shonyu'], baits: ['ryubait', 'cavebait'], boats: ['ryuboat', 'caveboat'] };
   if (requiredLevel >= 26) return { rods: ['sakura', 'ryu'], baits: ['sakuraebi', 'ryubait'], boats: ['raiboat', 'ryuboat'] };
   if (requiredLevel >= 18) return { rods: ['ice', 'sakura'], baits: ['yukimushi', 'sakuraebi'], boats: ['iceboat', 'raiboat'] };
   if (requiredLevel >= 15) return { rods: ['volcano', 'ice'], baits: ['lavaworm', 'yukimushi'], boats: ['lavajet', 'iceboat'] };
@@ -1354,41 +1760,54 @@ function drawFish(luck = 0, islandId = 'home', waterKind = 'sea', opts = {}) {
 const sizeBias = Math.max(0, Math.min(3, Number(opts.sizeBias) || 0));
 const sizeRoll = Math.pow(Math.random(), 1 / (1 + sizeBias));
 const size = Math.min(hi, lo + Math.floor(sizeRoll * (hi - lo + 1)));
-// mutationMult（エンチャント「変異の雫」系）で変異の重みが増える
-const mutMult = autoFish ? 1
-  : Math.max(1, Math.min(12, Number(opts.mutationMult) || 1));
-// オート時は3倍超の変異を出さない（価格が跳ねすぎないよう上限3倍。
-// 発光3倍までは出るが、凍結3.4倍以上は出ない）
-const variantWeights = VARIANTS.map(
-(v) => (autoFish && v[1] > 3) ? 0
-  : v[2] * (v[0] === 'なし'? 1: mutMult));
-const totalV = variantWeights.reduce((sum, w) => sum + w, 0);
-let rv = Math.random() * totalV;
-let variant = VARIANTS[0];
-for (let i = 0; i < VARIANTS.length; i++) {
-rv -= variantWeights[i];
-if (rv <= 0) { variant = VARIANTS[i]; break;}
-}
-  return makeFish(def, variant, size);
+  // mutationMult（エンチャント「変異の雫」系・餌）で変異の重みが増える。
+  // 2つ目の抽選でも同じ重み倍率が効く（同種は除いて再正規化）。
+  const mutMult = autoFish ? 1
+    : Math.max(1, Math.min(12, Number(opts.mutationMult) || 1));
+  // オート制限抽選では合計倍率が3倍を超える組み合わせを出さない
+  // （1つ目は発光3倍まで。2つ目は合計3倍以内に収まるものだけ）。
+  const drawVariant = (candidates) => {
+    const weights = candidates.map(
+      (v) => v[2] * (v[0] === 'なし' ? 1 : mutMult));
+    const total = weights.reduce((sum, w) => sum + w, 0);
+    if (!(total > 0)) return null;
+    let rv = Math.random() * total;
+    for (let i = 0; i < candidates.length; i++) {
+      rv -= weights[i];
+      if (rv <= 0) return candidates[i];
+    }
+    return candidates[candidates.length - 1];
+  };
+  const first = drawVariant(mutationCandidates(autoFish, null)) || VARIANTS[0];
+  const mutations = first[0] === 'なし' ? [] : [first];
+  if (mutations.length && Math.random() < MUTATION_SECOND_RATE) {
+    const second = drawVariant(mutationCandidates(autoFish, first));
+    if (second) mutations.push(second);
+  }
+  return makeFish(def, mutations, size);
 }
 // 定義・変異・サイズから釣果オブジェクトを作る（通常抽選と管理者パネルの
-// 魚付与／次回釣果固定で共通。価格・重さ・XPの計算式はここが正本）
+// 魚付与／次回釣果固定で共通。価格・重さ・XPの計算式はここが正本）。
+// variant は VARIANTS要素1つでも、変異名／要素の配列（最大2つ）でもよい。
 function makeFish(def, variant, size) {
   const lo = def.minCm, hi = def.maxCm;
   size = Math.max(lo, Math.min(hi, Math.floor(Number(size)) || hi));
   const sizeFactor = 0.7 + ((size - lo) / Math.max(1, hi - lo)) * 0.9;
-  const price = Math.max(1, Math.round(def.value * sizeFactor * variant[1]));
+  // 単体のVARIANTS要素・変異名・それらの配列のどれでも正規化できる
+  const entries = normalizeMutations(variant);
+  const totalMult = mutationTotalMult(entries);
+  const price = Math.max(1, Math.round(def.value * sizeFactor * totalMult));
   const weightKg = Math.max(0.01, Math.round(def.weightCoef * (size / 100) ** 3 * 1000) / 1000);
   const xp = Math.round(8 + price / 10);
-  return {
+  const fish = {
     name: def.name, value: def.value, size,
     sizeFactor: Math.round(sizeFactor * 100) / 100,
     rarity: def.rarity, weightKg, xp,
     color: def.color, model: def.model,
-    variant: variant[0], variantMult: variant[1],
-    mutation: variant[0], mutationMult: variant[1],
     price,
   };
+  applyMutationsToFish(fish, entries);
+  return fish;
 }
 
 // 魚の強さ（リール戦の難しさと最低所要時間）。価格とサイズで決まる。
@@ -1435,10 +1854,12 @@ const RARITY_TIER = {
   'レジェンダリー': 4, 'ミシック': 5, 'シークレット': 6,
 };
 const MAX_REEL_MS = 60000;
-// エンチャント石：釣り上げるたびに0.5%で入手（海・池・全島共通）。
+// エンチャント石：釣り上げるたびに0.8%で入手（海・池・全島共通。
+// 旧0.5%から引き上げ）。「石拾い」系エンチャントの stoneMult が
+// この確率に掛かる（石拾いIで1.6%、石探しIで2.8%、石の磁石Iで4.8%）。
 // 魚とは別枠のアイテムで、売却はできない（エンチャント専用）。
 const STONE_RATE = Math.max(0, Math.min(1,
-  Number(process.env.FISHING_STONE_RATE ?? 0.005) || 0));
+  Number(process.env.FISHING_STONE_RATE ?? 0.008) || 0));
 // エンチャント（水中ゾーンの祭壇で、石1個消費）
 // 毎回リセット方式：再エンチャントすると前のものは消えて新しい種類に
 // 置き換わる（重ねがけなし）。竿ごとに個別に保持する（セーブ保存）。
@@ -1541,11 +1962,15 @@ function publicPlayer(p) {
     enchantLevel: p.enchantLevel || 0,
     holding: !p.holding ? null : p.holding.kind === 'stone' ? {
       kind: 'stone', name: 'エンチャント石', rarity: 'エピック',
-      mutation: 'なし', size: 0, color: '#8a4dff', model: 'stone',
+      mutation: 'なし', mutation2: null, mutations: [],
+      size: 0, color: '#8a4dff', model: 'stone',
     } : {
       kind: 'fish',
       name: p.holding.fish.name, rarity: p.holding.fish.rarity,
       mutation: p.holding.fish.mutation || p.holding.fish.variant,
+      mutation2: p.holding.fish.mutation2 || p.holding.fish.variant2 || null,
+      mutations: fishMutationEntries(p.holding.fish)
+        .map((v) => ({ name: v[0], mult: v[1] })),
       size: p.holding.fish.size, color: p.holding.fish.color,
       model: p.holding.fish.model,
     },
@@ -1621,8 +2046,10 @@ function syncPassengers(driver) {
     q.running = false;
   });
 }
-// 下船させる（船に一番近い陸地へ）。運転手が降りたら同乗者も全員降りる
-function disembark(p, island, bx, bz) {
+// 下船させる（船に一番近い陸地へ）。運転手が降りたら同乗者も全員降りる。
+// opts.lockedPassengerIds の同乗者は未解放島へ上陸できないため、
+// 最寄りの解放済み島の船着き場へ戻す（理由 locked で通知）。
+function disembark(p, island, bx, bz, opts = {}) {
   const spot = (Number.isFinite(bx) && Number.isFinite(bz))
     ? landingPoint(island, bx, bz) : disembarkPoint(island);
   if (p.boat) {
@@ -1637,14 +2064,23 @@ function disembark(p, island, bx, bz) {
       const q = players.get(pid);
       if (!q) continue;
       q.riding = null;
-      const qSpot = landingPoint(island,
-        spot.x + (Math.random() * 1.6 - 0.8), spot.z + 0.8);
+      const locked = opts.lockedPassengerIds && opts.lockedPassengerIds.has(pid);
+      const dest = locked ? nearestUnlockedDockIsland(q, bx, bz) : island;
+      const qSpot = locked
+        ? disembarkPoint(dest)
+        : landingPoint(island,
+          spot.x + (Math.random() * 1.6 - 0.8), spot.z + 0.8);
       q.x = qSpot.x; q.z = qSpot.z;
       q.moving = false; q.running = false;
       q.lastMoveAt = Date.now();
       maybeSavePlayerPosition(q, true);
       broadcast('state', publicPlayer(q));
-      sendTo(q, 'boat_left', { island: island.id, x: q.x, z: q.z, reason: 'driver' });
+      sendTo(q, 'boat_left', {
+        island: dest.id, x: q.x, z: q.z,
+        reason: locked ? 'locked' : 'driver',
+        lockedIsland: locked ? island.id : null,
+        lockedIslandName: locked ? island.name : null,
+      });
     }
     return;
   }
@@ -1666,13 +2102,12 @@ function disembark(p, island, bx, bz) {
 // 運転手が切断・退室・置き換えされたとき、同乗者を最寄りの船着き場へ戻す
 function rescuePassengers(driver) {
   if (!driver.boat || !driver.boat.passengers.length) return;
-  const near = nearestDockIsland(driver.boat.x, driver.boat.z);
-  const island = near ? near.island : islandById('home');
-  if (!island) return;
-  const spot = disembarkPoint(island);
   for (const pid of driver.boat.passengers) {
     const q = players.get(pid);
     if (!q) continue;
+    const island = nearestUnlockedDockIsland(q, driver.boat.x, driver.boat.z);
+    if (!island) continue;
+    const spot = disembarkPoint(island);
     q.riding = null;
     q.x = spot.x; q.z = spot.z;
     q.moving = false; q.running = false;
@@ -1697,9 +2132,21 @@ function setIdle(p) {
 }
 
 function escape(p, reason) {
+  p.catchStreak = 0; // コンボは逃げられたらリセット（サーバー判定）
   setIdle(p);
   broadcast('escape', { id: p.id, reason });
   broadcast('state', publicPlayer(p));
+}
+// コンボボーナス: 連続で釣るほどXPだけ微増（コインは増えない）。
+// 3連続+5%／5連続+10%／10連続+15%／20連続以上+20%が上限。
+// オート釣りでは付かない（放置でXPを稼げない）。
+function comboXpRate(streak) {
+  const n = Math.max(0, Math.floor(Number(streak) || 0));
+  if (n >= 20) return 0.20;
+  if (n >= 10) return 0.15;
+  if (n >= 5) return 0.10;
+  if (n >= 3) return 0.05;
+  return 0;
 }
 
 // アタリタイマーを p.biteAt に合わせて（再）設定する。Shakeの前倒しでも使う
@@ -2257,8 +2704,7 @@ function safePlayerPosition(p) {
     const driver = p.boat ? p : players.get(p.riding);
     const bx = driver && driver.boat ? driver.boat.x : p.x;
     const bz = driver && driver.boat ? driver.boat.z : p.z;
-    const near = nearestDockIsland(bx, bz);
-    const dest = (near && near.island) || islandById('home');
+    const dest = nearestUnlockedDockIsland(p, bx, bz) || islandById('home');
     if (!dest) return null;
     const spot = disembarkPoint(dest);
     return { island: dest.id, x: spot.x, z: spot.z, rotY: p.rotY || 0 };
@@ -2348,6 +2794,13 @@ const memoryStore = {
     };
     memoryWalletStore.bag.set(rec.id, rec);
     return { ...rec, fish };
+  },
+  // 売却済みを含む全バッグ記録（島解放の釣果統計の初期移行に使う）
+  async listBagHistory(uid) {
+    return [...memoryWalletStore.bag.values()]
+      .filter((r) => r.discord_id === uid)
+      .sort((a, b) => a.created_at - b.created_at)
+      .map((r) => ({ ...r, fish: JSON.parse(r.fish_json) }));
   },
   async markSold(uid, ids) {
     for (const id of ids) {
@@ -2491,6 +2944,19 @@ function tursoStore(cfg) {
         [rec.id, uid, rec.fish_json, rec.price, rec.created_at]);
       return { ...rec, fish };
     },
+    async listBagHistory(uid) {
+      const out = await exec(
+        `SELECT id, fish_json, price, created_at, sold_at FROM fishing_bag
+         WHERE discord_id = ? ORDER BY created_at ASC`, [uid]);
+      return out.rows.map((r) => {
+        let fish = {};
+        try { fish = JSON.parse(r[1]); } catch (_) { fish = {}; }
+        return {
+          id: r[0], discord_id: uid, fish, fish_json: r[1],
+          price: r[2], created_at: r[3], sold_at: r[4],
+        };
+      });
+    },
     async markSold(uid, ids) {
       for (const id of ids) {
         await exec(
@@ -2595,10 +3061,20 @@ function withWalletLock(uid, fn) {
 
 function publicBagFish(rec) {
   const f = rec.fish || {};
+  // 旧記録（単一変異）も mutations 配列へ寄せて返す。mutationMult は
+  // 合計倍率（30倍上限）で、旧記録ではそのまま単一変異の倍率になる。
+  const entries = fishMutationEntries(f);
+  const totalMult = entries.length ? mutationTotalMult(entries)
+    : (f.mutationMult || f.variantMult || 1);
   return {
     id: rec.id, name: f.name, rarity: f.rarity,
-    mutation: f.mutation || f.variant, mutationMult: f.mutationMult || f.variantMult,
-    variant: f.variant, variantMult: f.variantMult,
+    mutations: entries.map((v) => ({ name: v[0], mult: v[1] })),
+    mutation: entries.length ? entries[0][0] : (f.mutation || f.variant || 'なし'),
+    mutation2: entries.length > 1 ? entries[1][0] : null,
+    mutationMult: totalMult,
+    variant: entries.length ? entries[0][0] : (f.variant || f.mutation || 'なし'),
+    variant2: entries.length > 1 ? entries[1][0] : null,
+    variantMult: totalMult,
     size: f.size, sizeFactor: f.sizeFactor, value: f.value,
     weightKg: f.weightKg, price: rec.price, at: rec.created_at,
     locked: !!f.locked, appraised: f.appraised || 0,
@@ -2771,6 +3247,22 @@ async function walletBuy(store, user, body, ctx) {
         },
       };
     }
+    // 未解放島のショップは使えない（上陸できていても購入不可）
+    if (here.unlock && ctx && ctx.userId) {
+      const state = await getUnlockState(ctx.userId, ctx.level).catch(() => null);
+      const entry = state && state.islands[here.id];
+      if (!entry || !entry.unlocked) {
+        return {
+          status: 409,
+          data: {
+            ok: false,
+            error: `${here.name}はまだ解放されていないよ（${unlockSummaryText(here, entry)}）`,
+            lockedIsland: here.id,
+            unlock: entry || null,
+          },
+        };
+      }
+    }
     // 必要レベルチェック
     const level = ctx ? validLevel(ctx.level) : 1;
     if (item.level && level < item.level) {
@@ -2864,6 +3356,10 @@ function featureStore(cfg) {
           .map((q) => ({ ...q }));
       },
       async addQuest(q) { memoryFeatureStore.quests.set(q.id, { ...q }); },
+      async countClaimedQuests(uid) {
+        return [...memoryFeatureStore.quests.values()]
+          .filter((q) => q.discord_id === uid && q.status === 'claimed').length;
+      },
       async updateQuest(q) {
         const cur = memoryFeatureStore.quests.get(q.id);
         if (cur) Object.assign(cur, q, { updated_at: Date.now() });
@@ -2923,6 +3419,12 @@ function featureStore(cfg) {
         `INSERT INTO fishing_quests (id, discord_id, quest_json, status, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?)`,
         [q.id, q.discord_id, JSON.stringify(q), q.status, q.created_at, q.created_at]);
+    },
+    async countClaimedQuests(uid) {
+      const out = await exec(
+        `SELECT COUNT(*) FROM fishing_quests
+         WHERE discord_id = ? AND status = 'claimed'`, [uid]);
+      return Number(out.rows[0] && out.rows[0][0]) || 0;
     },
     async updateQuest(q) {
       await exec(
@@ -3172,23 +3674,783 @@ async function questAbandon(fs2, user, body) {
     };
   });
 }
+
+// ================= 島解放（第2章の6島） =================
+// 解放条件はサーバー記録だけで判定する。セーブ（図鑑・レベル申告）を
+// 書き換えても解放できないよう、累計釣果・変異魚・図鑑登録種・島別釣果は
+// サーバーが釣り上げを確定した時点で fishing_stats に記録する。
+// 既存プレイヤーは初回判定時に、売却済みを含むサーバーバッグ履歴
+// （fishing_bag の全行）から統計を初期移行する（バッグ満杯で逃がした魚や
+// 記録開始前の釣果の一部は数えられないが、申告値では増やせない）。
+// クエスト達成数は fishing_quests の claimed 件数をそのまま使う。
+// レベルだけは従来通りセーブ／profile同期の値を補助条件として使う
+// （レベル単独では解放できず、必ずミッション系条件が要る）。
+const memoryStatsStore = new Map(); // discord_id -> stats
+let statsTableReady = null;
+function ensureStatsTable(cfg) {
+  if (!statsTableReady) {
+    statsTableReady = (async () => {
+      await ensureWalletTables(cfg);
+      await tursoExec(cfg,
+        `CREATE TABLE IF NOT EXISTS fishing_stats (
+           discord_id TEXT PRIMARY KEY, stats_json TEXT, updated_at INTEGER
+         )`, []);
+    })().catch((err) => { statsTableReady = null; throw err; });
+  }
+  return statsTableReady;
+}
+function statsStore(cfg) {
+  const kind = walletStoreKind(cfg);
+  if (!kind) return null;
+  if (kind === 'memory') {
+    return {
+      async get(uid) {
+        const st = memoryStatsStore.get(uid);
+        return st ? JSON.parse(JSON.stringify(st)) : null;
+      },
+      async put(uid, stats) {
+        memoryStatsStore.set(uid, JSON.parse(JSON.stringify(stats)));
+      },
+      // 週間ランキング用（開いたときだけ読む）
+      async listAll() {
+        return [...memoryStatsStore.entries()].map(([id, st]) => ({
+          id, stats: JSON.parse(JSON.stringify(st)),
+        }));
+      },
+    };
+  }
+  const exec = async (sql, args) => {
+    await ensureStatsTable(cfg);
+    return tursoExec(cfg, sql, args);
+  };
+  return {
+    async get(uid) {
+      const out = await exec(
+        'SELECT stats_json FROM fishing_stats WHERE discord_id = ?', [uid]);
+      const row = out.rows[0];
+      if (!row || !row[0]) return null;
+      try { return JSON.parse(row[0]); } catch (_) { return null; }
+    },
+    async put(uid, stats) {
+      await exec(
+        `INSERT INTO fishing_stats (discord_id, stats_json, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(discord_id) DO UPDATE SET
+           stats_json = excluded.stats_json, updated_at = excluded.updated_at`,
+        [uid, JSON.stringify(stats), Date.now()]);
+    },
+    // 週間ランキング用（開いたときだけ読む。上限500人分）
+    async listAll() {
+      const out = await exec(
+        `SELECT s.discord_id, s.stats_json, w.name FROM fishing_stats s
+         LEFT JOIN fishing_wallets w ON w.discord_id = s.discord_id
+         LIMIT 500`, []);
+      return out.rows.map((r) => {
+        let stats = null;
+        try { stats = JSON.parse(r[1]); } catch (_) { stats = null; }
+        return { id: r[0], stats, name: r[2] || null };
+      }).filter((x) => x.stats);
+    },
+  };
+}
+// 週間ランキングの週キー（日本時間・月曜始まり。例 2026-12-14）
+function weekKeyAt(now = Date.now()) {
+  const jst = new Date(now + 9 * 60 * 60 * 1000);
+  const dow = (jst.getUTCDay() + 6) % 7; // 月曜=0
+  const monday = new Date(Date.UTC(
+    jst.getUTCFullYear(), jst.getUTCMonth(), jst.getUTCDate() - dow));
+  return monday.toISOString().slice(0, 10);
+}
+function emptyWeekly(now = Date.now()) {
+  return {
+    weekKey: weekKeyAt(now), catches: 0, mutant: 0,
+    maxSizeCm: 0, maxSizeName: '', value: 0,
+  };
+}
+function emptyCatchStats() {
+  return {
+    v: 2, totalCatches: 0, mutantCatches: 0,
+    species: {}, islandCatches: {}, seededFromBag: 0,
+    // 第4段階: 実績・図鑑報酬・竿熟練度・注文・週間ランキング用。
+    // 旧統計（v1）には無い項目で、sanitize時に既定値で補う（互換維持）。
+    mutations: {}, maxSizeCm: 0, maxSizeName: '',
+    rodCatches: {}, claimedRewards: {}, ordersDone: {},
+    weekly: emptyWeekly(), name: '',
+  };
+}
+function sanitizeCatchStats(raw) {
+  const st = emptyCatchStats();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return st;
+  const num = (v) => {
+    const n = Math.floor(Number(v));
+    return Number.isFinite(n) && n > 0 ? Math.min(n, 10000000) : 0;
+  };
+  st.totalCatches = num(raw.totalCatches);
+  st.mutantCatches = num(raw.mutantCatches);
+  st.seededFromBag = num(raw.seededFromBag);
+  if (raw.species && typeof raw.species === 'object' && !Array.isArray(raw.species)) {
+    for (const [name, n] of Object.entries(raw.species).slice(0, 1000)) {
+      if (name && name.length <= 64 && num(n) > 0) st.species[name] = num(n);
+    }
+  }
+  if (raw.islandCatches && typeof raw.islandCatches === 'object'
+      && !Array.isArray(raw.islandCatches)) {
+    for (const [id, n] of Object.entries(raw.islandCatches).slice(0, 100)) {
+      if (id && id.length <= 40 && num(n) > 0) st.islandCatches[id] = num(n);
+    }
+  }
+  const countMap = (src, maxEntries, maxKeyLen) => {
+    const out = {};
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+    for (const [k, n] of Object.entries(src).slice(0, maxEntries)) {
+      if (k && k.length <= maxKeyLen && num(n) > 0) out[k] = num(n);
+    }
+    return out;
+  };
+  st.mutations = countMap(raw.mutations, 64, 32);
+  st.rodCatches = countMap(raw.rodCatches, 64, 40);
+  st.maxSizeCm = Math.min(100000, num(raw.maxSizeCm));
+  st.maxSizeName = typeof raw.maxSizeName === 'string'
+    ? raw.maxSizeName.slice(0, 64) : '';
+  st.name = typeof raw.name === 'string' ? raw.name.slice(0, 32) : '';
+  // 受取済み報酬・注文納品済みは「キー -> 時刻」。二重受取防止の正本
+  const atMap = (src, maxEntries) => {
+    const out = {};
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+    for (const [k, at] of Object.entries(src).slice(0, maxEntries)) {
+      const t = Math.floor(Number(at));
+      if (k && k.length <= 80 && Number.isFinite(t) && t > 0) out[k] = t;
+    }
+    return out;
+  };
+  st.claimedRewards = atMap(raw.claimedRewards, 200);
+  st.ordersDone = atMap(raw.ordersDone, 400);
+  if (raw.weekly && typeof raw.weekly === 'object'
+      && !Array.isArray(raw.weekly)
+      && typeof raw.weekly.weekKey === 'string'
+      && /^\d{4}-\d{2}-\d{2}$/.test(raw.weekly.weekKey)) {
+    st.weekly = {
+      weekKey: raw.weekly.weekKey,
+      catches: num(raw.weekly.catches),
+      mutant: num(raw.weekly.mutant),
+      maxSizeCm: Math.min(100000, num(raw.weekly.maxSizeCm)),
+      maxSizeName: typeof raw.weekly.maxSizeName === 'string'
+        ? raw.weekly.maxSizeName.slice(0, 64) : '',
+      value: Math.min(1000000000, num(raw.weekly.value)),
+    };
+  }
+  return st;
+}
+// 魚名 -> 島ID（初期移行で島別釣果を推定する。深海と重なる魚名は
+// 組み込み島を優先する）
+function fishIslandIdByName() {
+  const map = new Map();
+  for (const isl of ISLANDS) {
+    for (const f of isl.fish.concat(isl.pondFish || [])) {
+      if (!map.has(f.name)) map.set(f.name, isl.id);
+    }
+  }
+  for (const f of ABYSS_FISH) {
+    if (!map.has(f.name)) map.set(f.name, ABYSS_ISLAND.id);
+  }
+  return map;
+}
+// 統計の取得（無ければバッグ履歴から初期移行して保存）。
+// 呼び出し側で withWalletLock を保持していること（初期移行と釣果記録の
+// 二重計上を防ぐため）。
+async function ensureCatchStatsLocked(cfg, uid) {
+  const store = statsStore(cfg);
+  if (!store) return emptyCatchStats();
+  const existing = await store.get(uid);
+  if (existing) return sanitizeCatchStats(existing);
+  const st = emptyCatchStats();
+  const wallet = walletStore(cfg);
+  if (wallet && wallet.listBagHistory) {
+    const rows = await wallet.listBagHistory(uid).catch(() => []);
+    const byName = fishIslandIdByName();
+    for (const rec of rows) {
+      const f = rec.fish || {};
+      if (!f.name || !byName.has(f.name)) continue;
+      st.totalCatches += 1;
+      // 二重変異でも変異魚は1匹として数える
+      const muts = fishMutationEntries(f);
+      if (muts.length) st.mutantCatches += 1;
+      for (const m of muts) st.mutations[m[0]] = (st.mutations[m[0]] || 0) + 1;
+      if (Number(f.size) > st.maxSizeCm) {
+        st.maxSizeCm = Math.floor(Number(f.size)) || 0;
+        st.maxSizeName = f.name;
+      }
+      st.species[f.name] = (st.species[f.name] || 0) + 1;
+      const islId = byName.get(f.name);
+      st.islandCatches[islId] = (st.islandCatches[islId] || 0) + 1;
+    }
+    st.seededFromBag = st.totalCatches;
+  }
+  await store.put(uid, st).catch(() => {});
+  return st;
+}
+// 釣り上げ確定時の統計記録（withWalletLock 保持中に呼ぶ）。
+// opts: {rodId, name, auto}。竿熟練度と週間ランキングは手動釣りのみ
+// 数える（オート放置で熟練・順位を稼げない）。累計・図鑑・解放判定は
+// 従来通りオートも数える。
+async function recordCatchStatsLocked(cfg, uid, fish, islandId, opts = {}) {
+  const store = statsStore(cfg);
+  if (!store || !uid || !fish || !fish.name) return null;
+  const st = await ensureCatchStatsLocked(cfg, uid);
+  st.totalCatches += 1;
+  // 二重変異でも変異魚は1匹として数える
+  const muts = fishMutationEntries(fish);
+  if (muts.length) st.mutantCatches += 1;
+  for (const m of muts) st.mutations[m[0]] = (st.mutations[m[0]] || 0) + 1;
+  const size = Math.floor(Number(fish.size)) || 0;
+  if (size > st.maxSizeCm) { st.maxSizeCm = size; st.maxSizeName = fish.name; }
+  st.species[fish.name] = (st.species[fish.name] || 0) + 1;
+  if (islandId) st.islandCatches[islandId] = (st.islandCatches[islandId] || 0) + 1;
+  if (opts.name) st.name = String(opts.name).slice(0, 32);
+  if (!opts.auto) {
+    if (opts.rodId && RODS[opts.rodId]) {
+      st.rodCatches[opts.rodId] = (st.rodCatches[opts.rodId] || 0) + 1;
+    }
+    if (!st.weekly || st.weekly.weekKey !== weekKeyAt()) st.weekly = emptyWeekly();
+    st.weekly.catches += 1;
+    if (muts.length) st.weekly.mutant += 1;
+    if (size > st.weekly.maxSizeCm) {
+      st.weekly.maxSizeCm = size;
+      st.weekly.maxSizeName = fish.name;
+    }
+    st.weekly.value += Math.max(0, Math.floor(Number(fish.price)) || 0);
+  }
+  await store.put(uid, st).catch(() => {});
+  return st;
+}
+// ================= 第4段階: 実績・図鑑報酬・注文・熟練度・週間 =================
+// 判定はすべてサーバー釣果統計（fishing_stats）で行い、クライアント
+// 申告（図鑑セーブ等）では報酬を受け取れない。報酬は台帳経由で
+// Discordコインへ同期され、受取済みは統計に記録して二重受取を防ぐ。
+// 報酬総額の目安: 島コンプ全17件で約9万、図鑑節目約4.9万、実績約6.2万
+// ＝全部で約20万コインの一回限り（天空島期待値約2,463/匹の約81匹分を
+// 全進行に分散）。稼ぎ速度を押し上げる継続報酬にはしていない。
+function hashStr(s) {
+  let h = 2166136261 >>> 0;
+  const str = String(s || '');
+  for (let i = 0; i < str.length; i++) {
+    h = ((h ^ str.charCodeAt(i)) * 16777619) >>> 0;
+  }
+  h ^= h >> 13; h = (h * 2246822519) >>> 0; h ^= h >> 15;
+  return h >>> 0;
+}
+// 島プールの期待値（Luck0・サイズ平均・二重変異込み実効倍率約1.4198）
+function poolExpectedValue(pool) {
+  let tw = 0, sum = 0;
+  for (const f of pool || []) {
+    tw += f.weight;
+    sum += f.weight * f.value * (f.maxCm > f.minCm ? 1.15 : 0.7);
+  }
+  return tw > 0 ? sum / tw * 1.4198 : 0;
+}
+const ACHIEVEMENTS = [
+  // [metric, need, coins, icon, label]
+  ...[[10, 100], [50, 300], [100, 800], [300, 2000], [1000, 6000], [3000, 15000]]
+    .map(([need, coins]) => ({
+      metric: 'totalCatches', need, coins, icon: '🎣', label: `累計${need}匹`,
+    })),
+  ...[[1, 100], [10, 500], [50, 2000], [200, 8000]]
+    .map(([need, coins]) => ({
+      metric: 'mutantCatches', need, coins, icon: '✨', label: `変異魚${need}匹`,
+    })),
+  ...[[5, 500], [10, 1500], [15, 4000], [21, 10000]]
+    .map(([need, coins]) => ({
+      metric: 'mutantSpecies', need, coins, icon: '🌈', label: `変異${need}種`,
+    })),
+  ...[[50, 200], [100, 600], [200, 2000], [400, 6000]]
+    .map(([need, coins]) => ({
+      metric: 'maxSizeCm', need, coins, icon: '📏', label: `最大${need}cm`,
+    })),
+];
+function achievementCurrent(st, metric) {
+  if (metric === 'mutantSpecies') return Object.keys(st.mutations || {}).length;
+  return Math.max(0, Math.floor(Number(st[metric])) || 0);
+}
+// 受け取れる報酬の一覧（図鑑コンプ・節目・実績）。current/needつき
+function rewardDefs(st) {
+  const defs = [];
+  const dexPools = ISLANDS.map((isl) => ({
+    id: isl.id, name: isl.name, icon: isl.icon,
+    requiredLevel: isl.requiredLevel || 1,
+    pool: isl.fish.concat(isl.pondFish || []),
+    seaPool: isl.fish,
+  }));
+  dexPools.push({
+    id: ABYSS_ISLAND.id, name: ABYSS_ISLAND.name, icon: ABYSS_ISLAND.icon,
+    requiredLevel: ABYSS_ISLAND.requiredLevel,
+    pool: ABYSS_FISH, seaPool: ABYSS_FISH,
+  });
+  let totalSpecies = 0;
+  for (const d of dexPools) {
+    const names = [...new Set(d.pool.map((f) => f.name))];
+    totalSpecies += names.length;
+    const found = names.filter((n) => (st.species || {})[n] > 0).length;
+    // 島コンプ報酬はその島の期待値の約5匹分（一回限り）
+    const coins = Math.max(100,
+      Math.round(poolExpectedValue(d.seaPool) * 5 / 10) * 10);
+    defs.push({
+      id: `dex:${d.id}`, kind: 'dex', icon: d.icon,
+      label: `${d.name}の図鑑コンプリート`,
+      current: found, need: names.length,
+      coins, xp: 50 + d.requiredLevel * 5,
+    });
+  }
+  const dexFound = Object.keys(st.species || {}).length;
+  for (const [need, coins] of [[25, 500], [50, 1000], [100, 2500],
+    [150, 5000], [200, 10000]]) {
+    if (need >= totalSpecies) continue;
+    defs.push({
+      id: `dexmilestone:${need}`, kind: 'dexmilestone', icon: '📖',
+      label: `図鑑${need}種登録`, current: dexFound, need,
+      coins, xp: Math.round(coins / 20) + 20,
+    });
+  }
+  defs.push({
+    id: 'dex:all', kind: 'dex', icon: '👑',
+    label: '全図鑑コンプリート', current: dexFound, need: totalSpecies,
+    coins: 30000, xp: 500,
+  });
+  for (const a of ACHIEVEMENTS) {
+    defs.push({
+      id: `ach:${a.metric}:${a.need}`, kind: 'achievement', icon: a.icon,
+      label: a.label, current: achievementCurrent(st, a.metric),
+      need: a.need, coins: a.coins, xp: Math.round(a.coins / 20) + 20,
+    });
+  }
+  return defs.map((d) => ({
+    ...d,
+    done: d.current >= d.need,
+    claimed: !!(st.claimedRewards || {})[d.id],
+  }));
+}
+// 竿の熟練度: その竿で手動で釣った累計で上がる（最大Lv5）。
+// 1レベルごとにLuck+2・Lure+2・粘り+2（上限+10ずつ。Luck+10でも
+// 期待値は約+5〜10%で、Lv5には同じ竿で600匹必要）。
+const MASTERY_THRESHOLDS = [0, 30, 80, 180, 350, 600];
+function rodMastery(count) {
+  const n = Math.max(0, Math.floor(Number(count)) || 0);
+  let level = 0;
+  for (let i = 0; i < MASTERY_THRESHOLDS.length; i++) {
+    if (n >= MASTERY_THRESHOLDS[i]) level = i;
+  }
+  const next = level + 1 < MASTERY_THRESHOLDS.length
+    ? MASTERY_THRESHOLDS[level + 1] : null;
+  return {
+    level, count: n, next,
+    luck: level * 2, lure: level * 2, resilience: level * 2,
+  };
+}
+// 注文掲示板: 日本時間の日付で決まる3件（全員同じ）。特定魚1匹を
+// 納品すると売却額の1.35倍（上限 基本価格×2.2+200）＋XP。
+// 対象は基本価格1,200以下・レジェンダリー以下に限るので、
+// 売却との差額は1件あたり最大でも約500コイン程度・1日3件まで。
+function jstDateKey(now = Date.now()) {
+  return new Date(now + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+function dailyOrders(now = Date.now()) {
+  const date = jstDateKey(now);
+  const seen = new Set();
+  const eligible = [];
+  for (const f of allFishDefs()) {
+    if (seen.has(f.name)) continue;
+    seen.add(f.name);
+    if (f.model === 'boot') continue;
+    if ((RARITY_TIER[f.rarity] ?? 0) > 4) continue;
+    if (f.value > 1200) continue;
+    eligible.push(f);
+  }
+  const bands = [
+    { min: 0, max: 100, label: '手軽な注文' },
+    { min: 100, max: 400, label: 'こだわり注文' },
+    { min: 400, max: 1201, label: '高級注文' },
+  ];
+  const used = new Set();
+  return bands.map((band, i) => {
+    const pool = eligible
+      .filter((f) => f.value >= band.min && f.value < band.max && !used.has(f.name))
+      .sort((a, b) => a.value - b.value || (a.name < b.name ? -1 : 1));
+    if (!pool.length) return null;
+    const def = pool[hashStr(`${date}:${i}`) % pool.length];
+    used.add(def.name);
+    return {
+      id: `${date}:${i}`, date, index: i, label: band.label,
+      fishName: def.name, rarity: def.rarity, value: def.value,
+      xp: Math.min(80, 20 + Math.round(def.value / 20)),
+    };
+  }).filter(Boolean);
+}
+function orderReward(price, value) {
+  const p = Math.max(0, Math.floor(Number(price)) || 0);
+  const cap = Math.round((Number(value) || 0) * 2.2) + 200;
+  return Math.max(p, Math.min(Math.round(p * 1.35), cap));
+}
+// 進捗ビュー（純粋組み立て。ランキングは別途付ける）
+function buildProgress(st, user) {
+  const rewards = rewardDefs(st);
+  const weekly = (st.weekly && st.weekly.weekKey === weekKeyAt())
+    ? st.weekly : emptyWeekly();
+  const orders = dailyOrders().map((o) => ({
+    ...o, done: !!(st.ordersDone || {})[o.id],
+  }));
+  const rodMasteryMap = {};
+  for (const rodId of Object.keys(RODS)) {
+    rodMasteryMap[rodId] = rodMastery((st.rodCatches || {})[rodId] || 0);
+  }
+  return {
+    ok: true,
+    name: (user && user.name) || st.name || '',
+    stats: {
+      totalCatches: st.totalCatches, mutantCatches: st.mutantCatches,
+      dexSpecies: Object.keys(st.species || {}).length,
+      mutantSpecies: Object.keys(st.mutations || {}).length,
+      maxSizeCm: st.maxSizeCm, maxSizeName: st.maxSizeName,
+    },
+    rewards,
+    claimable: rewards.filter((r) => r.done && !r.claimed).length,
+    rodMastery: rodMasteryMap,
+    orders,
+    weekly: { ...weekly },
+    tide: tideAt(),
+  };
+}
+async function weeklyRanking(cfg) {
+  const store = statsStore(cfg);
+  if (!store || !store.listAll) return null;
+  const rows = await store.listAll().catch(() => []);
+  const wk = weekKeyAt();
+  const entries = rows.map((r) => {
+    const st = sanitizeCatchStats(r.stats);
+    const w = st.weekly;
+    if (!w || w.weekKey !== wk || w.catches <= 0) return null;
+    return {
+      name: r.name || st.name || '釣り人',
+      catches: w.catches, mutant: w.mutant,
+      maxSizeCm: w.maxSizeCm, maxSizeName: w.maxSizeName,
+      value: w.value,
+    };
+  }).filter(Boolean);
+  const top = (key) => [...entries]
+    .sort((a, b) => b[key] - a[key] || b.catches - a.catches)
+    .slice(0, 10);
+  return {
+    weekKey: wk, participants: entries.length,
+    catches: top('catches'), maxSize: top('maxSizeCm'), value: top('value'),
+  };
+}
+async function progressView(cfg, user, withRanking) {
+  const st = await withWalletLock(user.id, async () => {
+    const s = await ensureCatchStatsLocked(cfg, user.id);
+    if (user.name && s.name !== user.name) {
+      s.name = String(user.name).slice(0, 32);
+      const store = statsStore(cfg);
+      if (store) await store.put(user.id, s).catch(() => {});
+    }
+    return s;
+  });
+  const view = buildProgress(st, user);
+  if (withRanking) view.ranking = await weeklyRanking(cfg).catch(() => null);
+  return view;
+}
+// 報酬受取（図鑑コンプ・節目・実績）。台帳ID固定で二重払い防止
+async function progressClaim(store, cfg, user, body) {
+  const rewardId = typeof body.rewardId === 'string' ? body.rewardId : '';
+  return withWalletLock(user.id, async () => {
+    const st = await ensureCatchStatsLocked(cfg, user.id);
+    const def = rewardDefs(st).find((r) => r.id === rewardId);
+    if (!def) return { status: 404, data: { ok: false, error: 'その報酬はないよ' } };
+    const txId = `reward:${user.id}:${def.id}`;
+    const fingerprint = `reward:${def.id}`;
+    const replay = await txReplay(store, txId, user.id, {
+      kind: 'reward', fingerprint, legacyMatch: () => false,
+    });
+    if (replay && replay.conflict) return txConflict();
+    if (replay && replay.dup) {
+      if (!st.claimedRewards[def.id]) {
+        st.claimedRewards[def.id] = Date.now();
+        const sStore = statsStore(cfg);
+        if (sStore) await sStore.put(user.id, st).catch(() => {});
+      }
+      return { status: 200, data: replay.dup };
+    }
+    if (def.claimed) {
+      return { status: 409, data: { ok: false, error: 'もう受け取っているよ' } };
+    }
+    if (!def.done) {
+      return {
+        status: 409,
+        data: {
+          ok: false,
+          error: `まだ達成していないよ（${def.current}/${def.need}）`,
+          reward: def,
+        },
+      };
+    }
+    st.claimedRewards[def.id] = Date.now();
+    const before = await walletView(store, user);
+    const result = {
+      ...before, balance: before.balance + def.coins,
+      pendingDelta: before.pendingDelta + def.coins,
+      rewardCoins: def.coins, rewardXp: def.xp, reward: def,
+      progress: buildProgress(st, user),
+      _txFingerprint: fingerprint,
+    };
+    const inserted = await insertLedgerChecked(store, {
+      tx_id: txId, discord_id: user.id, delta: def.coins,
+      kind: 'reward', detail: `報酬「${def.label}」`,
+      created_at: Date.now(), synced_at: null,
+      result_json: JSON.stringify(result),
+    });
+    if (!inserted) return txConflict();
+    const sStore = statsStore(cfg);
+    if (sStore) await sStore.put(user.id, st).catch(() => {});
+    return { status: 200, data: publicTxResult(result) };
+  });
+}
+// 注文納品: バッグの対象魚（保存中を除く一番安い1匹）をサーバーが選ぶ
+async function orderDeliver(store, cfg, user, body) {
+  const orderId = typeof body.orderId === 'string' ? body.orderId : '';
+  return withWalletLock(user.id, async () => {
+    const order = dailyOrders().find((o) => o.id === orderId);
+    if (!order) {
+      return { status: 404, data: { ok: false, error: 'その注文はもう終わっているよ（掲示板を更新してね）' } };
+    }
+    const st = await ensureCatchStatsLocked(cfg, user.id);
+    const txId = `order:${user.id}:${order.id}`;
+    const fingerprint = `order:${order.id}:${order.fishName}`;
+    const replay = await txReplay(store, txId, user.id, {
+      kind: 'order', fingerprint, legacyMatch: () => false,
+    });
+    if (replay && replay.conflict) return txConflict();
+    if (replay && replay.dup) {
+      if (!st.ordersDone[order.id]) {
+        st.ordersDone[order.id] = Date.now();
+        const sStore = statsStore(cfg);
+        if (sStore) await sStore.put(user.id, st).catch(() => {});
+      }
+      return { status: 200, data: replay.dup };
+    }
+    if (st.ordersDone[order.id]) {
+      return { status: 409, data: { ok: false, error: '今日のこの注文はもう納品済みだよ' } };
+    }
+    const bag = await store.listBag(user.id);
+    const targets = bag
+      .filter((r) => r.fish && r.fish.name === order.fishName && !r.fish.locked)
+      .sort((a, b) => a.price - b.price);
+    if (!targets.length) {
+      const lockedOnly = bag.some((r) => r.fish
+        && r.fish.name === order.fishName && r.fish.locked);
+      return {
+        status: 409,
+        data: {
+          ok: false,
+          error: lockedOnly
+            ? `${order.fishName}は保存中だよ（🔒を外してね）`
+            : `${order.fishName}をバッグに持っていないよ`,
+        },
+      };
+    }
+    const target = targets[0];
+    const reward = orderReward(target.price, order.value);
+    st.ordersDone[order.id] = Date.now();
+    const before = await walletView(store, user);
+    const result = {
+      ...before, balance: before.balance + reward,
+      pendingDelta: before.pendingDelta + reward,
+      bag: before.bag.filter((f) => f.id !== target.id),
+      rewardCoins: reward, rewardXp: order.xp,
+      order: { ...order, done: true },
+      deliveredPrice: target.price,
+      progress: buildProgress(st, user),
+      _txFingerprint: fingerprint,
+    };
+    const inserted = await insertLedgerChecked(store, {
+      tx_id: txId, discord_id: user.id, delta: reward,
+      kind: 'order', detail: `注文納品「${order.fishName}」`,
+      created_at: Date.now(), synced_at: null,
+      result_json: JSON.stringify(result),
+    });
+    if (!inserted) return txConflict();
+    await store.markSold(user.id, [target.id]);
+    const sStore = statsStore(cfg);
+    if (sStore) await sStore.put(user.id, st).catch(() => {});
+    return { status: 200, data: publicTxResult(result) };
+  });
+}
+function unlockConditionLabel(cond) {
+  const isl = cond.islandId ? islandById(cond.islandId) : null;
+  const islName = isl ? isl.name : 'その島';
+  switch (cond.type) {
+    case 'level': return `Lv${cond.need}以上`;
+    case 'quests': return `クエストを${cond.need}回達成`;
+    case 'totalCatches': return `累計${cond.need}匹釣る`;
+    case 'dexSpecies': return `図鑑に${cond.need}種登録`;
+    case 'mutantCatches': return `変異魚を${cond.need}匹釣る`;
+    case 'islandCatches': return `${islName}で${cond.need}匹釣る`;
+    case 'islandDex': return `${islName}の図鑑を${cond.need}種登録`;
+    default: return '条件を満たす';
+  }
+}
+function unlockConditionCurrent(cond, ctx) {
+  const st = ctx.stats || emptyCatchStats();
+  switch (cond.type) {
+    case 'level': return ctx.level || 1;
+    case 'quests': return ctx.questClaimed || 0;
+    case 'totalCatches': return st.totalCatches || 0;
+    case 'dexSpecies': return Object.keys(st.species || {}).length;
+    case 'mutantCatches': return st.mutantCatches || 0;
+    case 'islandCatches': return (st.islandCatches || {})[cond.islandId] || 0;
+    case 'islandDex': {
+      const isl = islandById(cond.islandId);
+      if (!isl) return 0;
+      const names = new Set((isl.fish || []).concat(isl.pondFish || [])
+        .map((f) => f.name));
+      return [...names].filter((n) => (st.species || {})[n] > 0).length;
+    }
+    default: return 0;
+  }
+}
+// 島の解放進捗（純粋関数）。unlock 定義が無い島は常に解放済み
+function islandUnlockProgress(island, ctx) {
+  const conds = (island && Array.isArray(island.unlock)) ? island.unlock : [];
+  const conditions = conds.map((cond) => {
+    const current = unlockConditionCurrent(cond, ctx || {});
+    return {
+      type: cond.type, islandId: cond.islandId || null,
+      need: cond.need, current,
+      label: unlockConditionLabel(cond),
+      done: current >= cond.need,
+    };
+  });
+  return { unlocked: conditions.every((c) => c.done), conditions };
+}
+function unlockSummaryText(island, progress) {
+  const conds = progress && progress.conditions && progress.conditions.length
+    ? progress.conditions
+    : ((island && island.unlock) || []).map((cond) => ({
+      label: unlockConditionLabel(cond), current: null, need: cond.need, done: false,
+    }));
+  return conds.map((c) => (c.current === null || c.current === undefined
+    ? c.label
+    : `${c.done ? '✅' : '⬜'} ${c.label}（${c.current}/${c.need}）`)).join('・');
+}
+// ユーザーの全島解放状態をサーバー記録から判定する。
+// ゲスト（認証未設定の開発環境）と管理者は全島解放扱い。
+async function getUnlockState(uid, level) {
+  const cfg = authConfig();
+  const bypass = !uid || uid === ADMIN_DISCORD_ID || !cfg.configured;
+  const islands = {};
+  if (bypass) {
+    for (const isl of ISLANDS) {
+      const progress = islandUnlockProgress(isl, { level: validLevel(level) });
+      islands[isl.id] = {
+        unlocked: true,
+        conditions: progress.conditions.map((c) => ({ ...c, done: true })),
+      };
+    }
+    return {
+      bypass: true, islands,
+      stats: { totalCatches: 0, mutantCatches: 0, dexSpecies: 0, questClaimed: 0 },
+    };
+  }
+  const fs2 = featureStore(cfg);
+  const questClaimed = fs2 && fs2.countClaimedQuests
+    ? await fs2.countClaimedQuests(uid).catch(() => 0) : 0;
+  const stats = await withWalletLock(uid,
+    () => ensureCatchStatsLocked(cfg, uid)).catch(() => emptyCatchStats());
+  const ctx = { level: validLevel(level), stats, questClaimed };
+  for (const isl of ISLANDS) islands[isl.id] = islandUnlockProgress(isl, ctx);
+  return {
+    bypass: false, islands,
+    stats: {
+      totalCatches: stats.totalCatches,
+      mutantCatches: stats.mutantCatches,
+      dexSpecies: Object.keys(stats.species || {}).length,
+      questClaimed,
+    },
+  };
+}
+// 入室中プレイヤーの解放状態を更新し、新しく解放された島があれば通知する
+async function refreshPlayerUnlocks(p, opts = {}) {
+  if (!p) return null;
+  const prev = p.unlockState && p.unlockState.islands;
+  const state = await getUnlockState(p.discordId, p.level).catch(() => null);
+  if (!state) return p.unlockState || null;
+  p.unlockState = state;
+  p.unlockCheckedAt = Date.now();
+  if (prev && !opts.silent) {
+    for (const isl of ISLANDS) {
+      if (isl.unlock && state.islands[isl.id] && state.islands[isl.id].unlocked
+          && prev[isl.id] && !prev[isl.id].unlocked) {
+        sendTo(p, 'island_unlocked', {
+          islandId: isl.id, islandName: isl.name, icon: isl.icon,
+        });
+      }
+    }
+  }
+  return state;
+}
+function isIslandUnlockedCached(p, islandId) {
+  const isl = islandById(islandId);
+  if (!isl || !isl.unlock) return true;
+  if (!p || !p.discordId || p.discordId === ADMIN_DISCORD_ID) return true;
+  const entry = p.unlockState && p.unlockState.islands
+    && p.unlockState.islands[islandId];
+  return !!(entry && entry.unlocked);
+}
+// 最寄りの解放済み島（救済・保存位置用。キャッシュ判定）
+function nearestUnlockedDockIsland(p, x, z) {
+  let best = null, bestD = Infinity;
+  for (const isl of ISLANDS) {
+    if (!isIslandUnlockedCached(p, isl.id)) continue;
+    const d = dockPoint(isl);
+    const dist = Math.hypot(x - d.x, z - d.z);
+    if (dist < bestD) { bestD = dist; best = isl; }
+  }
+  return best || islandById('home');
+}
+
 // 鑑定: 料金は価格の12%（最低10）、1匹につき3回まで。
-// 確率で変異が付く/1段階上がる。
-// なし→下表の確率で変異が付く（合計約21%、残りは変化なし）。
-// 変異ありは40%で1段階アップ（VARIANTSの倍率昇順）。虹色は対象外。
-// 表はVARIANTSのindex 1.. に対応する付与確率。
-// 期待値: 変異なし魚への1回は期待倍率約1.158倍で、料金12%を引いて
-// 約+3.8%。3回上限まで最適に繰り返しても期待値は額面の約1.10倍に
-// 収まる（旧仕様は料金5%・付与約42%で1回+40.9%、無制限の最適繰り返し
-// で約2.27倍になる印刷機だった）。回数は魚レコードの appraised に
-// 残るため、贈り物で渡してもリセットされない。
+// 確率で変異が付く/1段階上がる。鑑定では2つ目は付かない
+// （二重変異は釣り上げたときだけ）。
+// なし→下表の確率で変異が1つ付く（合計約20.8%、残りは変化なし）。
+// 変異ありは40%で1段階アップ（VARIANTSの倍率昇順）。
+// 二重変異の魚は「低い方」を上げる。ただし上げると高い方と同種に
+// なる場合は高い方を上げる（同種重複を作らない）。合計倍率が上限
+// 30倍に達した魚と、上げられる変異が無い魚（宇宙単体、竜鱗＋宇宙）
+// は対象外。
+// 表はVARIANTSのindex 1.. に対応する付与確率（段階が上がるほど稀。
+// 幽霊／溶岩の逆転は解消済み）。
+// 期待値: 変異なし魚への1回は期待倍率約1.159倍で、料金12%を引いて
+// 約+3.9%。3回上限まで最適に繰り返しても期待値は額面の約1.10倍に
+// 収まる。二重変異でも1回の純期待は最大約+1.3%（良型＋発光など）で、
+// 最適繰り返しでも約1.03倍まで（上限30倍の頭打ちも効く）。
+// 回数は魚レコードの appraised に残るため、贈り物で渡しても
+// リセットされない。
 const APPRAISE_FROM_NONE = [
-  0.16, 0.028, 0.010, 0.005, 0.003, 0.002, 0.0014, 0.001, 0.0007,
-  0.0005, 0.0003, 0.0002, 0.0001, 0.00005, 0.00006, 0.00003,
+  0.155, 0.028, 0.010, 0.005, 0.003, 0.002, 0.0014, 0.001, 0.0007,
+  0.0005, 0.00038, 0.00028, 0.00019, 0.00011, 0.00007, 0.000055,
+  0.00004, 0.000028, 0.000019, 0.000011, 0.000006,
 ];
 const APPRAISE_MAX = 3;
 const APPRAISE_UP_RATE = 0.40;
 function appraiseFee(price) { return Math.max(10, Math.ceil(price * 0.12)); }
+// 鑑定で上げる対象（entries は倍率降順）。戻り値は entries 内の位置、
+// 上げられるものが無ければ -1。変異なしは対象外として -1（付与抽選側）。
+function appraiseTargetPos(entries) {
+  const list = normalizeMutations(entries || []);
+  if (!list.length) return -1;
+  if (mutationTotalMult(list) >= MUTATION_TOTAL_CAP) return -1;
+  const idx = list.map((v) => VARIANTS.findIndex((x) => x[0] === v[0]));
+  if (list.length === 1) return idx[0] < VARIANTS.length - 1 ? 0 : -1;
+  // 二重: 低い方（位置1）を優先。上げると同種になるなら高い方（位置0）
+  if (idx[1] + 1 < idx[0]) return 1;
+  return idx[0] < VARIANTS.length - 1 ? 0 : -1;
+}
 async function walletAppraise(store, user, body) {
   const txId = validTxId(body.txId) || ('appraise:' + crypto.randomBytes(8).toString('hex'));
   return withWalletLock(user.id, async () => {
@@ -3205,10 +4467,13 @@ async function walletAppraise(store, user, body) {
     if (rec.fish && rec.fish.locked) {
       return { status: 409, data: { ok: false, error: '保存中の魚は鑑定できないよ（🔒を外してね）' } };
     }
-    const curName = (rec.fish && (rec.fish.mutation || rec.fish.variant)) || 'なし';
-    const curIdx = VARIANTS.findIndex((v) => v[0] === curName);
-    if (curIdx >= VARIANTS.length - 1) {
-      return { status: 409, data: { ok: false, error: '虹色の魚はもう鑑定できないよ' } };
+    const curEntries = fishMutationEntries(rec.fish);
+    const targetPos = appraiseTargetPos(curEntries);
+    if (curEntries.length && targetPos < 0) {
+      return {
+        status: 409,
+        data: { ok: false, error: 'この魚の変異はもう上限だよ（鑑定できない）' },
+      };
     }
     if (((rec.fish && rec.fish.appraised) || 0) >= APPRAISE_MAX) {
       return { status: 409, data: { ok: false, error: `鑑定は1匹${APPRAISE_MAX}回までだよ` } };
@@ -3218,34 +4483,48 @@ async function walletAppraise(store, user, body) {
     if (before.balance < fee) {
       return { status: 400, data: { ok: false, error: 'コインが足りないよ', balance: before.balance, price: fee } };
     }
-    let nextIdx = curIdx;
+    let nextEntries = curEntries;
     const r = Math.random();
-    if (curIdx <= 0) {
+    if (!curEntries.length) {
       // 高い段階から判定する（累積確率）
       let acc = 0;
       for (let i = APPRAISE_FROM_NONE.length - 1; i >= 0; i--) {
         acc += APPRAISE_FROM_NONE[i];
-        if (r < acc) { nextIdx = i + 1; break; }
+        if (r < acc) { nextEntries = [VARIANTS[i + 1]]; break; }
       }
     } else if (r < APPRAISE_UP_RATE) {
-      nextIdx = curIdx + 1;
+      const upgraded = curEntries.slice();
+      const curIdx = VARIANTS.findIndex(
+        (v) => v[0] === curEntries[targetPos][0]);
+      upgraded[targetPos] = VARIANTS[curIdx + 1];
+      nextEntries = normalizeMutations(upgraded);
     }
     const fish = { ...rec.fish };
-    const oldMult = VARIANTS[Math.max(0, curIdx)][1];
-    const next = VARIANTS[nextIdx];
-    fish.variant = next[0]; fish.variantMult = next[1];
-    fish.mutation = next[0]; fish.mutationMult = next[1];
+    const oldMult = mutationTotalMult(curEntries);
+    const newMult = applyMutationsToFish(fish, nextEntries);
     fish.appraised = (fish.appraised || 0) + 1;
-    const newPrice = Math.max(1, Math.round(rec.price * next[1] / oldMult));
+    const newPrice = Math.max(1, Math.round(rec.price * newMult / oldMult));
     fish.price = newPrice;
+    const fromNames = curEntries.map((v) => v[0]);
+    const toNames = nextEntries.map((v) => v[0]);
     const result = {
       ...before, balance: before.balance - fee,
       pendingDelta: before.pendingDelta - fee,
       bag: before.bag.map((f) => (f.id === rec.id
-        ? { ...f, mutation: next[0], mutationMult: next[1], variant: next[0], variantMult: next[1], price: newPrice, appraised: fish.appraised }
+        ? {
+          ...f,
+          mutations: fish.mutations,
+          mutation: fish.mutation, mutation2: fish.mutation2,
+          mutationMult: newMult,
+          variant: fish.variant, variant2: fish.variant2,
+          variantMult: newMult,
+          price: newPrice, appraised: fish.appraised,
+        }
         : f)),
-      fee, changed: nextIdx !== curIdx,
-      fromMutation: VARIANTS[Math.max(0, curIdx)][0], toMutation: next[0],
+      fee, changed: fromNames.join('/') !== toNames.join('/'),
+      fromMutation: fromNames.length ? fromNames.join('・') : 'なし',
+      toMutation: toNames.length ? toNames.join('・') : 'なし',
+      fromMutations: fromNames, toMutations: toNames,
       fishId: rec.id, txId, _txFingerprint: fingerprint,
     };
     // 台帳を先に確定させる。挿入できない場合は魚を変更しない
@@ -3319,12 +4598,18 @@ async function giftSend(store, fs2, user, body) {
 }
 function publicGift(g) {
   const f = g.fish || {};
+  const entries = fishMutationEntries(f);
   return {
     id: g.id, fromName: g.from_name, message: g.message || '',
     at: g.created_at, price: g.price,
     fish: {
       name: f.name, rarity: f.rarity,
-      mutation: f.mutation || f.variant, size: f.size,
+      mutations: entries.map((v) => ({ name: v[0], mult: v[1] })),
+      mutation: entries.length ? entries[0][0] : (f.mutation || f.variant || 'なし'),
+      mutation2: entries.length > 1 ? entries[1][0] : null,
+      mutationMult: entries.length ? mutationTotalMult(entries)
+        : (f.mutationMult || f.variantMult || 1),
+      size: f.size,
       weightKg: f.weightKg, price: g.price,
     },
   };
@@ -3561,15 +4846,33 @@ function findFishDef(name) {
 function adminFishFromSpec(body) {
   const hit = findFishDef(body && body.name);
   if (!hit) return { error: 'その魚はないよ' };
-  const variantName = (body && typeof body.variant === 'string' && body.variant)
-    ? body.variant : 'なし';
-  const variant = VARIANTS.find((v) => v[0] === variantName);
-  if (!variant) return { error: 'その変異はないよ' };
+  // 変異は2つまで指定できる（variant/variant2、mutations配列でも可）。
+  // 'なし'は無指定として扱い、同種の重複指定はエラー。
+  const rawNames = (body && Array.isArray(body.mutations))
+    ? body.mutations.map((x) => (typeof x === 'string' ? x : x && x.name))
+    : [body && (body.variant || body.mutation),
+      body && (body.variant2 || body.mutation2)];
+  const names = rawNames.filter(
+    (n) => typeof n === 'string' && n && n !== 'なし');
+  for (const name of names) {
+    if (!variantByName(name)) return { error: 'その変異はないよ' };
+  }
+  if (new Set(names).size !== names.length) {
+    return { error: '同じ変異は2つ付けられないよ' };
+  }
+  if (names.length > 2) return { error: '変異は2つまでだよ' };
+  const entries = normalizeMutations(names);
   const size = (body && Number.isFinite(Number(body.size)))
     ? Number(body.size) : hit.def.maxCm;
   return {
-    fish: makeFish(hit.def, variant, size),
-    spec: { name: hit.def.name, variant: variant[0], size: Math.max(hit.def.minCm, Math.min(hit.def.maxCm, Math.floor(size) || hit.def.maxCm)) },
+    fish: makeFish(hit.def, entries, size),
+    spec: {
+      name: hit.def.name,
+      variant: entries.length ? entries[0][0] : 'なし',
+      variant2: entries.length > 1 ? entries[1][0] : null,
+      mutations: entries.map((v) => v[0]),
+      size: Math.max(hit.def.minCm, Math.min(hit.def.maxCm, Math.floor(size) || hit.def.maxCm)),
+    },
     island: hit.island, water: hit.water,
   };
 }
@@ -3854,6 +5157,29 @@ const server = http.createServer(async (req, res) => {
       } catch (_) {
         return sendJson(res, 500, { ok: false, error: '保存できませんでした' });
       }
+    }
+
+    // ---- 島解放状態（マップUI用。サーバー記録で判定） ----
+    if (req.method === 'GET' && url.pathname === '/api/islands/unlock') {
+      const cfg = authConfig();
+      const user = cfg.configured ? sessionUser(req) : null;
+      if (cfg.configured && !user) {
+        return sendJson(res, 401, { ok: false, error: 'ログインが必要です' });
+      }
+      const me = user
+        ? [...players.values()].find((q) => q.discordId === user.id && !q.spectator)
+        : null;
+      let level = me ? me.level : 1;
+      if (user && !me) {
+        const rec = await readAccountSave(user.id).catch(() => null);
+        if (rec && rec.save && Number.isFinite(rec.save.level)) {
+          level = validLevel(rec.save.level);
+        }
+      }
+      const state = me
+        ? await refreshPlayerUnlocks(me, { silent: true })
+        : await getUnlockState(user ? user.id : null, level);
+      return sendJson(res, 200, { ok: true, level, ...state });
     }
 
     // ---- ワールド定義（島・魚）の配信とリアルタイム追加 ----
@@ -4194,7 +5520,9 @@ const server = http.createServer(async (req, res) => {
 
     // ---- コイン統一（財布・売却・購入・Bot同期） ----
     if (url.pathname.startsWith('/api/wallet') || url.pathname.startsWith('/api/coin-sync')
-        || url.pathname.startsWith('/api/quests') || url.pathname.startsWith('/api/gifts')) {
+        || url.pathname.startsWith('/api/quests') || url.pathname.startsWith('/api/gifts')
+        || url.pathname.startsWith('/api/progress')
+        || url.pathname.startsWith('/api/orders')) {
       const cfg = authConfig();
       const store = walletStore(cfg);
       if (url.pathname.startsWith('/api/coin-sync')) {
@@ -4247,7 +5575,8 @@ const server = http.createServer(async (req, res) => {
       if (!user) return sendJson(res, 401, { ok: false, error: 'ログインが必要です' });
       // スペクテーター中・船の上（運転/同乗）は売却・購入不可（サーバーでも拒否）
       const tradePath = ['/api/wallet/sell', '/api/wallet/buy',
-        '/api/wallet/appraise', '/api/quests/accept', '/api/quests/claim']
+        '/api/wallet/appraise', '/api/quests/accept', '/api/quests/claim',
+        '/api/orders/deliver']
         .includes(url.pathname);
       if (tradePath
           && [...players.values()].some((q) => q.discordId === user.id && q.spectator)) {
@@ -4256,6 +5585,25 @@ const server = http.createServer(async (req, res) => {
       if (tradePath
           && [...players.values()].some((q) => q.discordId === user.id && (q.boat || q.riding))) {
         return sendJson(res, 409, { ok: false, error: '船の上では売買できない' });
+      }
+      // 未解放島ではショップ利用（売却・購入・鑑定・クエスト）不可
+      if (tradePath) {
+        const trader = [...players.values()]
+          .find((q) => q.discordId === user.id && !q.spectator);
+        const traderHit = trader ? islandAt(trader.x, trader.z) : null;
+        if (trader && traderHit && traderHit.island.unlock) {
+          const state = await refreshPlayerUnlocks(trader, { silent: true })
+            .catch(() => null);
+          const entry = state && state.islands[traderHit.island.id];
+          if (!entry || !entry.unlocked) {
+            return sendJson(res, 409, {
+              ok: false,
+              error: `${traderHit.island.name}はまだ解放されていないよ（${unlockSummaryText(traderHit.island, entry)}）`,
+              lockedIsland: traderHit.island.id,
+              unlock: entry || null,
+            });
+          }
+        }
       }
       if (!store) return sendJson(res, 503, { ok: false, error: '財布が使えません' });
       try {
@@ -4283,7 +5631,7 @@ const server = http.createServer(async (req, res) => {
             .find((q) => q.discordId === user.id && !q.spectator);
           const hit = buyer ? islandAt(buyer.x, buyer.z) : null;
           const ctx = buyer && hit
-            ? { islandId: hit.island.id, level: buyer.level } : null;
+            ? { islandId: hit.island.id, level: buyer.level, userId: user.id } : null;
           const out = await walletBuy(store, user, body || {}, ctx);
           return sendJson(res, out.status, out.data);
         }
@@ -4326,6 +5674,11 @@ const server = http.createServer(async (req, res) => {
           const body = await readBody(req);
           if (!myCtx()) return sendJson(res, 409, { ok: false, error: '島の商人・住人に報告しよう' });
           const out = await questClaim(store, fs2, user, body || {});
+          if (out.status === 200) {
+            const me = [...players.values()]
+              .find((q) => q.discordId === user.id && !q.spectator);
+            if (me) await refreshPlayerUnlocks(me).catch(() => {});
+          }
           return sendJson(res, out.status, out.data);
         }
         if (req.method === 'POST' && url.pathname === '/api/quests/abandon') {
@@ -4351,6 +5704,25 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'POST' && url.pathname === '/api/gifts/claim') {
           const body = await readBody(req);
           const out = await giftClaim(store, fs2, user, body || {});
+          return sendJson(res, out.status, out.data);
+        }
+        // 実績・図鑑報酬・注文・熟練度・週間ランキング（開いたときだけ取得）
+        if (req.method === 'GET' && url.pathname === '/api/progress') {
+          const withRanking = url.searchParams.get('ranking') === '1';
+          return sendJson(res, 200,
+            await progressView(cfg, user, withRanking));
+        }
+        if (req.method === 'POST' && url.pathname === '/api/progress/claim') {
+          const body = await readBody(req);
+          const out = await progressClaim(store, cfg, user, body || {});
+          return sendJson(res, out.status, out.data);
+        }
+        if (req.method === 'POST' && url.pathname === '/api/orders/deliver') {
+          const body = await readBody(req);
+          if (!myCtx()) {
+            return sendJson(res, 409, { ok: false, error: '島の商人の近くで納品しよう' });
+          }
+          const out = await orderDeliver(store, cfg, user, body || {});
           return sendJson(res, out.status, out.data);
         }
       } catch (_) {
@@ -4488,6 +5860,20 @@ const server = http.createServer(async (req, res) => {
         biteTimer: null, escapeTimer: null, reelTimer: null,
       };
       players.set(p.id, p);
+      await refreshPlayerUnlocks(p, { silent: true }).catch(() => {});
+      {
+        const spawnHit = islandAt(p.x, p.z);
+        if (spawnHit && spawnHit.island.unlock
+            && !isIslandUnlockedCached(p, spawnHit.island.id)) {
+          const home = islandById('home');
+          const spot = plazaPoint(home);
+          p.x = spot.x; p.z = spot.z; p.rotY = 0;
+          spawnIsland = 'home';
+          restored = null;
+          p.lastSavedPos = null;
+          maybeSavePlayerPosition(p, true);
+        }
+      }
       broadcast('join', { player: publicPlayer(p), count: visibleCount() });
       return sendJson(res, 200, {
         ok: true, playerId: p.id, token: p.token, name: p.name, color: p.color,
@@ -4497,6 +5883,7 @@ const server = http.createServer(async (req, res) => {
         worldVersion,
         isAdmin: p.discordId === ADMIN_DISCORD_ID,
         autoGranted: !!p.autoGranted,
+        unlocks: p.unlockState || null,
       });
     }
 
@@ -4980,7 +6367,36 @@ const server = http.createServer(async (req, res) => {
         }
         if (!rateOk(p, 'boat_leave', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
         const island = near.island;
-        disembark(p, island, bx, bz);
+        // 未解放島へは上陸できない（船で近づくことはできる）。
+        // 運転手が解放済みで同乗者が未解放の場合は、同乗者だけ
+        // 解放済み島の船着き場へ戻す。
+        let lockedPassengerIds = null;
+        if (island.unlock) {
+          await refreshPlayerUnlocks(p, { silent: true }).catch(() => {});
+          if (!isIslandUnlockedCached(p, island.id)) {
+            const entry = p.unlockState && p.unlockState.islands[island.id];
+            return sendJson(res, 409, {
+              ok: false,
+              error: `🔒 ${island.name}はまだ解放されていないよ（${unlockSummaryText(island, entry)}）`,
+              lockedIsland: island.id,
+              unlock: entry || null,
+              nearestIsland: island.id,
+              nearestDist: Math.round(near.dist),
+            });
+          }
+          if (p.boat && p.boat.passengers.length) {
+            lockedPassengerIds = new Set();
+            for (const pid of p.boat.passengers) {
+              const q = players.get(pid);
+              if (!q) continue;
+              await refreshPlayerUnlocks(q, { silent: true }).catch(() => {});
+              if (!isIslandUnlockedCached(q, island.id)) {
+                lockedPassengerIds.add(pid);
+              }
+            }
+          }
+        }
+        disembark(p, island, bx, bz, { lockedPassengerIds });
         return sendJson(res, 200, { ok: true, island: island.id, x: p.x, z: p.z });
       }
 
@@ -4996,6 +6412,7 @@ const server = http.createServer(async (req, res) => {
           if (Number.isFinite(n)) p.bagCount = Math.max(0, Math.min(BAG_MAX, n));
         }
         broadcast('state', publicPlayer(p));
+        refreshPlayerUnlocks(p).catch(() => {});
         return sendJson(res, 200, {
           ok: true, rodId: p.rodId, level: p.level, boatId: p.boatId,
           enchantLevel: p.enchantLevel || 0,
@@ -5016,6 +6433,19 @@ const server = http.createServer(async (req, res) => {
         if (castIsland.id === DEEP_ISLAND.id) {
           return sendJson(res, 409, { ok: false, error: 'ここでは釣れないよ' });
         }
+        if (castIsland.unlock) {
+          await refreshPlayerUnlocks(p, { silent: true }).catch(() => {});
+          if (!isIslandUnlockedCached(p, castIsland.id)) {
+            const entry = p.unlockState && p.unlockState.islands[castIsland.id];
+            return sendJson(res, 409, {
+              ok: false,
+              error: `🔒 ${castIsland.name}はまだ解放されていないよ（${unlockSummaryText(castIsland, entry)}）`,
+              lockedIsland: castIsland.id,
+              unlock: entry || null,
+            });
+          }
+        }
+        p.castIslandId = castIsland.id;
         // 島ごとの必要レベル：足りなくてもキャストはできるが、リールゲージの
         // 増え方はレベル差で変わる（差1=+20/秒〜差5以上=+5/秒、外れると
         // -26〜-34/秒）。差が大きいほど満タンは難しい（不可能ではない）。判定は
@@ -5063,12 +6493,36 @@ p.castEnchant = ench;
 p.enchantLevel = enchRef? enchRef.glow: 0;
 p.hookWindowMs = ench.hookWindowMs || 0;
 p.castControl = rod.control + (ench.control || 0);
-p.castResilience = rod.resilience + bait.resilience + (ench.resilience || 0);
+p.castRodId = rodId;
+// 竿の熟練度（サーバー統計。初回キャストだけ読み、以後は釣果記録で更新。
+// オート釣りではボーナスも熟練カウントも付かない）
+let mastery = rodMastery(0);
+if (!autoCast && p.discordId) {
+  if (!p.masteryCounts) {
+    try {
+      const sStore = statsStore(authConfig());
+      const raw = sStore ? await sStore.get(p.discordId).catch(() => null) : null;
+      p.masteryCounts = raw ? sanitizeCatchStats(raw).rodCatches : {};
+    } catch (_) { p.masteryCounts = {}; }
+  }
+  mastery = rodMastery(p.masteryCounts[rodId] || 0);
+}
+p.castMastery = mastery;
+p.castResilience = rod.resilience + bait.resilience + (ench.resilience || 0)
+  + mastery.resilience;
 const weather = castIsland.id === ABYSS_ISLAND.id
   ? WEATHERS.sunny : weatherAt(); // 深海・水中では天候効果なし
+// 潮は海だけ、魚影はウキが半径内に入ったときだけ（どちらもオート無効）
+const tide = (!autoCast && castTarget.kind === 'sea'
+  && castIsland.id !== ABYSS_ISLAND.id) ? tideAt() : null;
+const shadow = (!autoCast && castIsland.id !== ABYSS_ISLAND.id)
+  ? shadowHit(castIsland, castTarget.x, castTarget.z, castTarget.kind) : null;
+p.castShadow = !!shadow;
 const luck = rod.luck + bait.luck + (ench.luck || 0)
-+ (power >= 75? 10: 0) + weather.luck; // 遠投＋天候ボーナス
-const lure = Math.max(0, rod.lure + bait.lure + (ench.lure || 0) + weather.lure);
++ (power >= 75? 10: 0) + weather.luck
++ mastery.luck + (tide ? tide.luck : 0) + (shadow ? SHADOW_LUCK : 0);
+const lure = Math.max(0, rod.lure + bait.lure + (ench.lure || 0) + weather.lure
+  + mastery.lure + (tide ? tide.lure : 0) + (shadow ? SHADOW_LURE : 0));
         // ウキの方向を向く（池でも海でも）
         p.rotY = Math.round(normalizeAngle(
           Math.atan2(-(castTarget.x - p.x), -(castTarget.z - p.z))) * 1000) / 1000;
@@ -5111,6 +6565,8 @@ sizeBias: ench.sizeBias, auto: autoCast,
           underLevel, levelDiff, underLevelGain: underLevelGain(levelDiff),
           auto: autoCast, requiredLevel: castIsland.requiredLevel || 1,
           level: p.level || 1, weather: weather.id,
+          tide: tide ? tide.id : null, shadow: !!shadow,
+          mastery: { level: mastery.level, count: mastery.count },
         });
       }
 
@@ -5203,26 +6659,59 @@ heavyIgnore:!!ench.heavyIgnore,
 const ench = p.castEnchant || { };
 if (ench.priceMult) fish.price = Math.max(1, Math.round(fish.price * ench.priceMult));
 if (ench.xpMult) fish.xp = Math.round(fish.xp * ench.xpMult);
+// コンボ（サーバー判定の連続匹数。オートでは付かず、連続もリセット）
+if (p.castAuto) {
+  p.catchStreak = 0;
+  fish.combo = 0;
+  fish.comboXpBonus = 0;
+} else {
+  p.catchStreak = (p.catchStreak || 0) + 1;
+  fish.combo = p.catchStreak;
+  fish.comboXpBonus = Math.round(fish.xp * comboXpRate(p.catchStreak));
+  fish.xp += fish.comboXpBonus;
+}
+fish.shadow = !!p.castShadow;
 // コイン統一: ログイン中は釣果をサーバーバッグへ記録する
           // （売却はこの記録がある魚だけ）。満杯なら逃がす。
           // bagged=null はゲスト／財布未使用（クライアントのローカルバッグ）。
           fish.bagged = null;
           fish.bagCount = null;
           if (p.discordId) {
-            const store = walletStore(authConfig());
+            const cfg = authConfig();
+            const store = walletStore(cfg);
             if (store) {
               try {
-                const rec = await withWalletLock(p.discordId, () =>
-                  store.addBag(p.discordId, fish));
+                const rec = await withWalletLock(p.discordId, async () => {
+                  const added = await store.addBag(p.discordId, fish);
+                  // 解放判定用の釣果統計（バッグ満杯でも釣り上げ自体は記録）
+                  const st = await recordCatchStatsLocked(cfg, p.discordId, fish,
+                    p.castIslandId || null, {
+                      rodId: p.castRodId || p.rodId, name: p.name,
+                      auto: !!p.castAuto,
+                    }).catch(() => null);
+                  if (st) {
+                    p.masteryCounts = st.rodCatches || {};
+                    const m = rodMastery(
+                      p.masteryCounts[p.castRodId || p.rodId] || 0);
+                    fish.mastery = {
+                      rodId: p.castRodId || p.rodId,
+                      level: m.level, count: m.count,
+                      leveledUp: !p.castAuto && p.castMastery
+                        && m.level > p.castMastery.level,
+                    };
+                  }
+                  return added;
+                });
                 fish.bagged = !!rec;
                 fish.bagId = rec ? rec.id : null;
                 fish.bagCount = (await store.listBag(p.discordId)).length;
               } catch (_) {
                 fish.bagged = false; // DB障害時は記録できず逃がす扱い
               }
+              await refreshPlayerUnlocks(p).catch(() => {});
             }
           }
-          // エンチャント石（0.5%。海・池・全島共通、魚とは別枠）
+          // エンチャント石（0.8%×stoneMult。海・池・全島共通、魚とは別枠）
            fish.enchantStone = Math.random()
 < Math.min(1, STONE_RATE * (ench.stoneMult || 1));
           if (p.discordId && fish.bagged) {
@@ -5408,11 +6897,11 @@ glow,
           const raw = (body.fish && typeof body.fish === 'object') ? body.fish : {};
           const def = allFishDefs().find((f) => f.name === raw.name);
           if (!def) return sendJson(res, 400, { ok: false, error: 'その魚は持てないよ' });
-          const variant = VARIANTS.find((v) => v[0] === (raw.mutation || raw.variant))
-            || VARIANTS[0];
+          // 変異は既知の名前だけ・同種重複なし・最大2つに正規化する
+          const entries = fishMutationEntries(raw);
           const size = Math.max(def.minCm,
             Math.min(def.maxCm, Math.floor(Number(raw.size)) || def.minCm));
-          const fish = makeFish(def, variant, size);
+          const fish = makeFish(def, entries, size);
           // ゲストの売却額はローカル計算のため、申告価格を上限内で引き継ぐ
           const claimed = Math.floor(Number(raw.price));
           if (Number.isFinite(claimed) && claimed > 0) {
@@ -5638,6 +7127,16 @@ module.exports = {
   walletSell, walletBuy, walletInit, walletView, memoryStore, BAG_MAX,
   normalizeAngle,
   weatherAt, WEATHERS, npcDefs, ABYSS_ISLAND, ABYSS_BUOY, ABYSS_FISH,
+  islandUnlockProgress, unlockConditionLabel, unlockSummaryText,
+  getUnlockState, emptyCatchStats, sanitizeCatchStats, MAX_ISLANDS,
   inAbyssZone, generateQuest, appraiseFee,
   APPRAISE_FROM_NONE, APPRAISE_MAX, APPRAISE_UP_RATE,
+  makeFish, normalizeMutations, fishMutationEntries, mutationTotalMult,
+  applyMutationsToFish, appraiseTargetPos, adminFishFromSpec, mutationCandidates,
+  MUTATION_TOTAL_CAP, MUTATION_SECOND_RATE, AUTO_MUTATION_CAP,
+  tideAt, TIDES, DAY_CYCLE_MS, shadowSpotAt, shadowHit,
+  SHADOW_SLOT_MS, SHADOW_LUCK, SHADOW_LURE, SHADOW_RADIUS,
+  SHADOW_CANDIDATES, comboXpRate, rodMastery, MASTERY_THRESHOLDS,
+  rewardDefs, dailyOrders, orderReward, weekKeyAt, jstDateKey,
+  buildProgress, poolExpectedValue, ACHIEVEMENTS,
 };

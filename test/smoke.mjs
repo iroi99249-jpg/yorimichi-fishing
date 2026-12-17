@@ -155,7 +155,7 @@ try {
     && page.includes("addBadge('new', '✨ NEW')")
     && page.includes("addBadge('best', '🏆 自己ベスト！')")
     && page.includes('function recordBookFish(fish)')
-    && page.includes('catchStreak += 1') && page.includes('catchStreak = 0'));
+    && page.includes('catchStreak = Number.isFinite(fish.combo)') && page.includes('catchStreak = 0'));
   {
     // 配信ページから純粋関数を切り出して目標選択・NEW/自己ベスト判定を検証
     const extractFn = (name) => {
@@ -223,6 +223,29 @@ try {
       && bookSave.book['サバ'].max === 30,
       JSON.stringify([firstCatch, smallerCatch, bestCatch, legacyCatch, bookSave.book]));
   }
+  check('ワールドマップUI（ボタン・オーバーレイ・島一覧・解放条件・現在位置）が配信される',
+    page.includes('id="mapbtn"') && page.includes('id="mapoverlay"')
+    && page.includes('id="worldmap"') && page.includes('id="maplist"')
+    && page.includes('id="mapdetail"') && page.includes('function renderWorldMap()')
+    && page.includes('function openWorldMap()')
+    && page.includes("apiJson('/api/islands/unlock')")
+    && page.includes('mapmarker') && page.includes('解放条件')
+    && page.includes('compassisland') && page.includes('未解放')
+    && page.includes('pondLabel') && page.includes('地下湖')
+    && page.includes('鍾乳島Lv32〜') && page.includes('天空島Lv44〜'));
+  {
+    // マップ描画コードに隠しエリアを出さない
+    const mapCode = page.slice(page.indexOf('function renderWorldMap()'),
+      page.indexOf('function openWorldMap()'));
+    check('ワールドマップに隠しエリアが出ない',
+      mapCode.length > 500 && !mapCode.includes('DEEP') && !mapCode.includes('渦'));
+    const guestUnlock = await (await fetch(BASE + '/api/islands/unlock')).json();
+    check('認証未設定（ゲスト）では解放状態は全島解放扱い',
+      guestUnlock.ok === true && guestUnlock.bypass === true
+      && guestUnlock.islands.shonyu.unlocked === true
+      && guestUnlock.islands.tenku.unlocked === true,
+      JSON.stringify(guestUnlock).slice(0, 300));
+  }
   check('閉じるボタンがパネル下部に常時固定（sticky）で配信される',
     page.includes('.panel .closebtn') && page.includes('position: sticky; bottom: 10px'));
   check('レベル不足ゲージ（差で増減が変わる式）が配信される',
@@ -252,21 +275,63 @@ try {
   check('位置補正の滑らか化（dropped無視・小ズレ無視・滑らかに寄せる）が配信される',
     page.includes('posCorrection') && page.includes('!data.dropped')
     && page.includes('boatCorrection'));
+  check('島LOD（core/detail・ヒステリシス・遠景ゾーン非表示）が配信される',
+    page.includes('function updateIslandLod')
+    && page.includes('entry.detail.visible') && page.includes('entry.core.visible')
+    && page.includes('detailShow = 120') && page.includes('coreHide = 275')
+    && page.includes('lodZones'));
+  check('自動画質（FPS監視・DPR/影/雨粒子の段階切替・手動選択）が配信される',
+    page.includes('QUALITY_TIERS') && page.includes('function updateQualityMonitor')
+    && page.includes('function applyQualityTier')
+    && page.includes('fishing-quality') && page.includes('id="qualitytoggle"')
+    && page.includes('activeRainCount') && page.includes('setDrawRange'));
+  check('描画軽量化（共有キャッシュ・InstancedMesh・影の隔フレーム更新）が配信される',
+    page.includes('function sharedLambert') && page.includes('function shareGeo')
+    && page.includes('InstancedMesh') && page.includes('userData.shared')
+    && page.includes('shadowEvery') && page.includes('window.__fishingPerf'));
   // オート抽選の統計検証（サーバーのdrawFishを直接呼ぶ）
   {
     const { createRequire } = await import('node:module');
     const req = createRequire(import.meta.url);
-    const { drawFish, VARIANTS, normalizeAngle, clampToWalkArea } = req(path.join(root, 'server.js'));
-    // 変異16種＋なし。倍率昇順で虹色が最上位、期待倍率は旧1.38とほぼ同じ
+    const srvMut = req(path.join(root, 'server.js'));
+    const { drawFish, VARIANTS, normalizeAngle, clampToWalkArea } = srvMut;
+    // 変異21種＋なし。倍率昇順で宇宙が最上位、出現重みは単調減少
+    // （幽霊／溶岩／虹色の逆転なし）。1つ目期待倍率約1.370、
+    // 二重変異込み実効約1.420（旧約1.395比+1.7%）
     const variantNames = VARIANTS.map((v) => v[0]);
+    const variantTotalW = VARIANTS.reduce((sum, v) => sum + v[2], 0);
     const variantEv = VARIANTS.reduce((sum, v) => sum + v[1] * v[2], 0)
-      / VARIANTS.reduce((sum, v) => sum + v[2], 0);
-    check('変異は感電含む17段階・倍率昇順・期待倍率ほぼ据え置き',
-      VARIANTS.length === 17 && variantNames.includes('感電')
-      && variantNames[VARIANTS.length - 1] === '虹色'
+      / variantTotalW;
+    const variantEvDouble = (() => {
+      let ev = 0;
+      for (const v of VARIANTS) {
+        const p = v[2] / variantTotalW;
+        if (v[0] === 'なし') { ev += p; continue; }
+        ev += p * (1 - srvMut.MUTATION_SECOND_RATE) * v[1];
+        const denom = VARIANTS
+          .filter((x) => x[0] !== 'なし' && x[0] !== v[0])
+          .reduce((a, x) => a + x[2], 0);
+        for (const w of VARIANTS) {
+          if (w[0] === 'なし' || w[0] === v[0]) continue;
+          ev += p * srvMut.MUTATION_SECOND_RATE * (w[2] / denom)
+            * Math.min(srvMut.MUTATION_TOTAL_CAP, v[1] * w[1]);
+        }
+      }
+      return ev;
+    })();
+    check('変異は新5種含む22段階・倍率昇順・重み単調減少・期待倍率ほぼ据え置き',
+      VARIANTS.length === 22
+      && ['紅葉', '月光', '極光', '竜鱗', '宇宙'].every(
+        (n) => variantNames.includes(n))
+      && variantNames[VARIANTS.length - 1] === '宇宙'
+      && VARIANTS[VARIANTS.length - 1][1] === 15
+      && VARIANTS.find((v) => v[0] === '極光')[1] === 12
       && VARIANTS.every((v, i) => i === 0 || v[1] > VARIANTS[i - 1][1])
-      && Math.abs(variantEv - 1.38) < 0.03,
-      `ev=${variantEv.toFixed(3)} names=${variantNames.join('/')}`);
+      && VARIANTS.every((v, i) => i <= 1 || v[2] < VARIANTS[i - 1][2])
+      && Math.abs(variantTotalW - 100) < 1e-9
+      && Math.abs(variantEv - 1.370) < 0.005
+      && Math.abs(variantEvDouble - 1.420) < 0.005,
+      `ev=${variantEv.toFixed(4)} evDouble=${variantEvDouble.toFixed(4)} names=${variantNames.join('/')}`);
     check('normalizeAngleは巨大値・NaN・Infinityでも止まらず範囲内を返す',
       [1e308, -1e308, 1e15, Math.PI * 3, -Math.PI * 3].every(
         (a) => Number.isFinite(normalizeAngle(a))
@@ -282,8 +347,9 @@ try {
     // 通常抽選で新変異が出ること（統計）
     const seenVariants = new Set();
     for (let i = 0; i < 20000; i++) seenVariants.add(drawFish(0, 'home', 'sea', {}).variant);
-    check('通常抽選で感電など新変異が出る',
-      seenVariants.has('感電') && seenVariants.has('泡') && seenVariants.size >= 12,
+    check('通常抽選で感電・紅葉など新変異が出る',
+      seenVariants.has('感電') && seenVariants.has('泡')
+      && seenVariants.has('紅葉') && seenVariants.size >= 13,
       [...seenVariants].join('/'));
     const tiers = { 'コモン': 0, 'アンコモン': 1, 'レア': 2, 'エピック': 3,
       'レジェンダリー': 4, 'ミシック': 5, 'シークレット': 6 };
@@ -306,6 +372,111 @@ try {
     }
     check('通常抽選ではレア以上が普通に出る（オート制限が通常に波及しない）',
       normalRare / N > 0.05, `normalRare=${normalRare}/${N}`);
+    // ---- 二重変異・新変異・鑑定対象・石確率の回帰テスト ----
+    {
+      let doubleCount = 0;
+      let sameKind = 0;
+      let overCap = 0;
+      let badShape = 0;
+      const DN = 40000;
+      for (let i = 0; i < DN; i++) {
+        const f = drawFish(0, 'home', 'sea', {});
+        if (!Array.isArray(f.mutations) || f.mutations.length > 2) badShape++;
+        if (f.mutations.length === 2) {
+          doubleCount++;
+          if (f.mutations[0].name === f.mutations[1].name) sameKind++;
+        }
+        if (f.mutationMult > srvMut.MUTATION_TOTAL_CAP) overCap++;
+        const expectMult = f.mutations.length
+          ? Math.min(30, f.mutations.reduce((a, m) => a * m.mult, 1)) : 1;
+        if (Math.abs(f.mutationMult - expectMult) > 1e-9) badShape++;
+        if (f.mutation !== (f.mutations.length ? f.mutations[0].name : 'なし')) badShape++;
+      }
+      check('二重変異は変異魚の約5%・同種重複なし・合計30倍上限',
+        doubleCount / DN > 0.008 && doubleCount / DN < 0.017
+        && sameKind === 0 && overCap === 0 && badShape === 0
+        && srvMut.MUTATION_SECOND_RATE === 0.05
+        && srvMut.MUTATION_TOTAL_CAP === 30,
+        `double=${doubleCount}/${DN} same=${sameKind} over=${overCap} bad=${badShape}`);
+      // オート制限抽選の候補は1つ目・合計とも3倍以下（2つ目含む）
+      const autoFirst = srvMut.mutationCandidates(true, null);
+      const autoSecondOk = autoFirst
+        .filter((v) => v[0] !== 'なし')
+        .every((first) => srvMut.mutationCandidates(true, first)
+          .every((second) => first[1] * second[1] <= 3 + 1e-9
+            && second[0] !== first[0] && second[0] !== 'なし'));
+      const ryoSecond = srvMut.mutationCandidates(
+        true, VARIANTS.find((v) => v[0] === '良型')).map((v) => v[0]);
+      check('オート制限では合計3倍を超える二重変異候補が出ない',
+        autoFirst.every((v) => v[1] <= 3) && autoSecondOk
+        && ryoSecond.join() === '泡'
+        && srvMut.mutationCandidates(
+          true, VARIANTS.find((v) => v[0] === '発光')).length === 0,
+        `ryoSecond=${ryoSecond.join('/')}`);
+      // makeFish: 合計上限と旧形式互換
+      const ajiDef = srvMut.FISH.find((f) => f.name === 'アジ');
+      const capFish = srvMut.makeFish(ajiDef, ['宇宙', '極光'], 30);
+      const legacyFish = srvMut.makeFish(
+        ajiDef, VARIANTS.find((v) => v[0] === '虹色'), 30);
+      const oldRecordEntries = srvMut.fishMutationEntries(
+        { mutation: '黄金', mutationMult: 5 });
+      check('合計倍率は30倍で頭打ち・旧単一変異記録も読める',
+        capFish.mutationMult === 30 && capFish.mutations.length === 2
+        && capFish.price === 960
+        && legacyFish.mutation === '虹色' && legacyFish.mutation2 === null
+        && legacyFish.mutations.length === 1 && legacyFish.price === 320
+        && oldRecordEntries.length === 1
+        && oldRecordEntries[0][0] === '黄金',
+        JSON.stringify([capFish.price, legacyFish.price]));
+      // 鑑定対象: 低い方優先・同種衝突時は高い方・上限は対象外
+      const targetOf = (names) => {
+        const entries = srvMut.normalizeMutations(names);
+        const pos = srvMut.appraiseTargetPos(entries);
+        return pos < 0 ? null : entries[pos][0];
+      };
+      check('鑑定対象は低い方（同種衝突時は高い方）・上限到達は対象外',
+        targetOf(['発光', '良型']) === '良型'
+        && targetOf(['泡', '良型']) === '泡'
+        && targetOf(['虹色']) === '虹色'
+        && targetOf(['宇宙']) === null
+        && targetOf(['竜鱗', '宇宙']) === null
+        && targetOf(['宇宙', '極光']) === null
+        && targetOf(['宇宙', '泡']) === null
+        && targetOf([]) === null);
+      // 鑑定付与表: 21段階・単調減少・期待値が印刷機に戻らない
+      const appTable = srvMut.APPRAISE_FROM_NONE;
+      const appTotal = appTable.reduce((a, b) => a + b, 0);
+      const appEv = 1 - appTotal + appTable.reduce(
+        (a, p, i) => a + p * VARIANTS[i + 1][1], 0);
+      check('鑑定付与表は新変異含む21段階・単調減少・期待倍率約1.159',
+        appTable.length === VARIANTS.length - 1
+        && appTable.every((p, i) => i === 0 || p < appTable[i - 1])
+        && appTotal > 0.20 && appTotal < 0.215
+        && Math.abs(appEv - 1.159) < 0.005,
+        `total=${appTotal.toFixed(4)} ev=${appEv.toFixed(4)}`);
+      // 管理者指定: 2つ指定・同種拒否・新変異
+      const adminDouble = srvMut.adminFishFromSpec(
+        { name: 'アジ', variant: '月光', variant2: '紅葉', size: 30 });
+      const adminSame = srvMut.adminFishFromSpec(
+        { name: 'アジ', variant: '宇宙', variant2: '宇宙', size: 30 });
+      check('管理者指定で変異2つ（新変異含む）を付けられ同種は拒否',
+        !adminDouble.error && adminDouble.fish.mutations.length === 2
+        && adminDouble.spec.variant === '月光'
+        && adminDouble.spec.variant2 === '紅葉'
+        && Math.abs(adminDouble.fish.mutationMult - 59.4) > 1
+        && adminDouble.fish.mutationMult === 30
+        && !!adminSame.error,
+        JSON.stringify(adminDouble.spec));
+      // エンチャント石: 0.8%・石拾い系で増加（env上書き時は除く）
+      const stoneEnch = (id) => srvMut.ENCHANTS.find((e) => e.id === id);
+      check('エンチャント石は0.8%で石拾い系エンチャントで増える',
+        (process.env.FISHING_STONE_RATE
+          || Math.abs(srvMut.STONE_RATE - 0.008) < 1e-12)
+        && stoneEnch('stone1').effects.stoneMult === 2
+        && stoneEnch('stone2').effects.stoneMult === 3.5
+        && stoneEnch('stone3').effects.stoneMult === 6,
+        `stoneRate=${srvMut.STONE_RATE}`);
+    }
   }
   check('再接続時の釣り状態同期・待機中Shake・取引二重押しガードが配信される',
     page.includes('syncMyState(p.state, true)')
@@ -1070,8 +1241,8 @@ try {
       JSON.stringify({ pending3, walletFinal: walletFinal.data }));
     // ---- ワールド定義のリアルタイム追加（島・魚） ----
     const world0 = await (await fetch(WALLET_BASE + '/api/world')).json();
-    check('ワールド定義配信（10島・必要レベル・魚数）',
-      world0.ok === true && world0.islands.length === 10
+    check('ワールド定義配信（16島・必要レベル・魚数）',
+      world0.ok === true && world0.islands.length === 16
       && world0.islands.find((i) => i.id === 'home').requiredLevel === 1
       && world0.islands.find((i) => i.id === 'yunagi').requiredLevel === 3
       && world0.islands.find((i) => i.id === 'hoshikuzu').requiredLevel === 6
@@ -1084,20 +1255,20 @@ try {
       && world0.islands.find((i) => i.id === 'ryu').requiredLevel === 30
       && world0.islands.find((i) => i.id === 'home').fish.length === 17
       && world0.islands.find((i) => i.id === 'sango').fish.length === 8
-      && world0.islands.every((i) => i.fish.length >= 8 && (i.pondFish || []).length >= 4)
+      && world0.islands.every((i) => i.fish.length >= 7 && (i.pondFish || []).length >= 4)
       && world0.islands.find((i) => i.id === 'yunagi').ox === 130
       && world0.islands.find((i) => i.id === 'kazan').ox === -155
       && !world0.islands.some((i) => i.id === '__deep'),
       JSON.stringify(world0.islands && world0.islands.map((i) => [i.id, i.requiredLevel, i.fish.length])));
     const allFishNames = world0.islands.flatMap(
       (i) => [...i.fish, ...(i.pondFish || [])].map((f) => f.name));
-    check('魚は全139種で名前重複なし',
-      allFishNames.length === 139
+    check('魚は全209種で名前重複なし',
+      allFishNames.length === 209
       && new Set(allFishNames).size === allFishNames.length,
       JSON.stringify({ total: allFishNames.length }));
-    check('カタログ配信（竿13・餌10・船10）と島ごとの品揃え',
-      world0.catalog && world0.catalog.rods.length === 13
-      && world0.catalog.baits.length === 10 && world0.catalog.boats.length === 10
+    check('カタログ配信（竿16・餌13・船12）と島ごとの品揃え',
+      world0.catalog && world0.catalog.rods.length === 16
+      && world0.catalog.baits.length === 13 && world0.catalog.boats.length === 12
       && world0.catalog.rods.some((r) => r.id === 'volcano' && r.price === 15000)
       && world0.catalog.rods.some((r) => r.id === 'ryu' && r.level === 28)
       && world0.catalog.boats.some((b) => b.id === 'ryuboat' && b.speed === 30)
@@ -1123,13 +1294,95 @@ try {
         && b.mutationMaxLevel >= 5 && b.desc.includes('変異の出やすさ')),
       JSON.stringify(world0.catalog.baits));
     check('管理者限定竿はカタログにあるがどの島の品揃えにも入っていない',
-      world0.catalog.rods.some((r) => r.id === 'admin' && r.price === 0 && r.level === 1 && r.luck === 220)
+      world0.catalog.rods.some((r) => r.id === 'admin' && r.price === 0 && r.level === 1 && r.luck === 275)
       && world0.islands.every((i) => !i.shop.rods.includes('admin')),
       JSON.stringify(world0.catalog.rods.map((r) => r.id)));
     check('管理者限定船はカタログにあるがどの島の品揃えにも入っていない',
       world0.catalog.boats.some((b) => b.id === 'adminboat' && b.price === 0 && b.level === 1 && b.speed === 36)
       && world0.islands.every((i) => !i.shop.boats.includes('adminboat')),
       JSON.stringify(world0.catalog.boats.map((b) => b.id)));
+    {
+      const newIds = ['shonyu', 'sakyu', 'momiji', 'kyokko', 'iseki', 'tenku'];
+      const newIslands = newIds.map((id) => world0.islands.find((i) => i.id === id));
+      const variantEv = 1.41976; // 二重変異込み実効期待倍率（サーバー定義から算出済み）
+      const poolEv = (pool) => pool.reduce(
+        (a, f) => a + f.weight * f.value * (f.maxCm > f.minCm ? 1.15 : 0.7), 0)
+        / pool.reduce((a, f) => a + f.weight, 0) * variantEv;
+      const seaEvs = newIslands.map((i) => poolEv(i.fish));
+      const ryuEv = poolEv(world0.islands.find((i) => i.id === 'ryu').fish);
+      check('新6島の定義（必要レベル・魚数・池の呼び名・解放条件・商人）',
+        newIslands.every((i) => i && i.merchant && i.unlock && i.unlock.length >= 3
+          && i.unlock.some((c) => c.type === 'level')
+          && i.unlock.some((c) => c.type !== 'level')
+          && i.pondFish.length === 4
+          && i.fish.some((f) => f.rarity === 'シークレット')
+          && i.pondFish.some((f) => f.rarity === 'シークレット'))
+        && newIslands.map((i) => i.requiredLevel).join() === '32,34,36,38,41,44'
+        && newIslands.map((i) => i.fish.length).join() === '7,7,8,8,8,8'
+        && newIslands.map((i) => i.pondLabel).join()
+          === '地下湖,オアシス,紅葉池,氷河湖,遺跡の泉,雲の池'
+        && world0.islands.slice(0, 10).every((i) => !i.unlock)
+        && world0.npcs.filter((n) => newIds.includes(n.islandId)).length === 6,
+        JSON.stringify(newIslands.map((i) => i && [i.id, i.requiredLevel, i.fish.length])));
+      check('新島の期待値は竜島の先で段階的に上がり最終島は約2,500まで',
+        ryuEv > 1100 && ryuEv < 1350
+        && seaEvs[0] > ryuEv
+        && seaEvs.every((ev, i) => i === 0 || ev > seaEvs[i - 1])
+        && seaEvs[5] > 2300 && seaEvs[5] < 2600
+        && newIslands.every((i) => poolEv(i.pondFish) < poolEv(i.fish)),
+        JSON.stringify({ ryuEv: Math.round(ryuEv), seaEvs: seaEvs.map(Math.round) }));
+      const { createRequire } = await import('node:module');
+      const req = createRequire(import.meta.url);
+      const srv = req(path.join(root, 'server.js'));
+      const overlap = [];
+      for (let a = 0; a < srv.ISLANDS.length; a++) {
+        for (let b = a + 1; b < srv.ISLANDS.length; b++) {
+          const A = srv.ISLANDS[a], B = srv.ISLANDS[b];
+          if (Math.abs(A.ox - B.ox) < 74 && Math.abs(A.oz - B.oz) < 55) {
+            overlap.push(A.id + '/' + B.id);
+          }
+        }
+      }
+      check('新島の配置（既存島と重ならず船着き場が海・深海ブイと干渉しない）',
+        overlap.length === 0
+        && srv.ISLANDS.every((i) => srv.isSea(i.ox + 19.5, i.oz - 2.5))
+        && newIslands.every((i) => Math.hypot(i.ox - 170, i.oz - 190) > 90),
+        JSON.stringify(overlap));
+      const shonyu = srv.ISLANDS.find((i) => i.id === 'shonyu');
+      const lockedProg = srv.islandUnlockProgress(shonyu, {
+        level: 50, questClaimed: 0,
+        stats: { totalCatches: 0, mutantCatches: 0, species: {}, islandCatches: {} },
+      });
+      const openProg = srv.islandUnlockProgress(shonyu, {
+        level: 30, questClaimed: 5,
+        stats: { totalCatches: 300, mutantCatches: 0, species: {}, islandCatches: {} },
+      });
+      const iseki = srv.ISLANDS.find((i) => i.id === 'iseki');
+      const ryuSpecies = {};
+      const ryuIsl = srv.ISLANDS.find((i) => i.id === 'ryu');
+      for (const f of ryuIsl.fish.concat(ryuIsl.pondFish).slice(0, 10)) {
+        ryuSpecies[f.name] = 1;
+      }
+      const isekiProg = srv.islandUnlockProgress(iseki, {
+        level: 38, questClaimed: 30,
+        stats: { totalCatches: 0, mutantCatches: 0, species: ryuSpecies, islandCatches: {} },
+      });
+      check('解放判定（レベルだけでは開かず、サーバー記録の条件が揃うと開く）',
+        lockedProg.unlocked === false
+        && lockedProg.conditions[0].done === true
+        && lockedProg.conditions[1].done === false
+        && openProg.unlocked === true
+        && isekiProg.unlocked === true
+        && srv.islandUnlockProgress(srv.ISLANDS[0], {}).unlocked === true,
+        JSON.stringify({ lockedProg, isekiProg }));
+      check('新商品カタログ（上位の竿・餌・船）と販売島',
+        world0.catalog.rods.some((r) => r.id === 'tenku' && r.price === 180000 && r.level === 42)
+        && world0.catalog.baits.some((b) => b.id === 'tenkubait' && b.mutationMaxLevel === 44)
+        && world0.catalog.boats.some((b) => b.id === 'tenkuboat' && b.speed === 34.5)
+        && newIslands[0].shop.rods.includes('shonyu')
+        && newIslands[5].shop.rods.includes('tenku')
+        && newIslands[5].shop.boats.includes('tenkuboat'));
+    }
     const subW = subscribe(wp, WALLET_BASE);
     await subW.waitFor((e) => e.event === 'snapshot');
     // 権限なし（一般セッションのみ・秘密なし）は追加拒否
@@ -1249,7 +1502,7 @@ try {
     const worldFinal = await (await fetch(WALLET_BASE + '/api/world')).json();
     check('追加魚・追加島の削除がSSE配信され定義から消える',
       delFish.status === 200 && delIsland.status === 200 && !!worldDelEv
-      && worldFinal.islands.length === 10
+      && worldFinal.islands.length === 16
       && !worldFinal.islands.find((i) => i.id === 'home')
         .fish.some((f) => f.name === 'テスト魚2'),
       JSON.stringify({ delFish: delFish.status, delIsland: delIsland.status }));
@@ -1276,13 +1529,13 @@ try {
       adminStateRes.status === 200 && adminState.ok === true
       && adminState.me && adminState.me.id === '1113729501692698644'
       && adminState.builtinIds.includes('home')
-      && adminState.islands.length === 10
+      && adminState.islands.length === 16
       && Array.isArray(adminState.customIslands)
       && adminState.catalog.rods.some((r) => r.id === 'volcano')
       && adminState.rarities.includes('シークレット')
       && adminState.fishModels.includes('bear')
       && adminState.defaultPondFish.length >= 1
-      && adminState.limits.maxIslands === 20,
+      && adminState.limits.maxIslands === 26,
       JSON.stringify({ status: adminStateRes.status }));
     // 管理画面と同じ形のペイロードで島を作成→編集→削除できる
     const adminIsleDef = {
@@ -1347,7 +1600,7 @@ try {
       { method: 'DELETE', headers: adminHeaders });
     const worldAdminFinal = await (await fetch(WALLET_BASE + '/api/world')).json();
     check('管理画面で作った島を削除できる',
-      adminDelete.status === 200 && worldAdminFinal.islands.length === 10);
+      adminDelete.status === 200 && worldAdminFinal.islands.length === 16);
     subW.close();
 
     // ---- ゲーム内管理者パネル（魚付与・次回釣果固定・レベル・コイン） ----
@@ -1382,6 +1635,12 @@ try {
       });
       return { status: res.status, data: await res.json().catch(() => null) };
     };
+    // 管理者パネル〜第4段階の間、財布テスト側プレイヤーが無応答掃除
+    // （SSEなし10秒）で消えないようheartbeatを送り続ける
+    // （後続の石譲渡・再入室テストが使うため。第4段階の終わりで止める）
+    const stage4KeepAlive = setInterval(() => {
+      wAct('heartbeat').catch(() => {});
+    }, 3000);
     const grant = await aFetch('/api/admin/panel/grant-fish', {
       method: 'POST',
       body: JSON.stringify({ name: '伝説のクマ魚', variant: '虹色', size: 50, count: 2 }),
@@ -1535,6 +1794,175 @@ try {
     check('剥奪後はオートキャストが再び403になる',
       autoRevoke.status === 200 && autoCastAfterRevoke.status === 403,
       JSON.stringify([autoRevoke.data, autoCastAfterRevoke.status]));
+
+    // ---- 第4段階: 魚影・潮・実績/図鑑報酬・注文・コンボ・熟練度・週間 ----
+    const world4 = await (await fetch(WALLET_BASE + '/api/world')).json();
+    check('worldに潮と全島分の魚影ポイントが入る',
+      world4.tide && ['high', 'ebb', 'low', 'flood'].includes(world4.tide.id)
+      && world4.shadow && world4.shadow.luck === 15
+      && world4.shadow.lure === 10 && world4.shadow.radius === 4.5
+      && world4.shadow.spots.length === 16
+      && world4.shadow.spots.every((s) => ['sea', 'pond'].includes(s.kind)),
+      JSON.stringify({ tide: world4.tide, shadow: world4.shadow && world4.shadow.spots.length }));
+    const page4 = await (await fetch(WALLET_BASE + '/')).text();
+    check('クライアントに魚影・潮・実績・注文・熟練度・週間ランキングUIがある',
+      ['bookrewards', 'renderBookRewards', 'renderOrdersInto',
+        'rodMasteryText', 'buildShadowSpots', 'shadowSpotAt', 'tideAt',
+        '魚影ポイント', '注文掲示板', '週間ランキング', '竿の熟練度']
+        .every((s) => page4.includes(s)));
+    // クライアントの魚影計算がサーバーと一致する（通信なし描画の前提）
+    const candMatch = page4.match(
+      /const SHADOW_CANDIDATES = (\[[\s\S]*?\n\]);/);
+    const fnMatch = page4.match(
+      /function shadowSpotAt\(island, now = Date\.now\(\)\) \{[\s\S]*?\n\}/);
+    let clientSpot = null;
+    if (candMatch && fnMatch) {
+      const makeSpot = new Function(
+        'SHADOW_SLOT_MS', 'SHADOW_RADIUS', 'SHADOW_CANDIDATES',
+        `${fnMatch[0]}; return shadowSpotAt;`);
+      const spotFn = makeSpot(4 * 60 * 1000, 4.5, eval(candMatch[1]));
+      const homeSpot = world4.shadow.spots.find((s) => s.islandId === 'home');
+      clientSpot = spotFn(world4.islands.find((i) => i.id === 'home'),
+        homeSpot.endsAt - 1);
+      check('クライアントとサーバーの魚影位置計算が一致する',
+        clientSpot.x === homeSpot.x && clientSpot.z === homeSpot.z
+        && clientSpot.kind === homeSpot.kind,
+        JSON.stringify({ clientSpot, homeSpot }));
+    } else {
+      check('クライアントとサーバーの魚影位置計算が一致する', false,
+        '関数を抽出できない');
+    }
+    const progressGuest = await fetch(WALLET_BASE + '/api/progress');
+    check('未ログインの進捗取得は401', progressGuest.status === 401);
+    const prog1 = await aFetch('/api/progress?ranking=1');
+    check('進捗APIに報酬・注文3件・熟練度・週間・ランキングが入る',
+      prog1.status === 200 && prog1.data.rewards.length >= 40
+      && prog1.data.orders.length === 3
+      && new Set(prog1.data.orders.map((o) => o.fishName)).size === 3
+      && prog1.data.rodMastery.wood
+      && prog1.data.weekly && prog1.data.ranking
+      && prog1.data.ranking.participants >= 1
+      && prog1.data.ranking.catches.length >= 1,
+      JSON.stringify(prog1.data).slice(0, 300));
+    check('週間・熟練度はオート釣りを数えない（手動2匹・木竿1匹）',
+      prog1.data.weekly.catches === 2
+      && prog1.data.rodMastery.wood.count === 1,
+      JSON.stringify({ weekly: prog1.data.weekly,
+        wood: prog1.data.rodMastery.wood }));
+    const claimLocked = await aFetch('/api/progress/claim', {
+      method: 'POST', body: JSON.stringify({ rewardId: 'ach:totalCatches:3000' }),
+    });
+    const claimUnknown = await aFetch('/api/progress/claim', {
+      method: 'POST', body: JSON.stringify({ rewardId: 'ach:nope:1' }),
+    });
+    check('未達成報酬は409・存在しない報酬は404',
+      claimLocked.status === 409 && claimUnknown.status === 404,
+      JSON.stringify([claimLocked.status, claimUnknown.status]));
+    // コンボ: 手動で3連続（オートでリセット済みなので1→2→3）
+    const comboFish = [];
+    let comboCast = null;
+    for (let i = 0; i < 3; i++) {
+      await aFetch('/api/admin/panel/next-fish', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'アジ', variant: 'なし', size: 25 }),
+      });
+      comboCast = await aAct('cast', { rodId: 'wood', baitId: null, power: 50 });
+      await sleep((comboCast.data.biteInMs || 0) + 60);
+      const hook4 = await aAct('hook');
+      await sleep((hook4.data.minReelMs || 0) + 120);
+      const reel4 = await aAct('reel_result', { success: true });
+      comboFish.push(reel4.data.fish);
+    }
+    check('キャスト応答に潮・魚影・熟練度が入る',
+      comboCast.data.ok === true
+      && ['high', 'ebb', 'low', 'flood', null].includes(comboCast.data.tide)
+      && typeof comboCast.data.shadow === 'boolean'
+      && comboCast.data.mastery && comboCast.data.mastery.level === 0,
+      JSON.stringify(comboCast.data));
+    check('手動連続釣りでコンボが増え3連続からXPボーナスが付く',
+      comboFish.map((f) => f && f.combo).join(',') === '1,2,3'
+      && comboFish[2].comboXpBonus > 0
+      && comboFish[2].mastery && comboFish[2].mastery.count === 4,
+      JSON.stringify(comboFish));
+    const prog2 = await aFetch('/api/progress?ranking=1');
+    check('釣果後に週間匹数・竿熟練度カウント・ランキングへ反映される',
+      prog2.data.weekly.catches === 5
+      && prog2.data.rodMastery.wood.count === 4
+      && prog2.data.ranking.catches.some(
+        (e) => e.name === '管理者' && e.catches === 5),
+      JSON.stringify({ weekly: prog2.data.weekly,
+        ranking: prog2.data.ranking.catches }));
+    // 実績報酬の受取と二重受取防止（変異魚1匹は達成済み）
+    const mutantAch = prog2.data.rewards.find((r) => r.id === 'ach:mutantCatches:1');
+    const claim1 = await aFetch('/api/progress/claim', {
+      method: 'POST', body: JSON.stringify({ rewardId: 'ach:mutantCatches:1' }),
+    });
+    const claim2 = await aFetch('/api/progress/claim', {
+      method: 'POST', body: JSON.stringify({ rewardId: 'ach:mutantCatches:1' }),
+    });
+    const walletAfterClaim = await aFetch('/api/wallet');
+    check('達成済み実績報酬を受け取れ、二重受取では残高が増えない',
+      mutantAch && mutantAch.done === true && mutantAch.claimed === false
+      && claim1.status === 200 && claim1.data.rewardCoins === mutantAch.coins
+      && claim2.status === 200 && claim2.data.duplicate === true
+      && walletAfterClaim.data.balance === claim1.data.balance,
+      JSON.stringify([mutantAch, claim1.data && claim1.data.rewardCoins,
+        claim2.status]));
+    // 注文掲示板: バッグを空にしてから納品を検証
+    await aFetch('/api/wallet/sell', {
+      method: 'POST',
+      body: JSON.stringify({ all: true, txId: 'test-stage4-sell-all' }),
+    });
+    const prog3 = await aFetch('/api/progress');
+    const order0 = prog3.data.orders[0];
+    const order1 = prog3.data.orders[1];
+    const deliverNoFish = await aFetch('/api/orders/deliver', {
+      method: 'POST', body: JSON.stringify({ orderId: order0.id }),
+    });
+    check('対象魚を持っていない注文納品は409',
+      deliverNoFish.status === 409, JSON.stringify(deliverNoFish.data));
+    const grantOrder = await aFetch('/api/admin/panel/grant-fish', {
+      method: 'POST',
+      body: JSON.stringify({ name: order0.fishName, variant: 'なし', count: 1 }),
+    });
+    const orderFish = grantOrder.data.granted[0];
+    const deliver1 = await aFetch('/api/orders/deliver', {
+      method: 'POST', body: JSON.stringify({ orderId: order0.id }),
+    });
+    const deliver2 = await aFetch('/api/orders/deliver', {
+      method: 'POST', body: JSON.stringify({ orderId: order0.id }),
+    });
+    const walletAfterOrder = await aFetch('/api/wallet');
+    check('注文納品で売却額以上の報酬が入り魚が消え、二重納品は不可',
+      deliver1.status === 200
+      && deliver1.data.rewardCoins >= orderFish.price
+      && deliver1.data.rewardCoins
+        <= Math.max(orderFish.price, Math.round(order0.value * 2.2) + 200)
+      && !deliver1.data.bag.some((f) => f.id === orderFish.bagId)
+      && deliver2.status === 200 && deliver2.data.duplicate === true
+      && walletAfterOrder.data.balance === deliver1.data.balance,
+      JSON.stringify([order0, orderFish, deliver1.data
+        && deliver1.data.rewardCoins, deliver2.status]));
+    // 保存ロック中の対象魚だけでは納品できない
+    const grantOrder1 = await aFetch('/api/admin/panel/grant-fish', {
+      method: 'POST',
+      body: JSON.stringify({ name: order1.fishName, variant: 'なし', count: 1 }),
+    });
+    const lockedOrderFish = grantOrder1.data.granted[0];
+    await aFetch('/api/wallet/lock', {
+      method: 'POST',
+      body: JSON.stringify({ fishId: lockedOrderFish.bagId, locked: true }),
+    });
+    const deliverLocked = await aFetch('/api/orders/deliver', {
+      method: 'POST', body: JSON.stringify({ orderId: order1.id }),
+    });
+    check('保存中の対象魚だけでは注文納品できない',
+      deliverLocked.status === 409, JSON.stringify(deliverLocked.data));
+    await aFetch('/api/wallet/sell', {
+      method: 'POST',
+      body: JSON.stringify({ all: true, txId: 'test-stage4-cleanup' }),
+    });
+    clearInterval(stage4KeepAlive);
 
     // ---- エンチャント石の手持ち・譲渡 ----
     const saveStones = (fetchFn, stones) => fetchFn('/api/save', {
@@ -1785,6 +2213,85 @@ try {
       && buyLavaBait.status === 200 && buyLavaBait.data.spent === 275
       && buyLavaJet.status === 200 && buyLavaJet.data.spent === 12000,
       JSON.stringify([buyVolcano.data, buyLavaBait.data, buyLavaJet.data]));
+    // ---- 島解放（サーバー記録判定・上陸制限・釣果統計） ----
+    const unlockNoAuth = await fetch(WALLET_BASE + '/api/islands/unlock');
+    check('未ログインの解放状態取得は401', unlockNoAuth.status === 401);
+    const unlock1 = await wFetch('/api/islands/unlock');
+    check('解放状態API（新島は未解放・進捗と統計が返る）',
+      unlock1.status === 200 && unlock1.data.ok === true
+      && unlock1.data.islands.shonyu.unlocked === false
+      && unlock1.data.islands.home.unlocked === true
+      && unlock1.data.islands.shonyu.conditions.length === 3
+      && unlock1.data.stats.totalCatches >= 1,
+      JSON.stringify(unlock1.data).slice(0, 400));
+    // セーブ申告（レベル・図鑑・累計）を盛っても解放できない
+    const fakeBook = {};
+    for (const isl of world0.islands) {
+      for (const f of isl.fish.concat(isl.pondFish || [])) fakeBook[f.name] = { n: 99, max: 99 };
+    }
+    await wFetch('/api/save', {
+      method: 'PUT',
+      body: JSON.stringify({ level: 50, xp: 0, count: 99999, book: fakeBook }),
+    });
+    const unlock2 = await wFetch('/api/islands/unlock');
+    check('セーブ申告（Lv50・図鑑全種・累計申告）だけでは解放できない',
+      unlock2.data.islands.shonyu.unlocked === false
+      && unlock2.data.islands.tenku.unlocked === false
+      && unlock2.data.islands.shonyu.conditions
+        .find((c) => c.type === 'level').done === true
+      && unlock2.data.islands.shonyu.conditions
+        .find((c) => c.type === 'quests').done === false,
+      JSON.stringify(unlock2.data.islands.shonyu));
+    const adminUnlock = await aFetch('/api/islands/unlock');
+    check('管理者は全島解放扱い',
+      adminUnlock.data.bypass === true
+      && adminUnlock.data.islands.tenku.unlocked === true,
+      JSON.stringify(adminUnlock.data).slice(0, 200));
+    // 未解放島へ船で近づくことはできるが上陸できない
+    await moveToW(-141.5, 91.5, 0);
+    const sailLocked = await sailRoute(wAct, -300, -215,
+      [{ x: -40, z: 60 }, { x: -40, z: -170 }]);
+    check('未解放島（鍾乳島）は船で近づけても上陸できない',
+      sailLocked.launch.data.ok === true
+      && sailLocked.leave && sailLocked.leave.status === 409
+      && sailLocked.leave.data.lockedIsland === 'shonyu'
+      && String(sailLocked.leave.data.error).includes('クエスト'),
+      JSON.stringify(sailLocked.leave && sailLocked.leave.data));
+    // 戻って釣ると釣果統計が増える（サーバー記録）
+    const catchesBefore = unlock2.data.stats.totalCatches;
+    // 船に乗ったまま戻る（再出船はしない）
+    let boatCur = sailLocked.pos || { x: -280.5, z: -217.5 };
+    for (const pt of [{ x: -40, z: -170 }, { x: 19.5, z: -60 }, { x: 19.5, z: -2.5 }]) {
+      for (let i = 0; i < 60 && Math.hypot(pt.x - boatCur.x, pt.z - boatCur.z) > 0.3; i++) {
+        const dx = pt.x - boatCur.x, dz = pt.z - boatCur.z;
+        const d = Math.hypot(dx, dz);
+        const step = Math.min(11, d);
+        const mv = await wAct('boat_move', {
+          x: boatCur.x + dx / d * step, z: boatCur.z + dz / d * step,
+          rotY: Math.atan2(-dx, -dz), moving: true,
+        });
+        if (mv.data.dropped) { await sleep(60); i--; continue; }
+        boatCur = { x: mv.data.x, z: mv.data.z };
+        await sleep(60);
+      }
+    }
+    await sleep(1100);
+    const leaveBack = await wAct('boat_leave');
+    check('未解放島から戻って既存島へ上陸できる',
+      leaveBack.data.ok === true && leaveBack.data.island === 'home',
+      JSON.stringify(leaveBack.data));
+    if (leaveBack.data.ok) wPos = { x: leaveBack.data.x, z: leaveBack.data.z };
+    const castHome = await wAct('cast', { rodId: 'wood', power: 50 });
+    await sleep((castHome.data.biteInMs || 400) + 60);
+    const hookHome = await wAct('hook');
+    await sleep((hookHome.data.minReelMs || 1500) + 100);
+    const reelHome = await wAct('reel_result', { success: true });
+    const unlock3 = await wFetch('/api/islands/unlock');
+    check('釣り上げがサーバー釣果統計に記録される',
+      reelHome.data.caught === true
+      && unlock3.data.stats.totalCatches === catchesBefore + 1
+      && unlock3.data.stats.dexSpecies >= 1,
+      JSON.stringify({ caught: reelHome.data.caught, stats: unlock3.data.stats }));
     await wAct('leave');
   } finally {
     walletServer.kill();
@@ -2353,11 +2860,11 @@ try {
     island: { id: 'guestisle', name: 'ゲスト島', ox: 0, oz: -160, fish: [{ name: 'ゲスト魚', value: 10, weight: 1, minCm: 5, maxCm: 10, rarity: 'コモン' }] },
   });
   check('ゲスト環境の定義配信＋管理API権限なし403',
-    guestWorld.ok === true && guestWorld.islands.length === 10
+    guestWorld.ok === true && guestWorld.islands.length === 16
     && guestAdmin.status === 403,
     JSON.stringify({ islands: guestWorld.islands && guestWorld.islands.length, guestAdmin: guestAdmin.status }));
   check('snapshotにワールド定義が含まれる',
-    !!(snap.data.world && snap.data.world.islands.length === 10),
+    !!(snap.data.world && snap.data.world.islands.length === 16),
     JSON.stringify(snap.data.world && snap.data.world.islands.map((i) => i.id)));
 
   // ---- 地形（大きい島・高低差・ため池） ----
@@ -2761,12 +3268,12 @@ try {
       && featWorld.abyss.fish.some((f) => f.rarity === 'シークレット'),
       JSON.stringify(featWorld.abyss && featWorld.abyss.buoy));
     // 深海バランス: Lv15・Luck0期待値（サイズ倍率平均1.15／固定サイズ0.7、
-    // 変異期待倍率約1.3954）が雪原〜桜並みの400〜550に収まる
+    // 二重変異込み実効期待倍率約1.4198）が雪原〜桜並みの400〜550に収まる
     const abyssEv = (() => {
       const pool = featWorld.abyss.fish;
       const totalW = pool.reduce((sum, f) => sum + f.weight, 0);
       return pool.reduce((sum, f) => sum + f.weight * f.value
-        * (f.maxCm > f.minCm ? 1.15 : 0.7), 0) / totalW * 1.3954;
+        * (f.maxCm > f.minCm ? 1.15 : 0.7), 0) / totalW * 1.4198;
     })();
     check('深海はLv15・期待値400〜550（島の進行を飛ばさない）',
       featWorld.abyss.island.requiredLevel === 15
@@ -2788,6 +3295,16 @@ try {
       && featPage.includes("id: 'ryubait'")
       && featPage.includes('price: 170') && featPage.includes('mutationMaxLevel: 30')
       && featPage.includes("name: '深海クマ魚', value: 10000"));
+    check('二重変異・新変異・石0.8%のクライアント表示が配信される',
+      featPage.includes('id="adminvariant2"')
+      && featPage.includes('宇宙は15倍')
+      && featPage.includes('変異が2つ')
+      && featPage.includes('合計は最大30倍')
+      && featPage.includes('釣り上げるたび0.8%')
+      && featPage.includes('fishMutations')
+      && featPage.includes('appraiseBlockReason')
+      && ['紅葉', '月光', '極光', '竜鱗', '宇宙'].every(
+        (n) => featPage.includes(`'${n}': { icon:`)));
 
     const legacyBag = Array.from({ length: 40 }, () => (
       { name: 'アジ', price: 320, size: 20 }));
@@ -2978,6 +3495,87 @@ try {
     const giftClaimAgain = await fPost('/api/gifts/claim', ckB,
       { giftId: giftsB.data.gifts[0].id });
     check('贈り物の二重受け取りは不可', giftClaimAgain.status === 404);
+
+    // 二重変異: 付与（合計上限）・鑑定対象外・保存・手持ち・贈り物・売却
+    const grantCap = await fPost('/api/admin/panel/grant-fish', ckA,
+      { name: 'アジ', variant: '宇宙', variant2: '極光', size: 30, count: 1 });
+    const capFishBag = grantCap.data.bag.find(
+      (f) => f.mutations && f.mutations.length === 2);
+    check('二重変異の魚をバッグに入れられ合計30倍で価格が付く',
+      grantCap.status === 200 && !!capFishBag
+      && capFishBag.mutations.map((m) => m.name).join() === '宇宙,極光'
+      && capFishBag.mutation === '宇宙' && capFishBag.mutation2 === '極光'
+      && capFishBag.mutationMult === 30 && capFishBag.price === 960,
+      JSON.stringify(capFishBag));
+    const grantSameMut = await fPost('/api/admin/panel/grant-fish', ckA,
+      { name: 'アジ', variant: '宇宙', variant2: '宇宙', size: 30, count: 1 });
+    check('同じ変異2つの付与は400で拒否される',
+      grantSameMut.status === 400, JSON.stringify(grantSameMut.data));
+    const appraiseCap = await fPost('/api/wallet/appraise', ckA,
+      { fishId: capFishBag.id, txId: 'appraise:cap-1' });
+    check('合計30倍到達の魚は鑑定対象外（409）',
+      appraiseCap.status === 409, JSON.stringify(appraiseCap.data));
+    await fPost('/api/wallet/lock', ckA,
+      { fishId: capFishBag.id, locked: true });
+    const sellAllCap = await fPost('/api/wallet/sell', ckA, { all: true });
+    const bagAfterSellAllCap = (await fFetch('/api/wallet', ckA)).data.bag;
+    check('保存中の二重変異魚は全て売るでも残る',
+      sellAllCap.data.ok === false
+      && bagAfterSellAllCap.length === 1
+      && bagAfterSellAllCap[0].id === capFishBag.id,
+      JSON.stringify(sellAllCap.data).slice(0, 250));
+    await fPost('/api/wallet/lock', ckA,
+      { fishId: capFishBag.id, locked: false });
+    await sleep(450); // hold_fish のレート制限（300ms）回避
+    const holdCap = await featAct('hold_fish', { fishId: capFishBag.id });
+    check('二重変異魚を手に持てて両方の変異が配信される',
+      holdCap.status === 200 && holdCap.data.holding
+      && holdCap.data.holding.mutations.length === 2
+      && holdCap.data.holding.mutation2 === '極光',
+      JSON.stringify(holdCap.data));
+    await featAct('unhold_fish');
+    const giftCapSend = await fPost('/api/gifts/send', ckA, {
+      fishId: capFishBag.id, toId: '5555729501692698645',
+      message: '二重変異だよ',
+    });
+    const giftsCapB = await fFetch('/api/gifts', ckB);
+    const capGift = giftsCapB.data.gifts.find(
+      (g) => g.fish && g.fish.mutations && g.fish.mutations.length === 2);
+    check('二重変異魚を贈り物で送れて受け取り箱にも両変異が残る',
+      giftCapSend.data.ok && !!capGift
+      && capGift.fish.mutations.map((m) => m.name).join() === '宇宙,極光'
+      && capGift.price === 960,
+      JSON.stringify(giftsCapB.data).slice(0, 300));
+    const capClaim = await fPost('/api/gifts/claim', ckB,
+      { giftId: capGift.id });
+    const capClaimed = capClaim.data.bag.find(
+      (f) => f.mutations && f.mutations.length === 2);
+    const capSell = await fPost('/api/wallet/sell', ckB,
+      { fishIds: [capClaimed.id], txId: 'test-cap-sell' });
+    check('受け取った二重変異魚を合計30倍の価格で売れる',
+      capClaim.data.ok && !!capClaimed && capClaimed.price === 960
+      && capSell.data.ok && capSell.data.soldTotal === 960,
+      JSON.stringify([capClaimed, capSell.data]).slice(0, 300));
+    // 二重変異の鑑定: 低い方（良型→泡）だけが上がるか変化なし
+    const grantLowDouble = await fPost('/api/admin/panel/grant-fish', ckA,
+      { name: 'アジ', variant: '発光', variant2: '良型', size: 30, count: 1 });
+    const lowDouble = grantLowDouble.data.bag.find(
+      (f) => f.mutations && f.mutations.length === 2);
+    const appraiseDouble = await fPost('/api/wallet/appraise', ckA,
+      { fishId: lowDouble.id, txId: 'appraise:double-1' });
+    const lowAfter = appraiseDouble.data.bag.find((f) => f.id === lowDouble.id);
+    check('二重変異の鑑定は低い方だけが1段階上がる（または変化なし）',
+      lowDouble.price === 144 && appraiseDouble.data.ok
+      && appraiseDouble.data.fee === 18
+      && ((appraiseDouble.data.changed === false
+        && appraiseDouble.data.toMutations.join() === '発光,良型'
+        && lowAfter.price === 144)
+        || (appraiseDouble.data.changed === true
+          && appraiseDouble.data.toMutations.join() === '発光,泡'
+          && lowAfter.price === 192))
+      && lowAfter.appraised === 1,
+      JSON.stringify([lowDouble, appraiseDouble.data]).slice(0, 350));
+    await fPost('/api/wallet/sell', ckA, { all: true });
 
     // 深海: 船でブイへ→潜る→深海魚を釣る→浮上
     const diveNoBoat = await featAct('dive_abyss');
