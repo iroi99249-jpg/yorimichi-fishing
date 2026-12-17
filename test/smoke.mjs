@@ -2774,6 +2774,65 @@ try {
     }
   }
 
+  // ---- 解放島（天空島）のショップ購入がデッドロックしないこと ----
+  // walletBuy は財布ロック保持中に解放判定を呼ぶ。解放判定が同じ
+  // ユーザーの財布ロックを再取得すると自己デッドロックで購入が
+  // 永久に返らず、画面は「処理中だよ」のまま固まる（回帰防止）。
+  {
+    const { createRequire } = await import('node:module');
+    const req = createRequire(import.meta.url);
+    const srvBuy = req(path.join(root, 'server.js'));
+    const envKeys = ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET',
+      'TURSO_DATABASE_URL', 'TURSO_AUTH_TOKEN', 'FISHING_WALLET_STORE'];
+    const savedEnv = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
+    Object.assign(process.env, {
+      DISCORD_CLIENT_ID: '123456789012345678',
+      DISCORD_CLIENT_SECRET: 'test-client-secret',
+      TURSO_DATABASE_URL: 'https://example.invalid',
+      TURSO_AUTH_TOKEN: 'test-turso-token',
+      FISHING_WALLET_STORE: 'memory',
+    });
+    try {
+      const species = {};
+      for (const f of srvBuy.FISH.slice(0, 110)) species[f.name] = 1;
+      const seedUser = async (id, balance) => {
+        await srvBuy.memoryStore.syncConfirm(
+          [{ id, name: '天空購入テスト', balance }], []);
+        await srvBuy.statsStore(srvBuy.authConfig()).put(id, {
+          ...srvBuy.emptyCatchStats(),
+          totalCatches: 1200, mutantCatches: 120, species,
+        });
+        return { id, name: '天空購入テスト' };
+      };
+      const withTimeout = (p, ms) => Promise.race([
+        p, sleep(ms).then(() => ({ status: 0, data: { error: 'timeout' } })),
+      ]);
+      const richUser = await seedUser('9993729501692698601', 200000);
+      const buyTenku = await withTimeout(srvBuy.walletBuy(
+        srvBuy.memoryStore, richUser,
+        { kind: 'rod', itemId: 'tenku', txId: 'buy:tenku1' },
+        { islandId: 'tenku', level: 42, userId: richUser.id }), 5000);
+      check('天空島解放済み・Lv42・残高ありで天空の竿を買える（固まらない）',
+        buyTenku.status === 200 && buyTenku.data.spent === 180000
+        && buyTenku.data.balance === 20000,
+        JSON.stringify(buyTenku.data));
+      const poorUser = await seedUser('9993729501692698602', 1000);
+      const buyTenkuShort = await withTimeout(srvBuy.walletBuy(
+        srvBuy.memoryStore, poorUser,
+        { kind: 'rod', itemId: 'tenku', txId: 'buy:tenku-short' },
+        { islandId: 'tenku', level: 42, userId: poorUser.id }), 5000);
+      check('天空の竿は残高不足なら理由付きで返り固まらない',
+        buyTenkuShort.status === 400
+        && String(buyTenkuShort.data.error).includes('コインが足りない'),
+        JSON.stringify(buyTenkuShort.data));
+    } finally {
+      for (const k of envKeys) {
+        if (savedEnv[k] === undefined) delete process.env[k];
+        else process.env[k] = savedEnv[k];
+      }
+    }
+  }
+
   // 2人入室
   const a = (await post('/api/join', { name: 'テストA', rodId: 'carbon', level: 4 })).data;
   const b = (await post('/api/join', { name: 'テストB<script>' })).data;

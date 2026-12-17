@@ -2724,17 +2724,32 @@ async function withTradeBusy(fn) {
 }
 async function walletTrade(pathname, body) {
   return withTradeBusy(async () => {
-    const res = await fetch(pathname, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok || !data || !data.ok) {
-      throw new Error((data && data.error) || '取引に失敗しました');
+    // タイムアウトなしだと応答が返らないときに tradeBusy が永久に
+    // 解除されず、以降の取引が全部「処理中だよ」になってしまう。
+    // 通信失敗時は、取引IDがある取引だけ同じIDで1回再送する
+    // （サーバー側で冪等なので二重に買う／売ることはない）。
+    const attempts = body && body.txId ? 2 : 1;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      let res;
+      try {
+        res = await fetchWithTimeout(pathname, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }, 25000);
+      } catch (_) {
+        if (attempt + 1 < attempts) continue;
+        throw new Error('通信が不安定で取引結果を確認できなかったよ。少し待って残高を確認してからもう一度試してね');
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok) {
+        // サーバー側の拒否（残高不足・未解放等）は理由を表示して終わる
+        throw new Error((data && data.error) || '取引に失敗しました');
+      }
+      applyWallet(data);
+      return data;
     }
-    applyWallet(data);
-    return data;
+    throw new Error('取引に失敗しました');
   });
 }
 setInterval(() => { if (account.user) refreshWallet(); }, 20000);

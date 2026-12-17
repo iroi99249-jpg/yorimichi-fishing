@@ -1754,7 +1754,11 @@ function drawFish(luck = 0, islandId = 'home', waterKind = 'sea', opts = {}) {
   // 島（上位島）では最も安い魚だけに絞る（放置で高額魚を稼げない）。
   if (Number.isFinite(opts.maxTier)) {
     const capped = pool.filter((f) => (RARITY_TIER[f.rarity] ?? 0) <= opts.maxTier);
-    if (capped.length) pool = capped;
+    // 竜島のようにレア以下の魚がいない島では、よりみち島の小魚プールへ
+    // フォールバックする（巨大魚イベントの小魚がエピック以上にならない）
+    pool = capped.length ? capped
+      : BUILTIN_ISLANDS[0].fish
+        .filter((f) => (RARITY_TIER[f.rarity] ?? 0) <= opts.maxTier);
   }
   const autoFish = opts.auto === true && Math.random() >= 0.01;
   if (autoFish) {
@@ -3602,7 +3606,11 @@ async function walletBuy(store, user, body, ctx) {
     // 未解放島のショップは使えない（上陸できていても購入不可）。
     // 判定取得に失敗したら未解放扱いにせず「確認中」で拒否する
     if (here.unlock && ctx && ctx.userId) {
-      const state = await getUnlockState(ctx.userId, ctx.level).catch(() => null);
+      // walletBuy は withWalletLock 保持中。getUnlockState が同じ
+      // ユーザーの財布ロックを再取得すると自己デッドロックで購入が
+      // 永久に返らなくなるため、保持中であることを伝える
+      const state = await getUnlockState(ctx.userId, ctx.level,
+        { walletLockHeld: true }).catch(() => null);
       const entry = state && state.islands[here.id];
       if (!entry || !entry.unlocked) {
         return {
@@ -4696,7 +4704,11 @@ function unlockSummaryText(island, progress) {
 // DB取得に失敗したら例外を投げる。空統計・0回として判定すると
 // 解放済みの人が未解放扱いになるため、呼び出し側で前回状態の維持
 // または「判定保留」として扱うこと。
-async function getUnlockState(uid, level) {
+// opts.walletLockHeld: 呼び出し側が既に同一ユーザーの withWalletLock を
+// 保持している場合に true。統計取得でロックを再取得すると自己
+// デッドロックになるため、その場合はロックなしで直接読む
+// （保持中のロックが排他を担保している）。
+async function getUnlockState(uid, level, opts = {}) {
   // テスト用: 解放状態の取得が遅い状況を再現する
   const delayMs = Math.max(0, Math.min(30000,
     Number(process.env.FISHING_UNLOCK_DELAY_MS) || 0));
@@ -4721,7 +4733,9 @@ async function getUnlockState(uid, level) {
   // クエスト達成数と釣果統計は独立なので並列に読む
   const [questClaimed, stats] = await Promise.all([
     fs2 && fs2.countClaimedQuests ? fs2.countClaimedQuests(uid) : 0,
-    withWalletLock(uid, () => ensureCatchStatsLocked(cfg, uid)),
+    opts.walletLockHeld
+      ? ensureCatchStatsLocked(cfg, uid)
+      : withWalletLock(uid, () => ensureCatchStatsLocked(cfg, uid)),
   ]);
   const ctx = { level: validLevel(level), stats, questClaimed };
   for (const isl of ISLANDS) islands[isl.id] = islandUnlockProgress(isl, ctx);
@@ -8052,6 +8066,7 @@ module.exports = {
   islandUnlockProgress, unlockConditionLabel, unlockSummaryText,
   portalPoint, portalArrivalPoint, isPortalIsland, hasPortal, PORTAL_LOCAL,
   getUnlockState, refreshPlayerUnlocks, ensureIslandUnlocked, islandLockedData,
+  statsStore,
   emptyCatchStats, sanitizeCatchStats, MAX_ISLANDS,
   inAbyssZone, generateQuest, appraiseFee,
   APPRAISE_FROM_NONE, APPRAISE_MAX, APPRAISE_UP_RATE,
