@@ -51,6 +51,22 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     font-size: 12px; font-weight: 900; color: #fff;
     text-shadow: 0 1px 4px rgba(0,0,0,.85); white-space: nowrap;
   }
+  #gianthud {
+    align-self: center; margin-top: 3px; display: none; pointer-events: none;
+    max-width: 100%; box-sizing: border-box; text-align: center;
+    background: rgba(8,32,48,.78); border: 1px solid rgba(85,214,245,.65);
+    border-radius: 999px; padding: 3px 12px;
+    font-size: 13px; font-weight: 900; color: #dff6ff; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+    text-shadow: 0 1px 3px rgba(0,0,0,.8);
+  }
+  #gianthud.show { display: block; }
+  #gianthud.urgent { border-color: rgba(255,209,102,.9); color: #ffe9a8; }
+  #compassgiant {
+    position: absolute; top: 0; transform: translateX(-50%); display: none;
+    font-size: 16px; line-height: 18px; z-index: 2;
+    text-shadow: 0 1px 4px rgba(0,0,0,.9), 0 0 8px rgba(85,214,245,.9);
+  }
   #questtracker { margin-top: 6px; display: none; }
   #questtracker.show { display: block; }
   #questtracker .qline {
@@ -1048,8 +1064,9 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     <span class="title">🎣 よりみち釣り桟橋</span>
   </div>
   <div id="topcenter">
-    <div id="compass" aria-hidden="true"><div id="compassstrip"></div><div id="compassislands"></div><div id="compassmarker">▼</div></div>
+    <div id="compass" aria-hidden="true"><div id="compassstrip"></div><div id="compassislands"></div><div id="compassgiant">🐋</div><div id="compassmarker">▼</div></div>
     <div id="daytime" aria-hidden="true"></div>
+    <div id="gianthud" aria-hidden="true"></div>
   </div>
   <div id="topright">
     <span class="chip" id="peoplechip">👥 0人</span>
@@ -1289,6 +1306,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     <p>桟橋と後ろの大きな島（丘やため池があるよ）を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りは水がある場所ならどこでもできるよ（海でも南西のため池でも。池では淡水魚が釣れる）。急な斜面は登れないけど、滑り降りたり斜面沿いに歩いたりはできるよ。池の中には入れない。ハマって動けなくなったら、右上の⚙設定から「広場に戻る」で今いる島の広場へ戻れるよ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。左の「目標」は<b>－ボタン</b>で隠せて、バッグ匹数（n/40）だけの表示になるよ（タップで戻る）。目標の下には短期目標（あと○コインで次の竿・この島の図鑑・連続○匹など）が1行出るよ。図鑑に初めて載る魚は釣果カードに<b>NEW</b>、サイズの自己ベスト更新は<b>自己ベスト！</b>と表示されるよ。</p>
     <p><b>天候</b>：晴れ・曇り・雨・嵐・霧が3分ごとに切り替わるよ（全員同じ）。雨はLuck+15、嵐はLuck+35、霧はLure+15。コンパスの下に表示されるよ。<b>依頼（クエスト）</b>：商人のお店の「📜 依頼」タブや、島の住人から依頼を受けられる（同時に3つまで）。達成したら商人か住人に報告してコイン＋XPをもらおう。<b>鑑定</b>：バッグの魚を鑑定料（価格の12%・最低10コイン）で鑑定すると、確率で変異が付いたり1段階上がったりするよ（1匹につき3回まで。2つ持ちの魚は低い方の変異が上がるよ。鑑定では2つ目は付かない）。<b>保存</b>：バッグの魚に🔒を付けると「全て売る」でも売られず、鑑定・送る・手に持つもできなくなる（誤操作防止）。<b>贈り物</b>：バッグの魚をDiscord名で検索して、オフラインの人にも手紙付きで送れるよ。届いた贈り物はバッグの「🎁 受け取り箱」から受け取ってね。<b>深海</b>：南東の沖にある潜水ブイ（コンパスの🌊）に船で近づくと深海へ潜れるよ（Lv15〜）。足場の縁から投げると深海魚が釣れる。浮上ボタンでブイに戻れるよ。<b>住人</b>：各島に住人がいて、話しかけるとヒントや依頼をくれるよ。</p>
     <p><b>魚影ポイント</b>：各島の水面に魚影と波紋の輪が1か所出るよ（4分ごとに移動。海にもため池にも出る）。ウキが輪の中に入るとLuck+15・Lure+10。<b>潮</b>：満潮・下げ潮・干潮・上げ潮が3分ごとに切り替わる（コンパスの下に表示。海だけに効いて、満潮はLuck+10、下げ潮はLure+10、上げ潮は両方+5、干潮は通常通り）。<b>コンボ</b>：逃がさず連続で釣るとXPが少し増えるよ（3連続+5%〜20連続以上+20%。逃げられるとリセット）。<b>竿の熟練度</b>：同じ竿で釣るほど熟練度が上がり、Luck・Lure・粘りが少しずつ増える（バッグの竿タブで確認。ログイン中のみ）。<b>実績・図鑑報酬</b>：図鑑画面の上に実績バッジと図鑑コンプリート報酬が出るよ。達成したら受け取ってね（自分で釣った記録で判定）。<b>週間ランキング</b>：図鑑画面で今週の匹数・最大サイズ・釣果額の上位が見られる（月曜リセット）。<b>注文掲示板</b>：商人の「📜 依頼」タブの下に今日の注文3件が出るよ。対象魚を納品すると売却額の1.35倍（上限あり）＋XPがもらえる（各注文1日1回まで）。魚影・潮・コンボ・熟練度のボーナスはオート釣りでは付かないよ。</p>
+    <p><b>🐋 巨大魚イベント</b>：ときどき海の沖に巨大魚が現れるよ（アナウンスとコンパスの🐋、🗺️マップで場所が分かる）。<b>10分間</b>だけ船で近づいて、魚影の近くで船の上から投げられるよ。ほとんどは小魚が釣れて、たまに巨大魚がかかる。巨大魚はリールが重くて逃げられやすいけど、釣り上げれば高く売れるトロフィー魚だよ。釣れるのは<b>1人だけ</b>で、誰かが釣るか10分経つと消えるよ。オート釣りでは巨大魚は釣れないよ。</p>
     <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。BGMと効果音の音量は右上の⚙から調整でき、島ごとにBGMの雰囲気が変わるよ。右上の🔊は全体ミュート。</p>
     <button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>
     <button class="bigbtn closebtn" data-close="helpoverlay">閉じる</button>
@@ -1451,6 +1469,12 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
       <label for="admintpplayer">人へTP</label>
       <select class="admininput" id="admintpplayer" aria-label="TP先のプレイヤー"></select>
       <button class="shopbtn" id="admintpplayerbtn">TPする</button>
+    </div>
+    <div class="sectiontitle">🐋 巨大魚イベント<span class="note">海のどこかに巨大魚が現れて10分間だけ船の上から釣れる（1人だけ）。自動でも2〜4時間に1回くらい起こる</span></div>
+    <div class="adminrow">
+      <span class="adminnote" id="admingiantnow">開催中：なし</span>
+      <button class="shopbtn" id="admingiantstartbtn">🐋 発生させる</button>
+      <button class="shopbtn" id="admingiantendbtn">終了させる</button>
     </div>
     <div class="sectiontitle">🤖 オート釣り付与<span class="note">付与した人だけオート釣りが使える。レア以上の魚はほぼ出ず、バッグ満杯で止まる。剥奪すると実行中でも止まる</span></div>
     <div class="adminrow">
@@ -6168,6 +6192,149 @@ let myHolding = null; // 手に持っているもの {fish}（バッグの魚へ
 // オート釣り（運営付与制。付与状態の正本はサーバー）
 let autoGranted = false;
 let autoFishing = false;
+// 巨大魚イベント（正本はサーバー。SSE/snapshot/joinで受け取る）
+let giantEvent = null; // {id,x,z,radius,startedAt,endsAt,nearestIsland}
+let giantGroup = null;
+let giantAnim = null; // {body,tail,fin,ring,label,phase,lastRippleAt,lastSplashAt}
+function giantDist() {
+  if (!giantEvent) return Infinity;
+  return Math.hypot(myPos.x - giantEvent.x, myPos.z - giantEvent.z);
+}
+function inGiantZone() {
+  return !!(giantEvent && onBoat() && giantDist() <= (giantEvent.radius || 20));
+}
+function giantRemainMs() {
+  return giantEvent ? Math.max(0, giantEvent.endsAt - Date.now()) : 0;
+}
+function fmtRemain(ms) {
+  const sec = Math.ceil(ms / 1000);
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
+function syncGiantHud() {
+  const hud = $('gianthud');
+  if (!hud) return;
+  if (!giantEvent) {
+    hud.className = '';
+    hud.textContent = '';
+    return;
+  }
+  const remain = giantRemainMs();
+  const dist = Math.round(giantDist());
+  hud.className = 'show' + (remain <= 60000 ? ' urgent' : '');
+  hud.textContent = remain > 0
+    ? `🐋 巨大魚 あと${fmtRemain(remain)}・${dist}m`
+    : '🐋 巨大魚 決着待ち…';
+}
+function buildGiantVisual() {
+  removeGiantVisual();
+  if (!giantEvent || typeof scene === 'undefined' || !scene) return;
+  const g = new THREE.Group();
+  g.position.set(giantEvent.x, 0, giantEvent.z);
+  const bodyMat = new THREE.MeshBasicMaterial({
+    color: 0x0d2f45, transparent: true, opacity: 0.82,
+  });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14), bodyMat);
+  body.scale.set(3.2, 0.55, 7.5); // 長さ約15mの巨大な魚影
+  body.position.y = 0.02;
+  g.add(body);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4.6, 4), bodyMat);
+  tail.scale.set(1, 0.16, 1);
+  tail.rotation.set(Math.PI / 2, 0, Math.PI / 4);
+  tail.position.set(0, 0.05, 9.2);
+  g.add(tail);
+  const fin = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.6, 4),
+    new THREE.MeshBasicMaterial({ color: 0x174a68, transparent: true, opacity: 0.95 }));
+  fin.scale.set(0.22, 1, 1);
+  fin.rotation.x = -0.35;
+  fin.position.set(0, 1.0, -0.6);
+  g.add(fin);
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry((giantEvent.radius || 20) - 0.35, giantEvent.radius || 20, 56),
+    new THREE.MeshBasicMaterial({
+      color: 0x55d6f5, transparent: true, opacity: 0.4,
+      side: THREE.DoubleSide, depthWrite: false,
+    }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.14;
+  g.add(ring);
+  const label = textSprite('🐋 巨大魚', { size: 52, worldH: 1.7, bg: 'rgba(8,32,48,0.72)' });
+  label.position.set(0, 4.2, 0);
+  g.add(label);
+  scene.add(g);
+  giantGroup = g;
+  giantAnim = {
+    body, tail, fin, ring, label,
+    phase: Math.random() * Math.PI * 2,
+    lastRippleAt: 0, lastSplashAt: 0,
+  };
+}
+function removeGiantVisual() {
+  if (giantGroup) {
+    scene.remove(giantGroup);
+    giantGroup.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) {
+        if (o.material.map) o.material.map.dispose();
+        o.material.dispose();
+      }
+    });
+    giantGroup = null;
+  }
+  giantAnim = null;
+}
+function setGiantEvent(ev, announceText) {
+  const prevId = giantEvent && giantEvent.id;
+  giantEvent = ev || null;
+  if (!giantEvent) {
+    removeGiantVisual();
+  } else if (prevId !== giantEvent.id || !giantGroup) {
+    buildGiantVisual();
+  }
+  syncGiantHud();
+  syncAdminGiantText();
+  updateActionBtn();
+  if (announceText) {
+    addFeed(announceText, '#55D6F5');
+    setHint(announceText);
+    try { sfx.levelup(); } catch (_) {}
+  }
+}
+function syncAdminGiantText() {
+  const el = document.getElementById('admingiantnow');
+  if (!el) return;
+  el.textContent = giantEvent
+    ? `開催中：${giantEvent.nearestIsland || '沖'}（あと${fmtRemain(giantRemainMs())}）`
+    : '開催中：なし';
+}
+function updateGiantVisual(nowMs, dt) {
+  if (!giantEvent || !giantGroup || !giantAnim) return;
+  const t = nowMs / 1000 + giantAnim.phase;
+  // ゆっくり円を描いて泳ぐ魚影＋尾びれ・背びれのうねり
+  const swimR = 5.5;
+  const cx = Math.cos(t * 0.16) * swimR;
+  const cz = Math.sin(t * 0.16) * swimR;
+  giantAnim.body.position.set(cx, 0.02 + Math.sin(t * 1.4) * 0.08, cz);
+  giantAnim.body.rotation.y = -t * 0.16;
+  giantAnim.tail.position.set(
+    cx + Math.sin(t * 0.16) * 9.2, 0.05, cz - Math.cos(t * 0.16) * 9.2);
+  giantAnim.tail.rotation.y = -t * 0.16 + Math.sin(t * 2.2) * 0.35;
+  giantAnim.fin.position.set(cx, 1.0 + Math.sin(t * 1.4 + 0.6) * 0.16, cz);
+  giantAnim.fin.rotation.y = -t * 0.16;
+  giantAnim.label.position.set(cx, 4.2 + Math.sin(t * 1.1) * 0.25, cz);
+  giantAnim.ring.material.opacity = 0.3 + Math.sin(t * 2) * 0.14;
+  // 近くにいるときだけ波紋・水しぶき（遠距離の描画負荷を抑える）
+  if (giantDist() < 140) {
+    if (nowMs - giantAnim.lastRippleAt > 1400) {
+      giantAnim.lastRippleAt = nowMs;
+      spawnRipple(giantEvent.x + cx, giantEvent.z + cz, true, 0.12);
+    }
+    if (nowMs - giantAnim.lastSplashAt > 2600) {
+      giantAnim.lastSplashAt = nowMs;
+      spawnSplash(giantEvent.x + cx, giantEvent.z + cz, 16, 1.5, 0.12);
+    }
+  }
+  syncGiantHud();
+}
 // 連続で釣り上げた匹数（短期目標のコンボ表示用。セッション内だけ数え、
 // 逃げられたら0に戻る。セーブには保存しない）
 let catchStreak = 0;
@@ -6320,7 +6487,7 @@ function myAv2BobberDir() {
 }
 function canCastHere() {
   if (spectator || flying) return false;
-  if (onBoat()) return false;
+  if (onBoat()) return inGiantZone(); // 巨大魚の半径内だけ船上キャスト可
   if (inDeepZone(myPos.x, myPos.z)) return false; // 水中では釣れない
   if (!islandAt(myPos.x, myPos.z)) return false;
   // 向いている方向に水（海・ため池）が届くか。毎フレーム判定するのでキャッシュ
@@ -6528,6 +6695,7 @@ async function join(name) {
   refreshUnlocks();
   stopAutoFishing();
   autoGranted = data.autoGranted === true;
+  setGiantEvent(data.giantEvent || null);
   syncAutoBtn();
   syncAdminBtn();
   spectator = false;
@@ -6554,6 +6722,7 @@ function handleKicked(message) {
   myState = 'idle';
   myBoat = null;
   myRiding = null;
+  setGiantEvent(null);
   charging = null;
   $('powerwrap').classList.remove('show');
   hideShake();
@@ -6596,7 +6765,21 @@ function connectEvents() {
     $('chatlog').innerHTML = '';
     d.chat.forEach((c) => addChatLine(c, true)); // 履歴は未読に数えない
     d.feed.slice(-4).forEach((f) => addFeed(catchFeedText(f), f.color));
+    setGiantEvent(d.giantEvent || null);
     updatePeople(d.count);
+  });
+  on('giant_event', (d) => {
+    setGiantEvent(d.event || null, d.message || '🐋 巨大魚が現れた！');
+    if (!$('mapoverlay').classList.contains('hidden')) renderWorldMap();
+  });
+  on('giant_event_end', (d) => {
+    setGiantEvent(null);
+    if (d.message) {
+      addFeed(d.message, d.reason === 'caught' ? '#FFD166' : '#9fb6c4');
+      setHint(d.message);
+      try { if (d.reason === 'caught') sfx.catch(); else sfx.escape(); } catch (_) {}
+    }
+    if (!$('mapoverlay').classList.contains('hidden')) renderWorldMap();
   });
   on('join', (d) => {
     leftIds.delete(d.player.id); // スペクテーター解除の再出現など
@@ -6965,8 +7148,13 @@ function startCharge() {
     return;
   }
   if (!canCastHere()) {
-    setHint('水の近くで、水に向かって投げよう（海でもため池でもOK）');
+    setHint(giantEvent && onBoat()
+      ? `🐋 巨大魚まであと${Math.max(0, Math.round(giantDist() - (giantEvent.radius || 20)))}m。魚影の近くまで船を寄せよう`
+      : '水の近くで、水に向かって投げよう（海でもため池でもOK）');
     return;
+  }
+  if (inGiantZone()) {
+    setHint('🐋 巨大魚の近く！ほとんど小魚だけど、たまに巨大魚がかかるよ');
   }
   const blocked = castLevelBlock();
   if (blocked) {
@@ -6995,7 +7183,9 @@ async function doCast(power, auto = false) {
     return;
   }
   if (!canCastHere()) {
-    setHint('水の近くで、水に向かって投げよう（海でもため池でもOK）');
+    setHint(giantEvent && onBoat()
+      ? `🐋 巨大魚まであと${Math.max(0, Math.round(giantDist() - (giantEvent.radius || 20)))}m。魚影の近くまで船を寄せよう`
+      : '水の近くで、水に向かって投げよう（海でもため池でもOK）');
     updateActionBtn();
     return;
   }
@@ -7018,7 +7208,9 @@ enchant: enchantOf(save.rodId), // {id,tier} or null（サーバーがカタロ�
     return;
   }
   myHolding = null; // 釣り始めると手に持つのをやめる
-  if (data.shadow) {
+  if (data.giant) {
+    setHint('🐋 巨大魚の近くで投げた！Shakeでアタリを早めよう');
+  } else if (data.shadow) {
     setHint('🐟 魚影ポイントに入った！Luck+15・Lure+10。Shakeでアタリを早めよう');
   } else if (data.underLevel) {
     setHint(`⚠ レベルが足りない…${underLevelNote(data.levelDiff)}（Lv${data.requiredLevel}〜／今Lv${data.level}）`);
@@ -7084,6 +7276,7 @@ function setAutoGranted(granted) {
 function syncAutoBtn() {
   const btn = $('autobtn');
   if (!btn) return;
+  // 船上では巨大魚の近くでもオート不可（巨大魚は手動キャストのみ）
   const show = autoGranted && joined && !spectator && !flying && !onBoat()
     && (autoFishing || (myState === 'idle' && !charging && canCastHere()));
   btn.classList.toggle('show', show);
@@ -7260,14 +7453,19 @@ function onMyCatch(fish) {
   // 連続匹数はサーバー判定（コンボXP用）を正本にする
   catchStreak = Number.isFinite(fish.combo) ? fish.combo : catchStreak + 1;
   progressStale = true; // 実績・熟練度・週間は次にパネルを開いたとき更新
-  const bookMark = recordBookFish(fish); // NEW／自己ベスト判定つきで図鑑へ記録
+  // 巨大魚は図鑑対象外（トロフィー魚。分母・コンプ報酬と競合させない）
+  const bookMark = fish.giant
+    ? { isNew: false, isBest: false, prevMax: 0 }
+    : recordBookFish(fish); // NEW／自己ベスト判定つきで図鑑へ記録
   let bagNote;
   if (account.user) {
     // バッグはサーバー管理（釣果はサーバーが記録済み）
     if (fish.bagged) {
       bagNote = `🎒 バッグへ（${fish.bagCount}/${BAG_MAX}）${currentIsland().merchant}に売ろう`;
     } else {
-      bagNote = '🎒 バッグが満杯で逃がした…（図鑑には記録）';
+      bagNote = fish.giant
+        ? '🎒 バッグが満杯で巨大魚を逃がした…イベントは続くよ！'
+        : '🎒 バッグが満杯で逃がした…（図鑑には記録）';
     }
     refreshWallet();
   } else if (save.bag.length < BAG_MAX) {
@@ -7282,7 +7480,9 @@ function onMyCatch(fish) {
     });
     bagNote = `🎒 バッグへ（${save.bag.length}/${BAG_MAX}）${currentIsland().merchant}に売ろう`;
   } else {
-    bagNote = '🎒 バッグが満杯で逃がした…（図鑑には記録）';
+    bagNote = fish.giant
+      ? '🎒 バッグが満杯で巨大魚を逃がした…イベントは続くよ！'
+      : '🎒 バッグが満杯で逃がした…（図鑑には記録）';
   }
   const leveled = gainXp(fish.xp || 5);
   if (autoFishing) {
@@ -7321,6 +7521,7 @@ function onMyCatch(fish) {
     b.textContent = text;
     badgesEl.appendChild(b);
   };
+  if (fish.giant) addBadge('best', '👑 巨大魚！');
   if (bookMark.isNew) addBadge('new', '✨ NEW');
   if (bookMark.isBest) addBadge('best', '🏆 自己ベスト！');
   if (fish.shadow) addBadge('mut', '🐟 魚影ポイント');
@@ -7546,21 +7747,25 @@ function updateActionBtn() {
     lastLockedHintId = null;
   }
   // レベル不足でもボタンは有効（投げられるがゲージの進みはレベル差で変わる）
-  btn.disabled = onBoat() || !!lockedIsl
+  btn.disabled = (onBoat() && !inGiantZone()) || !!lockedIsl
     || (joined && myState === 'idle' && !lastCanCast && !charging);
   if (flying) btn.textContent = '🕊 Fly中（管理パネルでOFF）';
-  else if (myBoat) btn.textContent = '⛵ 操縦中（W/S前後・A/D旋回）';
-  else if (myRiding) btn.textContent = '⛵ 同乗中';
   else if (charging) btn.textContent = '離して投げる！';
-  else if (lockedIsl) btn.textContent = '🔒 未解放だから釣れないよ';
-  else if (myState === 'idle') btn.textContent = lastCanCast ? '🎣 長押しで投げる' : '水辺へ行こう';
-  else if (myState === 'waiting') btn.textContent = '…待つ（Shake!）';
   else if (myState === 'bite') { btn.textContent = '！合わせる！'; btn.classList.add('bite'); }
   else if (myState === 'reeling') { btn.textContent = '長押し⇔離すでバー操作'; btn.classList.add('reeling'); }
+  else if (myState === 'waiting') btn.textContent = '…待つ（Shake!）';
+  else if (inGiantZone()) btn.textContent = '🐋 長押しで投げる（巨大魚！）';
+  else if (myBoat) btn.textContent = '⛵ 操縦中（W/S前後・A/D旋回）';
+  else if (myRiding) btn.textContent = '⛵ 同乗中';
+  else if (lockedIsl) btn.textContent = '🔒 未解放だから釣れないよ';
+  else if (myState === 'idle') btn.textContent = lastCanCast ? '🎣 長押しで投げる' : '水辺へ行こう';
   // 釣り中は餌表示を隠してリールバーを見やすくする
-  $('baitchip').style.display = myState === 'idle' && !charging && !onBoat() ? '' : 'none';
+  $('baitchip').style.display = myState === 'idle' && !charging
+    && (!onBoat() || inGiantZone()) ? '' : 'none';
   // 釣り・船の上ではホットバーを隠してパワー／リールバーと重ならないようにする
-  $('hotbar').classList.toggle('fishing', !(myState === 'idle' && !charging && !onBoat()));
+  // （巨大魚の近くで船上キャストできる間は竿・餌を切り替えられるよう出す）
+  $('hotbar').classList.toggle('fishing',
+    !(myState === 'idle' && !charging && (!onBoat() || inGiantZone())));
 }
 
 function addFeed(text, color) {
@@ -7639,6 +7844,7 @@ function mapBounds() {
   // ポータル島は船で行けない彼方にあるので地図の範囲に入れない
   const pts = ISLANDS.filter((i) => !i.portal).map((i) => ({ x: i.ox, z: i.oz }));
   pts.push({ x: ABYSS_BUOY.x, z: ABYSS_BUOY.z });
+  if (giantEvent) pts.push({ x: giantEvent.x, z: giantEvent.z });
   if (joined && !currentIsland().portal) pts.push({ x: myPos.x, z: myPos.z });
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const pt of pts) {
@@ -7709,6 +7915,28 @@ function renderWorldMap() {
     buoy.classList.add('sel');
   });
   map.appendChild(buoy);
+  if (giantEvent) {
+    const gm = mkEl('button', 'mapisland');
+    gm.style.left = px(giantEvent.x);
+    gm.style.top = pz(giantEvent.z);
+    gm.title = '巨大魚イベント';
+    gm.append(mkEl('span', 'ic', '🐋'), mkEl('span', 'nm', '巨大魚'));
+    gm.addEventListener('click', () => {
+      detail.innerHTML = '';
+      const dist = joined ? Math.round(giantDist()) : null;
+      detail.append(
+        mkEl('div', 't', `🐋 巨大魚イベント（あと${fmtRemain(giantRemainMs())}）`),
+        mkEl('div', '', '船で魚影の近くまで行って、船の上から投げよう。ほとんど小魚で、たまに巨大魚がかかる。釣れるのは1人だけ！'),
+        ...(dist !== null ? [mkEl('div', '', `現在位置から約${dist}の距離`)] : []),
+      );
+      mapSelectedIslandId = null;
+      for (const el of map.querySelectorAll('.mapisland.sel')) {
+        el.classList.remove('sel');
+      }
+      gm.classList.add('sel');
+    });
+    map.appendChild(gm);
+  }
   {
     // よりみち島広場のポータル位置（ポータル島への入口）
     const home = ISLANDS.find((i) => i.id === 'home');
@@ -7917,6 +8145,26 @@ function updateCompass(now) {
     lastCompassPx = px;
     strip.style.transform = `translateX(${-px}px)`;
   }
+  // 巨大魚マーカーは陸でも船でも常に出す（探す手がかり）
+  const giantEl = $('compassgiant');
+  if (giantEl) {
+    if (!giantEvent) {
+      giantEl.style.display = 'none';
+    } else {
+      const bearing = Math.atan2(giantEvent.x - myPos.x,
+        -(giantEvent.z - myPos.z)) * 180 / Math.PI;
+      let rel = (bearing - heading) % 360;
+      if (rel > 180) rel -= 360;
+      if (rel < -180) rel += 360;
+      if (Math.abs(rel) > 75) {
+        giantEl.style.display = 'none';
+      } else {
+        giantEl.style.display = 'block';
+        giantEl.style.left = `calc(50% + ${Math.round(rel * COMPASS_PX_PER_DEG)}px)`;
+        giantEl.title = `巨大魚まで約${Math.round(giantDist())}m`;
+      }
+    }
+  }
   // 船の上では各島の船着き場の方角にアイコンを出す（行き先の目印）
   const box = $('compassislands');
   if (!box) return;
@@ -8115,6 +8363,7 @@ async function openAdminPanel() {
         updateActionBtn();
         updateChips();
       }
+      if ('giantEvent' in data) setGiantEvent(data.giantEvent || null);
       renderAdminTpLists();
       renderAdminAutoPlayers(data.players);
       syncAdminTexts();
@@ -8122,6 +8371,19 @@ async function openAdminPanel() {
   } catch (_) { /* 固定状態が取れなくてもパネルは使える */ }
 }
 $('adminbtn').addEventListener('click', openAdminPanel);
+async function adminGiantEvent(action) {
+  try {
+    const data = await adminApi('/api/admin/panel/giant-event', { action });
+    setGiantEvent(data.giantEvent || null);
+    adminMsg(action === 'start'
+      ? '🐋 巨大魚イベントを発生させたよ'
+      : '🐋 巨大魚イベントを終了させたよ');
+  } catch (err) {
+    adminMsg(err.message || '失敗しました');
+  }
+}
+$('admingiantstartbtn').addEventListener('click', () => adminGiantEvent('start'));
+$('admingiantendbtn').addEventListener('click', () => adminGiantEvent('end'));
 async function adminAutoGrant(granted) {
   const playerId = $('adminautoplayer').value;
   if (!playerId) { adminMsg('対象を選んでね'); return; }
@@ -10807,6 +11069,16 @@ function animateFrame() {
     }
     throttle = Math.max(-1, Math.min(1, throttle));
     turn = Math.max(-1, Math.min(1, turn));
+    // 船上で巨大魚イベントの釣りをしている間は船を動かさない
+    const passengerFishing = (myBoat.passengers || []).some((pid) => {
+      const av = avatars.get(pid);
+      return av && av.state && av.state !== 'idle';
+    });
+    if (myState !== 'idle' || charging || passengerFishing) {
+      throttle = 0;
+      turn = 0;
+      myBoat.speed = 0;
+    }
     const def = boatById(myBoat.boatId) || BOATS[0];
     const maxSpeed = def.speed;
     const targetSpeed = throttle >= 0
@@ -11458,6 +11730,7 @@ function animateFrame() {
     sunLight.target.position.set(sx, 0, sz);
   }
   updateCompass(now);
+  updateGiantVisual(now, dt);
   updateIslandLod(now);
   const shadowEvery = QUALITY_TIERS[qualityTier].shadowEvery;
   if (shadowEvery > 1 && animateFrame._frame % shadowEvery === 0) {

@@ -1751,6 +1751,10 @@ function drawFish(luck = 0, islandId = 'home', waterKind = 'sea', opts = {}) {
   // オート釣り（運営付与制）: レア以上はほぼ出ない。99%はコモン/
   // アンコモンのみから抽選し、残り1%だけ通常抽選。高レアしかいない
   // 島（上位島）では最も安い魚だけに絞る（放置で高額魚を稼げない）。
+  if (Number.isFinite(opts.maxTier)) {
+    const capped = pool.filter((f) => (RARITY_TIER[f.rarity] ?? 0) <= opts.maxTier);
+    if (capped.length) pool = capped;
+  }
   const autoFish = opts.auto === true && Math.random() >= 0.01;
   if (autoFish) {
     const low = pool.filter((f) => (RARITY_TIER[f.rarity] ?? 0) <= 1);
@@ -1857,9 +1861,10 @@ function effectiveMinReelMs(p) {
   const startProgress = Math.min(95, 35 + (ench.startProgress || 0));
   const heavy = p && p.fish && p.fish.weightKg > rod.maxKg * (1 + (ench.maxKgPct || 0))
     && !ench.heavyIgnore;
-  const gain = (p && p.castUnderLevel)
+  const gain = ((p && p.castUnderLevel)
     ? underLevelGain(p.castLevelDiff) * (ench.gainMult || 1)
-    : 24 * (ench.gainMult || 1) * (heavy ? 0.8 : 1);
+    : 24 * (ench.gainMult || 1) * (heavy ? 0.8 : 1))
+    * (p && p.castGiantFish ? GIANT_GAIN_MULT : 1);
   const fillMs = ((100 - startProgress) / gain) * 1000;
   if (p && p.castUnderLevel) return Math.round(fillMs);
   return Math.round(Math.min(minReelMs(p.fish), fillMs));
@@ -1876,6 +1881,27 @@ const MAX_REEL_MS = 60000;
 // 魚とは別枠のアイテムで、売却はできない（エンチャント専用）。
 const STONE_RATE = Math.max(0, Math.min(1,
   Number(process.env.FISHING_STONE_RATE ?? 0.008) || 0));
+// ---- 巨大魚イベント ----
+// 海のどこか（島から離れた沖）に巨大魚が現れ、10分間だけ船上から
+// 釣れる。キャストのたびに低い確率で巨大魚がかかり、ほとんどは
+// 小魚（レア以下）が釣れる。誰か1人が釣り上げたら終了。
+// 発生は管理者パネル＋自動開催（プレイヤーがいる時間だけ進む
+// 2〜4時間間隔）。判定・抽選・終了はすべてサーバー側。
+const GIANT_FISH_DEF = {
+  name: '大海原のヌシ', value: 40000, weight: 1, minCm: 600, maxCm: 900,
+  rarity: 'シークレット', weightCoef: 0.8, color: '#1d4e6b', model: 'fish',
+};
+const GIANT_RADIUS = 20; // この半径内では船上でもキャストできる
+const GIANT_CHANCE = Math.max(0, Math.min(1,
+  Number(process.env.FISHING_GIANT_CHANCE ?? 0.04) || 0));
+const GIANT_DURATION_MS = Math.max(1000,
+  Number(process.env.FISHING_GIANT_DURATION_MS) || 10 * 60 * 1000);
+const GIANT_AUTO_MIN_MS = Math.max(250,
+  Number(process.env.FISHING_GIANT_AUTO_MIN_MS) || 2 * 60 * 60 * 1000);
+const GIANT_AUTO_MAX_MS = Math.max(GIANT_AUTO_MIN_MS,
+  Number(process.env.FISHING_GIANT_AUTO_MAX_MS) || 4 * 60 * 60 * 1000);
+const GIANT_GAIN_MULT = 0.55; // 巨大魚のリール進捗の増え方（長く粘る）
+const GIANT_XP = 1500;
 // エンチャント（水中ゾーンの祭壇で、石1個消費）
 // 毎回リセット方式：再エンチャントすると前のものは消えて新しい種類に
 // 置き換わる（重ねがけなし）。竿ごとに個別に保持する（セーブ保存）。
@@ -2037,6 +2063,133 @@ function sendTo(p, event, data) {
   writeSse(p, `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
+// ---- 巨大魚イベント本体 ----
+let giantEvent = null; // {id,x,z,startedAt,endsAt,auto}
+let giantTimer = null;
+let giantSeq = 0;
+const giantAutoDelay = () => GIANT_AUTO_MIN_MS
+  + Math.random() * (GIANT_AUTO_MAX_MS - GIANT_AUTO_MIN_MS);
+let giantNextAutoAt = Date.now() + giantAutoDelay();
+function publicGiantEvent() {
+  if (!giantEvent) return null;
+  const near = nearestDockIsland(giantEvent.x, giantEvent.z);
+  return {
+    id: giantEvent.id, x: giantEvent.x, z: giantEvent.z,
+    radius: GIANT_RADIUS, startedAt: giantEvent.startedAt,
+    endsAt: giantEvent.endsAt, auto: !!giantEvent.auto,
+    nearestIsland: near ? near.island.name : null,
+  };
+}
+function giantSpotOk(x, z) {
+  if (!isSea(x, z)) return false;
+  // 島の近くはなし（島中心から85以上＝海岸から約40以上離れる）。
+  // ポータル島は通常海域の外なので対象外。深海ブイ・海の固定障害物
+  // からも離す（隠しの渦の場所はアナウンス等には出さない）。
+  for (const isl of ISLANDS) {
+    if (isl.portal) continue;
+    if (Math.hypot(x - isl.ox, z - isl.oz) < 85) return false;
+  }
+  if (Math.hypot(x - ABYSS_BUOY.x, z - ABYSS_BUOY.z) < 60) return false;
+  if (Math.hypot(x - WHIRLPOOL.x, z - WHIRLPOOL.z) < 80) return false;
+  if (SEA_OBSTACLES.some((o) => Math.hypot(x - o.x, z - o.z) < 30)) return false;
+  return true;
+}
+function pickGiantSpot() {
+  for (let i = 0; i < 300; i++) {
+    const x = SEA_BOUNDS.minX + 25
+      + Math.random() * (SEA_BOUNDS.maxX - SEA_BOUNDS.minX - 50);
+    const z = SEA_BOUNDS.minZ + 25
+      + Math.random() * (SEA_BOUNDS.maxZ - SEA_BOUNDS.minZ - 50);
+    if (giantSpotOk(x, z)) {
+      return { x: Math.round(x), z: Math.round(z) };
+    }
+  }
+  for (let x = SEA_BOUNDS.minX + 30; x <= SEA_BOUNDS.maxX - 30; x += 10) {
+    for (let z = SEA_BOUNDS.minZ + 30; z <= SEA_BOUNDS.maxZ - 30; z += 10) {
+      if (giantSpotOk(x, z)) return { x, z };
+    }
+  }
+  return null;
+}
+function giantDirectionText(x, z) {
+  const near = nearestDockIsland(x, z);
+  if (!near) return '沖合';
+  const dx = x - near.island.ox, dz = z - near.island.oz;
+  const dirs = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'];
+  const idx = ((Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) % 8) + 8) % 8;
+  return `${near.island.name}の${dirs[idx]}の沖`;
+}
+function startGiantEvent(auto) {
+  if (giantEvent) return null;
+  const spot = pickGiantSpot();
+  if (!spot) return null;
+  const now = Date.now();
+  giantEvent = {
+    id: ++giantSeq, x: spot.x, z: spot.z,
+    startedAt: now, endsAt: now + GIANT_DURATION_MS, auto: !!auto,
+  };
+  if (giantTimer) clearTimeout(giantTimer);
+  giantTimer = setTimeout(expireGiantEvent, GIANT_DURATION_MS);
+  if (giantTimer.unref) giantTimer.unref();
+  const where = giantDirectionText(spot.x, spot.z);
+  broadcast('giant_event', {
+    event: publicGiantEvent(),
+    message: `🐋 巨大魚が${where}に現れた！船で近づいて釣ろう（10分間・1人だけ釣れる）`,
+  });
+  return giantEvent;
+}
+function endGiantEvent(reason, catcherName) {
+  if (!giantEvent) return false;
+  const ev = giantEvent;
+  giantEvent = null;
+  if (giantTimer) { clearTimeout(giantTimer); giantTimer = null; }
+  giantNextAutoAt = Date.now() + giantAutoDelay();
+  const message = reason === 'caught'
+    ? `🎉 ${catcherName} が巨大魚「${GIANT_FISH_DEF.name}」を釣り上げた！イベント終了`
+    : reason === 'admin'
+      ? '🐋 巨大魚イベントは終了したよ'
+      : '🐋 巨大魚は海の彼方へ消えてしまった…（時間切れ）';
+  broadcast('giant_event_end', {
+    eventId: ev.id, reason, catcherName: catcherName || null, message,
+  });
+  return true;
+}
+function expireGiantEvent() {
+  if (!giantEvent) return;
+  // 巨大魚がかかっている人がいる間は決着まで少し待つ（最大でも
+  // リール制限時間で逃げるので無限には延びない）。新規の巨大魚
+  // 抽選は endsAt を過ぎたら行わない。
+  const hooked = [...players.values()].some((q) => q.castGiantFish
+    && q.castGiantEventId === giantEvent.id
+    && ['waiting', 'bite', 'reeling'].includes(q.state));
+  if (hooked) {
+    giantTimer = setTimeout(expireGiantEvent, 3000);
+    if (giantTimer.unref) giantTimer.unref();
+    return;
+  }
+  endGiantEvent('timeout');
+}
+// 自動開催の見回り。プレイヤーがいない間は次回時刻を後ろへずらし、
+// 「プレイ中だけ2〜4時間に1回」になるようにする。
+const GIANT_AUTO_CHECK_MS = Math.min(30000,
+  Math.max(250, Math.floor(GIANT_AUTO_MIN_MS / 2)));
+setInterval(() => {
+  if (giantEvent) return;
+  if (visibleCount() <= 0) {
+    giantNextAutoAt += GIANT_AUTO_CHECK_MS;
+    return;
+  }
+  if (Date.now() >= giantNextAutoAt) startGiantEvent(true);
+}, GIANT_AUTO_CHECK_MS).unref();
+function makeGiantFish() {
+  const size = GIANT_FISH_DEF.minCm + Math.floor(
+    Math.random() * (GIANT_FISH_DEF.maxCm - GIANT_FISH_DEF.minCm + 1));
+  const fish = makeFish(GIANT_FISH_DEF, [], size); // 変異は付かない
+  fish.giant = true;
+  fish.xp = GIANT_XP;
+  return fish;
+}
+
 function clearTimers(p) {
   if (p.biteTimer) clearTimeout(p.biteTimer);
   if (p.escapeTimer) clearTimeout(p.escapeTimer);
@@ -2145,6 +2298,8 @@ function setIdle(p) {
   p.biteAt = 0;
   p.hookAt = 0;
   p.shakeCount = 0;
+  p.castGiantEventId = null;
+  p.castGiantFish = false;
 }
 
 function escape(p, reason) {
@@ -3928,7 +4083,8 @@ async function recordCatchStatsLocked(cfg, uid, fish, islandId, opts = {}) {
   for (const m of muts) st.mutations[m[0]] = (st.mutations[m[0]] || 0) + 1;
   const size = Math.floor(Number(fish.size)) || 0;
   if (size > st.maxSizeCm) { st.maxSizeCm = size; st.maxSizeName = fish.name; }
-  st.species[fish.name] = (st.species[fish.name] || 0) + 1;
+  // 巨大魚は図鑑対象外（分母・コンプ報酬と整合させるため種数に入れない）
+  if (!fish.giant) st.species[fish.name] = (st.species[fish.name] || 0) + 1;
   if (islandId) st.islandCatches[islandId] = (st.islandCatches[islandId] || 0) + 1;
   if (opts.name) st.name = String(opts.name).slice(0, 32);
   if (!opts.auto) {
@@ -5426,9 +5582,27 @@ const server = http.createServer(async (req, res) => {
                 isSelf: q.discordId === user.id,
               })),
             variants: VARIANTS.map((v) => v[0]),
+            giantEvent: publicGiantEvent(),
           });
         }
         const body = await readBody(req);
+        // 巨大魚イベントの即時発生／終了（管理者のみ。同時に複数は不可）
+        if (req.method === 'POST' && url.pathname === '/api/admin/panel/giant-event') {
+          if (body && body.action === 'end') {
+            if (!endGiantEvent('admin')) {
+              return sendJson(res, 409, { ok: false, error: '巨大魚イベントは開催中じゃないよ' });
+            }
+            return sendJson(res, 200, { ok: true, giantEvent: null });
+          }
+          const ev = startGiantEvent(false);
+          if (!ev) {
+            return sendJson(res, 409, {
+              ok: false, error: '巨大魚イベントは既に開催中だよ',
+              giantEvent: publicGiantEvent(),
+            });
+          }
+          return sendJson(res, 200, { ok: true, giantEvent: publicGiantEvent() });
+        }
         // 好きな魚をバッグへ直接入れる（サーバーバッグ記録つきなので
         // そのまま商人に売れる。図鑑記録はクライアント側で付ける）
         if (req.method === 'POST' && url.pathname === '/api/admin/panel/grant-fish') {
@@ -5811,6 +5985,7 @@ const server = http.createServer(async (req, res) => {
         players: [...players.values()]
           .filter((q) => !q.spectator || q.id === p.id).map(publicPlayer),
         feed, chat: chatLog, count: visibleCount(),
+        giantEvent: publicGiantEvent(),
       });
       req.on('close', () => {
         if (p.sse === res) p.sse = null;
@@ -5935,6 +6110,7 @@ const server = http.createServer(async (req, res) => {
         isAdmin: p.discordId === ADMIN_DISCORD_ID,
         autoGranted: !!p.autoGranted,
         unlocks: p.unlockState || null,
+        giantEvent: publicGiantEvent(),
       });
     }
 
@@ -6349,6 +6525,19 @@ const server = http.createServer(async (req, res) => {
       // 船の操縦移動（運転手のみ。速度上限・海上判定はサーバーで検証）
       if (type === 'boat_move') {
         if (!p.boat) return sendJson(res, 409, { ok: false, error: '船を操縦していない' });
+        // 船上で巨大魚イベントの釣りをしている間は船を動かせない
+        // （ウキと船が離れて釣りが壊れるため。運転手・同乗者どちらでも）
+        const aboardFishing = p.state !== 'idle'
+          || p.boat.passengers.some((pid) => {
+            const q = players.get(pid);
+            return q && q.state !== 'idle';
+          });
+        if (aboardFishing) {
+          return sendJson(res, 200, {
+            ok: true, dropped: true, fishing: true,
+            x: p.boat.x, z: p.boat.z, rotY: p.boat.rotY, blocked: false,
+          });
+        }
         const x = Number(body.x);
         const z = Number(body.z);
         const rotY = Number(body.rotY);
@@ -6528,10 +6717,20 @@ const server = http.createServer(async (req, res) => {
       if (type === 'cast') {
         if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は釣りができない' });
         if (p.flying) return sendJson(res, 409, { ok: false, error: 'Fly中は釣りができない（先にFlyをOFFにしてね）' });
-        if (p.state !== 'idle' || p.boat || p.riding) return sendJson(res, 409, { ok: false, error: '船の上では釣りができない' });
+        if (p.state !== 'idle') return sendJson(res, 409, { ok: false, error: '釣りの最中だよ' });
+        // 船上は通常釣り不可。巨大魚イベントの半径内だけ例外で、
+        // 運転手も同乗者もキャストできる（船は釣り中動かせない）。
+        const giantHere = !!(giantEvent && (p.boat || p.riding)
+          && Math.hypot(p.x - giantEvent.x, p.z - giantEvent.z) <= GIANT_RADIUS);
+        if ((p.boat || p.riding) && !giantHere) {
+          return sendJson(res, 409, { ok: false, error: '船の上では釣りができない' });
+        }
         // 水がある場所ならどこでも釣れる（海・ため池）。島は現在位置から
         // サーバーが判定し、ウキが落ちる水面（海/池）で魚プールが決まる。
-        const castHit = islandAt(p.x, p.z);
+        // 巨大魚イベント中は最寄り島の小魚プールを使う（レベル差なし）。
+        const castHit = giantHere
+          ? { island: nearestDockIsland(p.x, p.z).island, pier: false }
+          : islandAt(p.x, p.z);
         if (!castHit) {
           return sendJson(res, 409, { ok: false, error: '水辺へ行こう' });
         }
@@ -6539,7 +6738,7 @@ const server = http.createServer(async (req, res) => {
         if (castIsland.id === DEEP_ISLAND.id) {
           return sendJson(res, 409, { ok: false, error: 'ここでは釣れないよ' });
         }
-        if (castIsland.unlock) {
+        if (castIsland.unlock && !giantHere) {
           await refreshPlayerUnlocks(p, { silent: true }).catch(() => {});
           if (!isIslandUnlockedCached(p, castIsland.id)) {
             const entry = p.unlockState && p.unlockState.islands[castIsland.id];
@@ -6551,7 +6750,9 @@ const server = http.createServer(async (req, res) => {
             });
           }
         }
-        p.castIslandId = castIsland.id;
+        p.castIslandId = giantHere ? null : castIsland.id;
+        p.castGiantEventId = giantHere ? giantEvent.id : null;
+        p.castGiantFish = false;
         // 島ごとの必要レベル：足りなくてもキャストはできるが、リールゲージの
         // 増え方はレベル差で変わる（差1=+20/秒〜差5以上=+5/秒、外れると
         // -26〜-34/秒）。差が大きいほど満タンは難しい（不可能ではない）。判定は
@@ -6559,7 +6760,7 @@ const server = http.createServer(async (req, res) => {
         // セーブ保存で更新）で行い、キャスト申告では上げない。
         // reel_result 側では、満タン到達に必要な最短時間より早い成功申告を
         // 拒否する（改変クライアント対策）。
-        const levelDiff = Math.max(0,
+        const levelDiff = giantHere ? 0 : Math.max(0,
           (castIsland.requiredLevel || 1) - (p.level || 1));
         const underLevel = levelDiff > 0;
         // オート釣りは運営付与された人だけ。付与なしのオート申告は拒否する
@@ -6637,7 +6838,7 @@ const weather = castIsland.id === ABYSS_ISLAND.id
 // 潮は海だけ、魚影はウキが半径内に入ったときだけ（どちらもオート無効）
 const tide = (!autoCast && castTarget.kind === 'sea'
   && castIsland.id !== ABYSS_ISLAND.id) ? tideAt() : null;
-const shadow = (!autoCast && castIsland.id !== ABYSS_ISLAND.id)
+const shadow = (!autoCast && !giantHere && castIsland.id !== ABYSS_ISLAND.id)
   ? shadowHit(castIsland, castTarget.x, castTarget.z, castTarget.kind) : null;
 p.castShadow = !!shadow;
 const luck = rod.luck + bait.luck + (ench.luck || 0)
@@ -6661,11 +6862,21 @@ const lure = Math.max(0, rod.lure + bait.lure + (ench.lure || 0) + weather.lure
         // エンチャントの変異倍率とは掛け算で、drawFish側で上限12）
         const baitMutationMult = (castIsland.requiredLevel || 1)
           <= (bait.mutationMaxLevel || 0) ? (bait.mutationMult || 1) : 1;
+        // 巨大魚イベント: 手動キャストだけ低い確率で巨大魚がかかる。
+        // オートでは巨大魚は釣れず小魚のみ。残り時間切れ後の
+        // キャスト（決着待ちの延長中）も小魚のみ。
+        const giantRoll = giantHere && !autoCast && !(fixed && fixed.fish)
+          && Date.now() < giantEvent.endsAt
+          && Math.random() < GIANT_CHANCE;
+        p.castGiantFish = !!giantRoll;
         p.fish = (fixed && fixed.fish)
           ? fixed.fish
-          : drawFish(luck, castIsland.id, castTarget.kind, {
+          : giantRoll
+            ? makeGiantFish()
+            : drawFish(luck, castIsland.id, castTarget.kind, {
 mutationMult: (ench.mutationMult || 1) * baitMutationMult,
 sizeBias: ench.sizeBias, auto: autoCast,
+maxTier: giantHere ? 2 : undefined, // イベント範囲は小魚（レア以下）
 }); // 秘匿抽選
         p.state = 'waiting';
         p.shakeCount = 0;
@@ -6689,6 +6900,7 @@ sizeBias: ench.sizeBias, auto: autoCast,
           level: p.level || 1, weather: weather.id,
           tide: tide ? tide.id : null, shadow: !!shadow,
           mastery: { level: mastery.level, count: mastery.count },
+          giant: giantHere,
         });
       }
 
@@ -6745,9 +6957,10 @@ underLevel:!!p.castUnderLevel,
 levelDiff: p.castLevelDiff || 0,
 underLevelGain: underLevelGain(p.castLevelDiff || 0),
 startProgress: ench.startProgress || 0,
-gainMult: ench.gainMult || 1,
-decayMult: ench.decayMult || 1,
-fishSpeedMult: ench.fishSpeedMult || 1,
+gainMult: (ench.gainMult || 1) * (p.castGiantFish ? GIANT_GAIN_MULT : 1),
+decayMult: (ench.decayMult || 1) * (p.castGiantFish ? 1.3 : 1),
+fishSpeedMult: (ench.fishSpeedMult || 1) * (p.castGiantFish ? 1.25 : 1),
+giant: !!p.castGiantFish,
 fatigueSec: ench.fatigueSec || 0,
 heavyIgnore:!!ench.heavyIgnore,
 });
@@ -6779,8 +6992,9 @@ heavyIgnore:!!ench.heavyIgnore,
           p.state = 'resolving';
           clearTimers(p);
 const ench = p.castEnchant || { };
-if (ench.priceMult) fish.price = Math.max(1, Math.round(fish.price * ench.priceMult));
-if (ench.xpMult) fish.xp = Math.round(fish.xp * ench.xpMult);
+// 巨大魚はトロフィー価格・XP固定（エンチャント倍率で膨らませない）
+if (!fish.giant && ench.priceMult) fish.price = Math.max(1, Math.round(fish.price * ench.priceMult));
+if (!fish.giant && ench.xpMult) fish.xp = Math.round(fish.xp * ench.xpMult);
 // コンボ（サーバー判定の連続匹数。オートでは付かず、連続もリセット）
 if (p.castAuto) {
   p.catchStreak = 0;
@@ -6845,9 +7059,14 @@ fish.shadow = !!p.castShadow;
           };
           feed.push(entry);
           if (feed.length > 20) feed.shift();
+          // 巨大魚を釣り上げたらイベント終了（1人だけ）。バッグ満杯で
+          // 逃がした場合はイベント継続で、他の人も挑戦できる。
+          const giantCaught = !!(fish.giant && fish.bagged !== false
+            && giantEvent && p.castGiantEventId === giantEvent.id);
           if (p.state === 'resolving') setIdle(p);
           broadcast('catch', entry);
           broadcast('state', publicPlayer(p));
+          if (giantCaught) endGiantEvent('caught', p.name);
           return sendJson(res, 200, { ok: true, caught: true, fish });
         }
         escape(p, body.reason === 'break' ? 'break' : 'escaped');
@@ -7262,4 +7481,6 @@ module.exports = {
   SHADOW_CANDIDATES, comboXpRate, rodMastery, MASTERY_THRESHOLDS,
   rewardDefs, dailyOrders, orderReward, weekKeyAt, jstDateKey,
   buildProgress, poolExpectedValue, ACHIEVEMENTS,
+  GIANT_FISH_DEF, GIANT_RADIUS, GIANT_CHANCE, giantSpotOk, pickGiantSpot,
+  publicGiantEvent, makeGiantFish,
 };

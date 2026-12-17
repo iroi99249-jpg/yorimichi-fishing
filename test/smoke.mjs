@@ -3789,6 +3789,249 @@ try {
     featServer.kill();
   }
 
+  // ---- 巨大魚イベント（管理者発生・船上キャスト・1人だけ・オート不可） ----
+  const GIANT_PORT = PORT + 6;
+  const GIANT_BASE = `http://127.0.0.1:${GIANT_PORT}`;
+  const giantServer = spawn('node', ['server.js'], {
+    cwd: root,
+    env: {
+      ...guestEnv, PORT: String(GIANT_PORT),
+      DISCORD_CLIENT_ID: '123456789012345678',
+      DISCORD_CLIENT_SECRET: 'test-client-secret',
+      TURSO_DATABASE_URL: 'libsql://example.invalid',
+      TURSO_AUTH_TOKEN: 'test-turso-token',
+      SESSION_SECRET: 'test-session-secret',
+      FISHING_WALLET_STORE: 'memory',
+      FISHING_BITE_MIN_MS: '300', FISHING_BITE_MAX_MS: '400',
+      FISHING_BOAT_SPEED_MULT: '20',
+      FISHING_GIANT_CHANCE: '1', // 手動キャストで必ず巨大魚がかかる
+      FISHING_GIANT_AUTO_MIN_MS: '3600000',
+      FISHING_GIANT_AUTO_MAX_MS: '3600000',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    for (let i = 0; i < 50; i++) {
+      try {
+        const res = await fetch(GIANT_BASE + '/api/health');
+        if (res.ok) break;
+      } catch (_) {}
+      await sleep(100);
+    }
+    const giantCookie = (id, name) => {
+      const payload = Buffer.from(JSON.stringify({
+        id, name, exp: Date.now() + 900000,
+      })).toString('base64url');
+      const sig = crypto.createHmac('sha256', 'test-session-secret')
+        .update(payload).digest().toString('base64url');
+      return `fishing_session=${payload}.${sig}`;
+    };
+    const gCkAdmin = giantCookie('1113729501692698644', '巨大魚管理者');
+    const gCkUser = giantCookie('6666729501692698647', '巨大魚一般');
+    const gFetch = async (pathname, ck, opts = {}) => {
+      const res = await fetch(GIANT_BASE + pathname, {
+        ...opts,
+        headers: { 'Content-Type': 'application/json', Cookie: ck, ...(opts.headers || {}) },
+      });
+      return { status: res.status, data: await res.json().catch(() => ({})) };
+    };
+    const gPost = (pathname, ck, body) => gFetch(pathname, ck, {
+      method: 'POST', body: JSON.stringify(body || {}),
+    });
+    const gPage = await (await fetch(GIANT_BASE + '/')).text();
+    check('巨大魚イベントUI（HUD・コンパス・マップ・管理ボタン）が配信される',
+      gPage.includes('id="gianthud"') && gPage.includes('id="compassgiant"')
+      && gPage.includes('admingiantstartbtn')
+      && gPage.includes('/api/admin/panel/giant-event')
+      && gPage.includes('巨大魚イベント'));
+    const gJoinAdmin = await gPost('/api/join', gCkAdmin, {});
+    const gJoinUser = await gPost('/api/join', gCkUser, {});
+    const gp = gJoinAdmin.data;
+    check('巨大魚: 入室応答に giantEvent（未開催はnull）が入る',
+      gp.ok === true && gp.giantEvent === null && gJoinUser.data.ok === true,
+      JSON.stringify(gp).slice(0, 200));
+    const gAct = (type, extra = {}) => gPost('/api/action', gCkAdmin, {
+      playerId: gp.playerId, token: gp.token, type, ...extra,
+    });
+    const gSub = subscribe(gp, GIANT_BASE);
+    await gSub.waitFor((e) => e.event === 'snapshot');
+    const gNonAdmin = await gPost('/api/admin/panel/giant-event', gCkUser,
+      { action: 'start' });
+    check('巨大魚イベントは管理者以外発生できない（403）',
+      gNonAdmin.status === 403, JSON.stringify(gNonAdmin));
+    const gStart = await gPost('/api/admin/panel/giant-event', gCkAdmin,
+      { action: 'start' });
+    const gEv = gStart.data.giantEvent;
+    const gAnnounce = await gSub.waitFor((e) => e.event === 'giant_event')
+      .catch(() => null);
+    const gWorld = await (await fetch(GIANT_BASE + '/api/world')).json();
+    const gMinIslandDist = gEv ? Math.min(...gWorld.islands
+      .filter((i) => !i.portal)
+      .map((i) => Math.hypot(gEv.x - i.ox, gEv.z - i.oz))) : 0;
+    check('管理者が巨大魚イベントを発生でき、アナウンスが全員に届く',
+      gStart.status === 200 && gEv && gEv.radius === 20
+      && gEv.endsAt - gEv.startedAt >= 9 * 60 * 1000
+      && gAnnounce && gAnnounce.data.message.includes('巨大魚')
+      && gAnnounce.data.event.id === gEv.id,
+      JSON.stringify({ gStart: gStart.data, gAnnounce: gAnnounce && gAnnounce.data }));
+    check('巨大魚の出現場所は全島から離れた海（島中心から85以上）',
+      gMinIslandDist >= 85, JSON.stringify({ gEv, gMinIslandDist }));
+    const gDup = await gPost('/api/admin/panel/giant-event', gCkAdmin,
+      { action: 'start' });
+    check('巨大魚イベントは同時に複数発生しない（409）', gDup.status === 409);
+
+    // 船着き場まで歩いて出船し、巨大魚の場所まで行く
+    let gWalk = { x: gp.x, z: gp.z };
+    for (let i = 0; i < 80; i++) {
+      const dx = 13.5 - gWalk.x, dz = 1.5 - gWalk.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.15) break;
+      const step = Math.min(1.1, d);
+      const res = await gAct('move', {
+        x: gWalk.x + (dx / d) * step, z: gWalk.z + (dz / d) * step,
+        rotY: Math.atan2(-dx, -dz), moving: true, running: false,
+      });
+      gWalk = { x: res.data.x, z: res.data.z };
+      await sleep(110);
+    }
+    const gLaunch = await gAct('boat_launch', { boatId: 'jet' });
+    let gCur = { x: gLaunch.data.x, z: gLaunch.data.z };
+    let gStuck = 0, gDetour = 0;
+    for (let i = 0; i < 400
+        && Math.hypot(gEv.x - gCur.x, gEv.z - gCur.z) > 2; i++) {
+      const dx = gEv.x - gCur.x, dz = gEv.z - gCur.z;
+      const d = Math.hypot(dx, dz);
+      const step = Math.min(11, d);
+      // 島に引っかかったら横へ迂回する
+      const side = gDetour > 0 ? 1 : 0;
+      if (gDetour > 0) gDetour--;
+      const mv = await gAct('boat_move', {
+        x: gCur.x + dx / d * step - dz / d * step * side,
+        z: gCur.z + dz / d * step + dx / d * step * side,
+        rotY: Math.atan2(-dx, -dz), moving: true,
+      });
+      if (mv.data.dropped) { await sleep(60); i--; continue; }
+      const moved = Math.hypot(mv.data.x - gCur.x, mv.data.z - gCur.z);
+      gCur = { x: mv.data.x, z: mv.data.z };
+      gStuck = moved < 1 ? gStuck + 1 : 0;
+      if (gStuck >= 3) { gDetour = 5; gStuck = 0; }
+      await sleep(60);
+    }
+    check('船で巨大魚の半径内まで近づける',
+      gLaunch.data.ok === true
+      && Math.hypot(gEv.x - gCur.x, gEv.z - gCur.z) <= gEv.radius,
+      JSON.stringify(gCur));
+
+    // 手動キャスト（確率100%設定）→巨大魚がかかり、逃がしても継続
+    const gCast1 = await gAct('cast', { rodId: 'wood', baitId: null, power: 50 });
+    check('巨大魚の半径内では船上でもキャストできる',
+      gCast1.status === 200 && gCast1.data.ok === true
+      && gCast1.data.giant === true, JSON.stringify(gCast1.data));
+    await sleep((gCast1.data.biteInMs || 0) + 80);
+    const gHook1 = await gAct('hook');
+    check('巨大魚がかかるとリールが重い（gainMult低下・シークレット）',
+      gHook1.data.hooked === true && gHook1.data.giant === true
+      && gHook1.data.tier === 6 && gHook1.data.gainMult < 1
+      && gHook1.data.decayMult > 1,
+      JSON.stringify(gHook1.data));
+    const gEscape = await gAct('reel_result', { success: false });
+    const gStateAfterEscape = await gFetch('/api/admin/panel/state', gCkAdmin);
+    check('巨大魚に逃げられてもイベントは継続する',
+      gEscape.data.caught === false
+      && gStateAfterEscape.data.giantEvent
+      && gStateAfterEscape.data.giantEvent.id === gEv.id,
+      JSON.stringify(gStateAfterEscape.data.giantEvent));
+
+    // オート釣りでは巨大魚は釣れず小魚のみ
+    await gPost('/api/admin/panel/auto-grant', gCkAdmin,
+      { playerId: gp.playerId, granted: true });
+    await sleep(900); // キャストのレート制限（800ms）を避ける
+    const gAutoCast = await gAct('cast', {
+      rodId: 'wood', baitId: null, power: 50, auto: true,
+    });
+    await sleep((gAutoCast.data.biteInMs || 0) + 80);
+    const gAutoHook = await gAct('hook');
+    await sleep((gAutoHook.data.minReelMs || 0) + 150);
+    const gAutoReel = await gAct('reel_result', { success: true });
+    const gStateAfterAuto = await gFetch('/api/admin/panel/state', gCkAdmin);
+    check('オート釣りでは巨大魚は釣れず小魚のみ・イベント継続',
+      gAutoCast.data.ok === true && gAutoHook.data.giant !== true
+      && gAutoReel.data.caught === true
+      && !gAutoReel.data.fish.giant
+      && ['コモン', 'アンコモン', 'レア'].includes(gAutoReel.data.fish.rarity)
+      && gStateAfterAuto.data.giantEvent !== null,
+      JSON.stringify(gAutoReel.data).slice(0, 300));
+
+    // 手動で釣り上げると終了し、名前がアナウンスされる（1人だけ）
+    await sleep(900);
+    const gCast2 = await gAct('cast', { rodId: 'wood', baitId: null, power: 50 });
+    await sleep((gCast2.data.biteInMs || 0) + 80);
+    const gHook2 = await gAct('hook');
+    await sleep((gHook2.data.minReelMs || 0) + 200);
+    const gReel2 = await gAct('reel_result', { success: true });
+    const gEnd = await gSub.waitFor((e) => e.event === 'giant_event_end')
+      .catch(() => null);
+    const gFish = gReel2.data.fish || {};
+    check('巨大魚を釣り上げるとトロフィー魚がバッグに入る',
+      gReel2.data.caught === true && gFish.giant === true
+      && gFish.name === '大海原のヌシ' && gFish.bagged === true
+      && gFish.price >= 28000 && gFish.price <= 64000
+      && gFish.xp >= 1500 && gFish.size >= 600,
+      JSON.stringify(gFish));
+    check('釣り上げでイベント終了し、釣った人の名前がアナウンスされる',
+      gEnd && gEnd.data.reason === 'caught'
+      && gEnd.data.message.includes('巨大魚管理者'),
+      JSON.stringify(gEnd && gEnd.data));
+    const gCastAfter = await gAct('cast', { rodId: 'wood', baitId: null, power: 50 });
+    check('イベント終了後は船上キャストが再び拒否される',
+      gCastAfter.status === 409, JSON.stringify(gCastAfter));
+    gSub.close();
+  } finally {
+    giantServer.kill();
+  }
+
+  // ---- 巨大魚イベント: 自動開催と時間切れ（短い間隔・短い持続の別サーバー） ----
+  const GAUTO_PORT = PORT + 7;
+  const GAUTO_BASE = `http://127.0.0.1:${GAUTO_PORT}`;
+  const gAutoServer = spawn('node', ['server.js'], {
+    cwd: root,
+    env: {
+      ...guestEnv, PORT: String(GAUTO_PORT),
+      FISHING_GIANT_AUTO_MIN_MS: '300',
+      FISHING_GIANT_AUTO_MAX_MS: '300',
+      FISHING_GIANT_DURATION_MS: '1500',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    for (let i = 0; i < 50; i++) {
+      try {
+        const res = await fetch(GAUTO_BASE + '/api/health');
+        if (res.ok) break;
+      } catch (_) {}
+      await sleep(100);
+    }
+    const gaJoin = await fetch(GAUTO_BASE + '/api/join', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: '自動開催テスト' }),
+    }).then((r) => r.json());
+    const gaSub = subscribe(gaJoin, GAUTO_BASE);
+    const gaStart = await gaSub.waitFor(
+      (e) => e.event === 'giant_event' && e.data.event.auto === true, 6000)
+      .catch(() => null);
+    check('プレイ中プレイヤーがいると巨大魚イベントが自動開催される',
+      !!gaStart, JSON.stringify(gaStart && gaStart.data));
+    const gaEnd = await gaSub.waitFor(
+      (e) => e.event === 'giant_event_end' && e.data.reason === 'timeout', 8000)
+      .catch(() => null);
+    check('時間切れで巨大魚が消えて終了アナウンスが届く',
+      !!gaEnd && gaEnd.data.message.includes('消えてしまった'),
+      JSON.stringify(gaEnd && gaEnd.data));
+    gaSub.close();
+  } finally {
+    gAutoServer.kill();
+  }
+
   // ---- 幽霊プレイヤーの掃除（短いタイムアウトの別サーバー） ----
   // タブを閉じた（SSE切断＋heartbeat停止）／半開き接続（SSEは開いたまま
   // heartbeat停止）のプレイヤーが、速やかにleave配信で消えることを確認する。
