@@ -2591,7 +2591,8 @@ function sessionUser(req) {
 
 // ---- ワンタイムログインリンク（Discordの /3d釣り から発行） ----
 // カジノ方式: Botが共有秘密 COIN_SYNC_SECRET で HMAC 署名した短命トークンを
-// 本人だけに見える形で渡し、開くと通常のセッションクッキーを発行する。
+// 本人だけに見える形で渡し、確認ページのボタンを押すと通常の
+// セッションクッキーを発行する（GETでは消費しない2段階方式）。
 // 有効期限5分・nonceで1回限り（再利用は拒否）。署名対象に用途文字列を
 // 含めるので、コイン同期APIの秘密そのものとは互換にならない。
 const LOGIN_LINK_TTL_SEC = 300;
@@ -2601,33 +2602,51 @@ function loginLinkSignature(payload, secret) {
   return b64url(crypto.createHmac('sha256', secret)
     .update('fishing-login-link.' + payload).digest());
 }
-function verifyLoginLinkToken(token, secret) {
-  if (!token || !secret || typeof token !== 'string' || token.length > 1024) return null;
+function inspectLoginLinkToken(token, secret) {
+  if (!token || !secret || typeof token !== 'string' || token.length > 1024) {
+    return { ok: false, reason: 'invalid' };
+  }
   const dot = token.lastIndexOf('.');
-  if (dot <= 0) return null;
+  if (dot <= 0) return { ok: false, reason: 'invalid' };
   const payload = token.slice(0, dot);
   const sig = token.slice(dot + 1);
   const expect = loginLinkSignature(payload, secret);
   const a = Buffer.from(sig);
   const b = Buffer.from(expect);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return { ok: false, reason: 'invalid' };
+  }
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    if (!data || !/^\d{5,25}$/.test(String(data.uid || ''))) return null;
-    if (typeof data.nonce !== 'string' || !/^[0-9a-f]{16,64}$/.test(data.nonce)) return null;
+    if (!data || !/^\d{5,25}$/.test(String(data.uid || ''))) {
+      return { ok: false, reason: 'invalid' };
+    }
+    if (typeof data.nonce !== 'string' || !/^[0-9a-f]{16,64}$/.test(data.nonce)) {
+      return { ok: false, reason: 'invalid' };
+    }
     const nowSec = Math.floor(Date.now() / 1000);
-    if (!Number.isFinite(data.exp) || data.exp <= nowSec) return null;
+    if (!Number.isFinite(data.exp)) return { ok: false, reason: 'invalid' };
+    if (data.exp <= nowSec) return { ok: false, reason: 'expired' };
     // 発行側が長すぎる期限を付けても受け付けない（最大10分先まで）
-    if (data.exp > nowSec + LOGIN_LINK_TTL_SEC * 2) return null;
+    if (data.exp > nowSec + LOGIN_LINK_TTL_SEC * 2) {
+      return { ok: false, reason: 'invalid' };
+    }
     return {
-      id: String(data.uid),
-      name: sanitizeText(data.name, 32) || 'ゲスト',
-      nonce: data.nonce,
-      expMs: data.exp * 1000,
+      ok: true,
+      user: {
+        id: String(data.uid),
+        name: sanitizeText(data.name, 32) || 'ゲスト',
+        nonce: data.nonce,
+        expMs: data.exp * 1000,
+      },
     };
   } catch (_) {
-    return null;
+    return { ok: false, reason: 'invalid' };
   }
+}
+function verifyLoginLinkToken(token, secret) {
+  const inspected = inspectLoginLinkToken(token, secret);
+  return inspected.ok ? inspected.user : null;
 }
 // nonceを消費する。既に使われていれば false（再利用拒否）。
 // 本番（Turso）はテーブルへINSERTし、主キー競合で再利用を弾くので
@@ -2661,6 +2680,85 @@ async function consumeLoginNonce(cfg, nonce, expMs) {
     if (/constraint|unique/i.test(String(err && err.message || ''))) return false;
     throw err;
   }
+}
+// nonceが使用済みかだけ確認する（消費はしない）。
+// 確認ページ（GET）で「使用済み」を先に伝えるために使う。
+// DB確認に失敗した場合は false を返し、最終判定はPOST側の消費に任せる。
+async function isLoginNonceUsed(cfg, nonce) {
+  if (memorySaveMode()) {
+    const exp = usedLoginNonces.get(nonce);
+    return exp !== undefined && exp > Date.now();
+  }
+  try {
+    if (!loginNoncesTableReady) {
+      loginNoncesTableReady = tursoExec(cfg,
+        `CREATE TABLE IF NOT EXISTS fishing_login_nonces (
+           nonce TEXT PRIMARY KEY, exp INTEGER NOT NULL)`)
+        .catch((err) => { loginNoncesTableReady = null; throw err; });
+    }
+    await loginNoncesTableReady;
+    const out = await tursoExec(cfg,
+      'SELECT nonce FROM fishing_login_nonces WHERE nonce = ? AND exp >= ?',
+      [nonce, Date.now()]);
+    return out.rows.length > 0;
+  } catch (_) {
+    return false;
+  }
+}
+function escapeHtmlText(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+// ワンタイムリンクの確認ページ。Discordアプリ内ブラウザやリンクプレビュー／
+// 先読みがGETを叩いてもnonceを消費しないよう、ログインはボタンのPOSTで
+// 初めて確定させる（2段階方式）。
+function loginLinkPage({ token, name, error }) {
+  const body = error
+    ? `<p class="err">${escapeHtmlText(error)}</p>
+       <p class="sub">Discordの株価ボード「🎮遊ぶ」→「🎣 釣り」か、<br>
+       <code>/3d釣り</code> から新しいリンクをもらってね。</p>
+       <a class="btn ghost" href="/">トップへ戻る</a>`
+    : `<p class="sub">${escapeHtmlText(name)} さんとしてログインするよ。<br>
+       下のボタンを押すと釣り桟橋に入れるよ。</p>
+       <form method="POST" action="/auth/link">
+         <input type="hidden" name="t" value="${escapeHtmlText(token)}">
+         <button class="btn" type="submit">🎣 釣りに入る</button>
+       </form>
+       <p class="note">リンクは発行から5分間・1回だけ有効だよ</p>`;
+  return `<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>よりみち釣り桟橋</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; display: flex; align-items: center;
+    justify-content: center; padding: 20px;
+    background: linear-gradient(180deg, #0d2b3e 0%, #123a4d 55%, #1a4a5e 100%);
+    color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans",
+    "Noto Sans JP", sans-serif; }
+  .card { width: min(420px, 100%); text-align: center;
+    background: rgba(10, 25, 35, 0.72); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 24px; padding: 36px 24px 30px;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.45); }
+  h1 { font-size: 30px; margin: 0 0 18px; letter-spacing: 0.02em; }
+  .sub { font-size: 16px; line-height: 1.7; margin: 0 0 24px; color: #e8f4f8; }
+  .err { font-size: 17px; font-weight: 700; line-height: 1.6;
+    color: #ffb3c1; margin: 0 0 16px; }
+  .note { font-size: 13px; color: rgba(255,255,255,0.65); margin: 16px 0 0; }
+  form { margin: 0; }
+  .btn { display: block; width: 100%; padding: 17px 20px; border: none;
+    border-radius: 999px; background: #55d6f5; color: #0b2a38;
+    font-size: 19px; font-weight: 800; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; }
+  .btn:active { transform: scale(0.98); }
+  .btn.ghost { background: rgba(255,255,255,0.12); color: #fff;
+    text-decoration: none; font-size: 16px; }
+  code { background: rgba(255,255,255,0.14); border-radius: 6px;
+    padding: 1px 7px; font-size: 14px; }
+</style></head>
+<body><main class="card"><h1>🎣 よりみち釣り桟橋</h1>${body}</main></body></html>`;
 }
 
 // ---- Turso (libSQL) HTTP pipeline ----
@@ -5407,23 +5505,64 @@ const server = http.createServer(async (req, res) => {
 
 
     // ワンタイムログインリンク（Discordの /3d釣り で発行、5分・1回限り）
-    if (req.method === 'GET' && url.pathname === '/auth/link') {
+    // Discordアプリ内ブラウザやリンクプレビュー／先読みがGETを先に叩いて
+    // nonceを消費してしまう問題を避けるため2段階方式:
+    // GETは確認ページを返すだけで消費せず、ボタンのPOSTで初めて
+    // nonceを消費してセッションを発行する。
+    if (url.pathname === '/auth/link'
+        && (req.method === 'GET' || req.method === 'POST')) {
       const cfg = authConfig();
       const { secure } = requestOrigin(req);
-      const fail = (reason) => {
-        res.writeHead(302, {
-          Location: '/?auth=error&reason=' + encodeURIComponent(reason),
+      const sendPage = (page) => {
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-store',
+          'Referrer-Policy': 'no-referrer',
         });
-        return res.end();
+        return res.end(page);
+      };
+      const errorMessages = {
+        config: 'ログインの設定ができていないみたい。管理者に伝えてね',
+        expired: 'リンクの期限が切れちゃった（5分間だけ有効だよ）',
+        used: 'このリンクはもう使われているよ',
+        invalid: 'リンクが正しくないみたい',
+        db: 'ログインに失敗しちゃった。少し待ってもう一度試してね',
       };
       const secret = coinSyncSecret();
-      if (!cfg.configured || !secret) return fail('config');
-      const user = verifyLoginLinkToken(url.searchParams.get('t') || '', secret);
-      if (!user) return fail('link');
+      if (!cfg.configured || !secret) {
+        return sendPage(loginLinkPage({ error: errorMessages.config }));
+      }
+      let token = url.searchParams.get('t') || '';
+      if (req.method === 'POST') {
+        try {
+          const raw = await readRawBody(req, 4096);
+          const ctype = String(req.headers['content-type'] || '');
+          if (ctype.includes('application/json')) {
+            token = String((JSON.parse(raw || '{}') || {}).t || '');
+          } else {
+            token = new URLSearchParams(raw).get('t') || '';
+          }
+        } catch (_) {
+          return sendPage(loginLinkPage({ error: errorMessages.invalid }));
+        }
+      }
+      const inspected = inspectLoginLinkToken(token, secret);
+      if (!inspected.ok) {
+        return sendPage(loginLinkPage({
+          error: errorMessages[inspected.reason] || errorMessages.invalid,
+        }));
+      }
+      const user = inspected.user;
+      if (req.method === 'GET') {
+        // 先読み・プレビュー対策: ここではnonceを消費しない
+        if (await isLoginNonceUsed(cfg, user.nonce)) {
+          return sendPage(loginLinkPage({ error: errorMessages.used }));
+        }
+        return sendPage(loginLinkPage({ token, name: user.name }));
+      }
       try {
         if (!(await consumeLoginNonce(cfg, user.nonce, user.expMs))) {
-          return fail('link-used');
+          return sendPage(loginLinkPage({ error: errorMessages.used }));
         }
         if (!memorySaveMode()) {
           await ensureAccountsTable(cfg);
@@ -5434,7 +5573,7 @@ const server = http.createServer(async (req, res) => {
             [user.id, user.name]);
         }
       } catch (_) {
-        return fail('db');
+        return sendPage(loginLinkPage({ error: errorMessages.db }));
       }
       res.writeHead(302, {
         Location: '/?auth=ok',
@@ -5442,6 +5581,7 @@ const server = http.createServer(async (req, res) => {
           signSession(user, cfg.sessionSecret),
           Math.floor(SESSION_TTL_MS / 1000), secure),
         'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
       });
       return res.end();
     }
