@@ -518,6 +518,13 @@ try {
     && !page.includes('ボタンは早合わせ')
     && page.includes('withTradeBusy')
     && page.includes("withTradeBusy(() => apiJson('/api/quests/accept'"));
+  check('再入室の競合対策（prev申告・旧ID宛kicked無視・再入室リトライ）が配信される',
+    page.includes('prevPlayerId: me ? me.playerId : undefined')
+    && page.includes('旧セッション宛の遅延イベント')
+    && page.includes('再入室そのものを少し待ってリトライする')
+    && page.includes('この画面から入り直せるよ')
+    && page.includes('自動リトライする')
+    && page.includes('入室に失敗しました（エラー'));
   check('幽霊アバター対策（heartbeat照合・ping無音検知・pagehide退室）が配信される',
     page.includes('sendHeartbeat') && page.includes("on('ping'")
     && page.includes('leftIds') && page.includes("addEventListener('pagehide'"));
@@ -863,6 +870,61 @@ try {
     subThird.close();
     subOld.close();
     subOther.close();
+
+    // 同じ画面からの明示的な再入室（prevPlayerId/prevToken一致）は
+    // 「別端末」扱いにせず静かに置き換える。旧IDのheartbeatは
+    // kicked 409ではなく通常401になり、新セッションはそのまま遊べる
+    const joinPrev1 = await (await fetch(AUTH_BASE + '/api/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: validCookie },
+      body: JSON.stringify({}),
+    })).json().catch(() => ({}));
+    const healthPrev1 = await (await fetch(AUTH_BASE + '/api/health')).json();
+    const joinPrev2Res = await fetch(AUTH_BASE + '/api/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: validCookie },
+      body: JSON.stringify({
+        prevPlayerId: joinPrev1.playerId, prevToken: joinPrev1.token,
+      }),
+    });
+    const joinPrev2 = await joinPrev2Res.json().catch(() => ({}));
+    const prevOldHb = await fetch(AUTH_BASE + '/api/action', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        playerId: joinPrev1.playerId, token: joinPrev1.token, type: 'heartbeat',
+      }),
+    });
+    const prevNewHb = await fetch(AUTH_BASE + '/api/action', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        playerId: joinPrev2.playerId, token: joinPrev2.token, type: 'heartbeat',
+      }),
+    });
+    const healthPrev2 = await (await fetch(AUTH_BASE + '/api/health')).json();
+    check('同じ画面からの再入室は静かに置き換わり旧IDは401・新IDは継続可',
+      joinPrev2Res.status === 200 && joinPrev2.ok === true
+      && joinPrev2.playerId !== joinPrev1.playerId
+      && prevOldHb.status === 401 && prevNewHb.status === 200
+      && healthPrev2.players === healthPrev1.players,
+      JSON.stringify({ old: prevOldHb.status, neu: prevNewHb.status,
+        before: healthPrev1.players, after: healthPrev2.players }));
+    // prev申告があってもトークンが違えば別端末扱い（kicked記録が残る）
+    const joinPrev3 = await (await fetch(AUTH_BASE + '/api/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: validCookie },
+      body: JSON.stringify({
+        prevPlayerId: joinPrev2.playerId, prevToken: 'wrong-token',
+      }),
+    })).json().catch(() => ({}));
+    const prevBadHb = await fetch(AUTH_BASE + '/api/action', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        playerId: joinPrev2.playerId, token: joinPrev2.token, type: 'heartbeat',
+      }),
+    });
+    check('prevトークン不一致の再入室は別端末扱いで旧IDは409 kicked',
+      !!joinPrev3.playerId && prevBadHb.status === 409,
+      JSON.stringify({ status: prevBadHb.status }));
 
     const putBadSave = await fetch(AUTH_BASE + '/api/save', {
       method: 'PUT',

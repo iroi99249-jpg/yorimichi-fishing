@@ -6559,12 +6559,12 @@ function nearDockIsland() {
   return null;
 }
 
-async function post(path, body) {
+async function post(path, body, timeoutMs) {
   try {
     const res = await fetchWithTimeout(path, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-    }, 10000);
+    }, timeoutMs || 10000);
     const data = await res.json().catch(() => ({}));
     return { status: res.status, data };
   } catch (_) {
@@ -6588,15 +6588,30 @@ async function action(type, extra) {
 // 掃除（無応答タイムアウト）で消されていたら自動で再入室する。
 // バックグラウンドでheartbeatが止まって消えた場合の復帰経路。
 // 別端末入室による切断（kicked）はaction()側で処理済みなのでここでは扱わない。
-async function rejoinAfterSweep() {
+async function rejoinAfterSweep(attempt) {
   if (rejoining || !joined || kickedOut || !me) return;
   rejoining = true;
   try {
     await join(me.name);
     addFeed('再接続したよ', '#55D6F5');
-  } catch (_) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = setTimeout(connectEvents, 3000);
+  } catch (err) {
+    if (err && err.status === 401 && account.configured) {
+      // セッション切れ。再ログインを促して入室パネルへ戻す
+      account.user = null;
+      renderAuthBox();
+      handleKicked('ログインの有効期限が切れたみたい。もう一度Discordでログインしてね');
+      return;
+    }
+    // 通信失敗等。死んだIDへSSEを張り直しても入れないので、
+    // 再入室そのものを少し待ってリトライする（最大5回）
+    const n = (attempt || 0) + 1;
+    if (n <= 5) {
+      addFeed('再接続中…', '#55D6F5');
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(() => rejoinAfterSweep(n), 3000);
+    } else {
+      handleKicked('通信が不安定で再接続できなかったよ。下のボタンでもう一度入ってね');
+    }
   } finally {
     rejoining = false;
   }
@@ -6608,7 +6623,8 @@ async function rejoinAfterSweep() {
 // ただし入室直後のアバターは、応答生成とjoinイベントの前後関係で
 // 誤って消さないよう、作成から8秒以内のものは対象外にする。
 async function sendHeartbeat() {
-  if (!joined || kickedOut) return;
+  if (!joined || kickedOut || !me) return;
+  const playerId = me.playerId;
   // SSEが25秒以上無音（pingは10秒ごと）なら半開き接続の疑い。
   // 張り直してsnapshotで照合する（幽霊が残り続けるのを防ぐ）。
   if (es && lastEventAt && Date.now() - lastEventAt > 25000) {
@@ -6617,6 +6633,7 @@ async function sendHeartbeat() {
   }
   const { status, data } = await action('heartbeat');
   if (!joined || kickedOut) return;
+  if (!me || me.playerId !== playerId) return; // 再入室済み。旧ID宛の遅延応答は無視
   if (status === 401) { rejoinAfterSweep(); return; }
   if (status === 200 && data && Array.isArray(data.ids)) {
     const alive = new Set(data.ids);
@@ -6681,12 +6698,28 @@ async function returnToPlaza() {
 $('returnplazabtn').addEventListener('click', returnToPlaza);
 
 async function join(name) {
-  const { status, data } = await post('/api/join', {
-    name, rodId: save.rodId, level: save.level, boatId: save.boatId,
-    enchantLevel: enchantGlowOf(save.rodId),
-  });
+  // 入室はサーバー側でDB読み込みがあるため長めに待つ。通信失敗
+  // （status 0）は1回だけ自動リトライする。サーバー側で入室が
+  // 完了していた場合も、prev申告で同じ画面の再入室として
+  // 静かに置き換わるので二重入室にはならない。
+  let status = 0, data = {};
+  for (let attempt = 0; attempt < 2; attempt++) {
+    ({ status, data } = await post('/api/join', {
+      name, rodId: save.rodId, level: save.level, boatId: save.boatId,
+      enchantLevel: enchantGlowOf(save.rodId),
+      // 同じ画面からの再入室であることをサーバーへ伝える（旧セッションを
+      // 「別端末」扱いで切断記録に残さないため）
+      prevPlayerId: me ? me.playerId : undefined,
+      prevToken: me ? me.token : undefined,
+    }, 30000));
+    if (status !== 0) break;
+    if (attempt === 0) $('joinerror').textContent = '接続が不安定みたい。もう一度試してるよ…';
+  }
   if (status !== 200 || !data.ok) {
-    const err = new Error(data.error || '入室に失敗しました');
+    const err = new Error(data.error
+      || (status === 0
+        ? '通信が不安定で入室できなかったよ'
+        : `入室に失敗しました（エラー ${status}）`));
     err.status = status;
     throw err;
   }
@@ -6756,7 +6789,7 @@ function handleKicked(message) {
   for (const av of [...avatars.values()]) removeAvatar(av);
   for (const ov of document.querySelectorAll('.overlay')) ov.classList.add('hidden');
   $('joinoverlay').classList.remove('hidden');
-  $('joinerror').textContent = message || '別の端末でログインしたため切断されました';
+  $('joinerror').textContent = message || '別のタブ／端末で入室したため、この画面は切断されました。下のボタンでこの画面から入り直せるよ';
   updateJoinGate();
   updateActionBtn();
 }
@@ -6814,7 +6847,10 @@ function connectEvents() {
     // 別端末入室による置き換え退室は通知を出さない（新入室の通知だけ）
     if (!d.replaced) addFeed(`${d.name} が帰ったよ`, '#9fb6c4');
   });
-  on('kicked', (d) => handleKicked(d.message));
+  on('kicked', (d) => {
+    if (d.id && me && d.id !== me.playerId) return; // 旧セッション宛の遅延イベント
+    handleKicked(d.message);
+  });
   on('autogrant', (d) => {
     setAutoGranted(d.granted === true);
     setHint(d.granted
@@ -11820,6 +11856,7 @@ async function boot() {
       : $('nameinput').value.trim().slice(0, 12);
     joining = true;
     updateJoinGate();
+    $('joinbtn').textContent = '入室中…';
     $('joinerror').textContent = '';
     try {
       if (!account.configured) store.name = name;
@@ -11828,13 +11865,16 @@ async function boot() {
       setHint('水辺で長押しキャスト。魚は広場の商人まるに売って竿を買おう');
       updateActionBtn();
     } catch (err) {
-      $('joinerror').textContent = err.message;
+      $('joinerror').textContent = err.status === 0
+        ? '通信が不安定で入室できなかったよ（自動で2回試したよ）。通信を確認してもう一度「桟橋へ行く」を押してね'
+        : err.message;
       if (err.status === 401 && account.configured) {
         account.user = null; // セッション切れ。再ログインを促す
         renderAuthBox();
       }
     } finally {
       joining = false;
+      $('joinbtn').textContent = '桟橋へ行く';
       updateJoinGate();
     }
   };

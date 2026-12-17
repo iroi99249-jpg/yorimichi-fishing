@@ -2369,11 +2369,11 @@ function removePlayer(p, silent, replaced) {
 // 釣り中・船の上でもタイマーを止めてから消すので、ウキや船の表示は
 // 他クライアント側でアバターごと消え、残らない。
 function kickPlayer(p) {
-  const message = '別の端末でログインしたため切断されました';
+  const message = '別のタブ／端末で入室したため、この画面は切断されました。下のボタンでこの画面から入り直せるよ';
   kickedPlayers.set(p.id, {
     token: p.token, message, expiresAt: Date.now() + KICKED_TTL_MS,
   });
-  sendTo(p, 'kicked', { reason: 'another_device', message });
+  sendTo(p, 'kicked', { id: p.id, reason: 'another_device', message });
   // kickedイベントをクライアントが処理できるよう、SSEを閉じるまでに
   // 短い猶予を置く（即閉じるとonerrorが先に走り再入室ループの原因になる）。
   // プレイヤー自体は即削除するので人数・アバター表示には影響しない。
@@ -6470,10 +6470,47 @@ const server = http.createServer(async (req, res) => {
       if (session && olds.length) {
         restored = validateSavedPosition(safePlayerPosition(olds[0]));
       }
-      for (const old of olds) kickPlayer(old);
-      if (session && !restored) {
-        restored = validateSavedPosition(await loadPosition(session.id));
+      // 同じ画面からの明示的な再入室（再読み込み・自動再接続）は、
+      // 旧プレイヤーのID＋トークン申告が一致すれば「別端末」扱いにせず
+      // 静かに置き換える。kicked記録を残すと、遅れて届いた旧ID宛の
+      // heartbeat応答（409）で新しい画面まで入室パネルへ戻ってしまう。
+      const prevId = typeof body.prevPlayerId === 'string' ? body.prevPlayerId : '';
+      const prevToken = typeof body.prevToken === 'string' ? body.prevToken : '';
+      for (const old of olds) {
+        if (prevId && old.id === prevId && prevToken && old.token === prevToken) {
+          kickedPlayers.delete(old.id);
+          removePlayer(old, false, true);
+        } else {
+          kickPlayer(old);
+        }
       }
+      // 位置・レベル・オート付与は互いに独立なので並列に読む。
+      // 直列だとDBが遅いときにクライアント側タイムアウトを超えて
+      // 「入室に失敗しました」表示になる（サーバーでは入室完了済みで
+      // 本人だけ入れない幽霊状態になる）。
+      const loadJoinLevel = async () => {
+        let lv = validLevel(body.level);
+        if (session && cfg.configured) {
+          try {
+            await ensureAccountsTable(cfg);
+            const out = await tursoExec(cfg,
+              'SELECT save_json FROM fishing_accounts WHERE discord_id = ?',
+              [session.id]);
+            const row = out.rows[0];
+            if (row && row[0]) {
+              const saved = JSON.parse(row[0]);
+              if (saved && Number.isFinite(saved.level)) lv = validLevel(saved.level);
+            }
+          } catch (_) { /* DB障害時は申告値で続行 */ }
+        }
+        return lv;
+      };
+      const [savedPos, joinLevel, autoGranted] = await Promise.all([
+        (session && !restored) ? loadPosition(session.id) : Promise.resolve(null),
+        loadJoinLevel(),
+        session ? loadAutoGrant(session.id) : Promise.resolve(false),
+      ]);
+      if (session && !restored) restored = validateSavedPosition(savedPos);
       let name = session
         ? (sanitizeText(session.name, 32) || 'ゲスト')
         : sanitizeText(body.name, 12);
@@ -6499,24 +6536,6 @@ const server = http.createServer(async (req, res) => {
         const resolved = resolveWalkMove({ x, z }, { x, z });
         x = resolved.x; z = resolved.z;
       }
-      // レベル判定の種：ログイン中はTursoセーブ内のレベルを優先する
-      // （読めなければクライアント申告。以後のレベルアップはprofile同期と
-      // セーブ保存でサーバー側の値も更新される）
-      let joinLevel = validLevel(body.level);
-      if (session && cfg.configured) {
-        try {
-          await ensureAccountsTable(cfg);
-          const out = await tursoExec(cfg,
-            'SELECT save_json FROM fishing_accounts WHERE discord_id = ?',
-            [session.id]);
-          const row = out.rows[0];
-          if (row && row[0]) {
-            const saved = JSON.parse(row[0]);
-            if (saved && Number.isFinite(saved.level)) joinLevel = validLevel(saved.level);
-          }
-        } catch (_) { /* DB障害時は申告値で続行 */ }
-      }
-      const autoGranted = session ? await loadAutoGrant(session.id) : false;
       const p = {
         id: crypto.randomBytes(6).toString('hex'),
         token: crypto.randomBytes(16).toString('hex'),
@@ -6536,10 +6555,17 @@ const server = http.createServer(async (req, res) => {
         biteTimer: null, escapeTimer: null, reelTimer: null,
       };
       players.set(p.id, p);
-      await refreshPlayerUnlocks(p, { silent: true }).catch(() => {});
+      // 解放状態の取得が遅くても入室自体は止めない（3.5秒で打ち切り。
+      // 取得は裏で続き、クライアントも入室後に再取得する）
+      await Promise.race([
+        refreshPlayerUnlocks(p, { silent: true }).catch(() => {}),
+        new Promise((r) => setTimeout(r, 3500)),
+      ]);
       {
         const spawnHit = islandAt(p.x, p.z);
-        if (spawnHit && spawnHit.island.unlock
+        // 解放状態が未取得（タイムアウト）のときは復元位置を維持する。
+        // 未解放島での釣り・ショップはサーバー側で別途拒否される。
+        if (spawnHit && spawnHit.island.unlock && p.unlockState
             && !isIslandUnlockedCached(p, spawnHit.island.id)) {
           const home = islandById('home');
           const spot = plazaPoint(home);
