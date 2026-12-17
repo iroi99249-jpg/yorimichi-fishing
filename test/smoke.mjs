@@ -237,6 +237,11 @@ try {
     && page.includes('function renderPortalPanel')
     && page.includes('function travelPortal')
     && page.includes('船では行けない'));
+  check('解放状態の後着通知・再取得リトライ・確認中表示が配信される',
+    page.includes("on('unlock_state'")
+    && page.includes('unlockRetryTimer')
+    && page.includes('function isIslandLockedConfirmed')
+    && page.includes('解放状態を確認中だよ'));
   {
     // マップ描画コードに隠しエリアを出さない（公開の深海の渦は出してよい）
     const mapCode = page.slice(page.indexOf('function renderWorldMap()'),
@@ -2092,6 +2097,20 @@ try {
         && spaceAutoRevoke.data.players.some((pl) => pl.playerId === ap.playerId
           && pl.autoGranted === false),
         JSON.stringify([spaceAuto.data, spaceAutoRevoke.data]).slice(0, 300));
+      const spaceUnlocks = await sFetch(
+        '/api/admin/space/unlocks?discordId=1113729501692698644&level=41');
+      const spaceUnlocksBad = await sFetch('/api/admin/space/unlocks');
+      check('スペース管理で解放状態を診断できる（統計・天空島の条件進捗）',
+        spaceUnlocks.status === 200 && spaceUnlocks.data.ok === true
+        && spaceUnlocks.data.level === 41
+        && Number.isFinite(spaceUnlocks.data.unlocks.stats.totalCatches)
+        && Number.isFinite(spaceUnlocks.data.unlocks.stats.dexSpecies)
+        && Number.isFinite(spaceUnlocks.data.unlocks.stats.mutantCatches)
+        && spaceUnlocks.data.unlocks.islands.tenku.conditions.length === 4
+        && spaceUnlocks.data.unlocks.islands.tenku.conditions
+          .find((c) => c.type === 'totalCatches').need === 1200
+        && spaceUnlocksBad.status === 400,
+        JSON.stringify(spaceUnlocks.data).slice(0, 300));
       const spaceFish = await sFetch('/api/admin/space/grant-item', {
         method: 'POST',
         body: JSON.stringify({
@@ -2673,6 +2692,86 @@ try {
     await wAct('leave');
   } finally {
     walletServer.kill();
+  }
+
+  // ---- 解放状態の取得が遅い場合（joinの3.5秒打ち切りより遅い） ----
+  {
+    const SLOW_PORT = PORT + 4;
+    const SLOW_BASE = `http://127.0.0.1:${SLOW_PORT}`;
+    const slowServer = spawn('node', ['server.js'], {
+      cwd: root,
+      env: {
+        ...guestEnv, PORT: String(SLOW_PORT),
+        FISHING_UNLOCK_DELAY_MS: '4200',
+        FISHING_BITE_MIN_MS: '300', FISHING_BITE_MAX_MS: '400',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    try {
+      let slowHealth = null;
+      for (let i = 0; i < 50; i++) {
+        try {
+          const res = await fetch(SLOW_BASE + '/api/health');
+          if (res.ok) { slowHealth = await res.json(); break; }
+        } catch (_) {}
+        await sleep(100);
+      }
+      check('遅い解放取得サーバー起動', slowHealth && slowHealth.ok === true);
+      const slowJoinRes = await fetch(SLOW_BASE + '/api/join', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: '遅延テスト', level: 32, rodId: 'carbon' }),
+      });
+      const slowJoin = await slowJoinRes.json().catch(() => ({}));
+      check('解放取得が遅くても入室でき、join応答は判定保留（unlocks=null）',
+        slowJoinRes.status === 200 && slowJoin.ok === true
+        && slowJoin.unlocks === null,
+        JSON.stringify(slowJoin).slice(0, 300));
+      const slowSub = subscribe(slowJoin, SLOW_BASE);
+      const unlockEv = await slowSub.waitFor(
+        (e) => e.event === 'unlock_state'
+          && e.data.unlocks && e.data.unlocks.islands.tenku.unlocked === true,
+      ).catch(() => null);
+      check('遅れて取得できた解放状態がSSE unlock_stateで届く',
+        !!unlockEv, JSON.stringify(unlockEv && unlockEv.data).slice(0, 200));
+      const slowAct = async (type, extra = {}) => {
+        const res = await fetch(SLOW_BASE + '/api/action', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            playerId: slowJoin.playerId, token: slowJoin.token, type, ...extra,
+          }),
+        });
+        return { status: res.status, data: await res.json().catch(() => ({})) };
+      };
+      let slowPos = { x: slowJoin.x, z: slowJoin.z };
+      const slowWalk = async (tx, tz) => {
+        for (let i = 0; i < 80; i++) {
+          const dx = tx - slowPos.x, dz = tz - slowPos.z;
+          const d = Math.hypot(dx, dz);
+          if (d < 0.15) break;
+          const step = Math.min(1.1, d);
+          const mv = await slowAct('move', {
+            x: slowPos.x + dx / d * step, z: slowPos.z + dz / d * step,
+            rotY: Math.atan2(-dx, -dz), moving: true,
+          });
+          slowPos = { x: mv.data.x, z: mv.data.z };
+          await sleep(110);
+        }
+      };
+      await slowWalk(16, 14);
+      const slowPortal = await slowAct('portal', { islandId: 'shonyu' });
+      check('解放取得が遅かった人でもポータル移動できる',
+        slowPortal.data.ok === true && slowPortal.data.island === 'shonyu',
+        JSON.stringify(slowPortal.data));
+      slowPos = { x: slowPortal.data.x, z: slowPortal.data.z };
+      await slowWalk(-400, 721.5);
+      const slowCast = await slowAct('cast', { rodId: 'carbon', power: 50, rotY: 0 });
+      check('解放取得が遅かった人でもポータル島で釣れる',
+        slowCast.data.ok === true, JSON.stringify(slowCast.data));
+      await slowAct('leave');
+      slowSub.close();
+    } finally {
+      slowServer.kill();
+    }
   }
 
   // 2人入室

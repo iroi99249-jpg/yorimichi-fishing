@@ -3599,19 +3599,15 @@ async function walletBuy(store, user, body, ctx) {
         },
       };
     }
-    // 未解放島のショップは使えない（上陸できていても購入不可）
+    // 未解放島のショップは使えない（上陸できていても購入不可）。
+    // 判定取得に失敗したら未解放扱いにせず「確認中」で拒否する
     if (here.unlock && ctx && ctx.userId) {
       const state = await getUnlockState(ctx.userId, ctx.level).catch(() => null);
       const entry = state && state.islands[here.id];
       if (!entry || !entry.unlocked) {
         return {
           status: 409,
-          data: {
-            ok: false,
-            error: `${here.name}はまだ解放されていないよ（${unlockSummaryText(here, entry)}）`,
-            lockedIsland: here.id,
-            unlock: entry || null,
-          },
+          data: islandLockedData(here, { entry: entry || null, pending: !state }),
         };
       }
     }
@@ -4218,7 +4214,10 @@ async function ensureCatchStatsLocked(cfg, uid) {
   const st = emptyCatchStats();
   const wallet = walletStore(cfg);
   if (wallet && wallet.listBagHistory) {
-    const rows = await wallet.listBagHistory(uid).catch(() => []);
+    // 履歴取得に失敗したら空統計で初期移行して保存しない
+    // （解放済みの人が未解放判定になる事故を防ぐ。呼び出し側で
+    // 「判定保留」として扱う）
+    const rows = await wallet.listBagHistory(uid);
     const byName = fishIslandIdByName();
     for (const rec of rows) {
       const f = rec.fish || {};
@@ -4694,7 +4693,14 @@ function unlockSummaryText(island, progress) {
 // ユーザーの全島解放状態をサーバー記録から判定する。
 // ゲスト（認証未設定の開発環境）だけ全島解放扱い。管理者も通常通り
 // 解放が必要（管理者だけ釣れてしまうと解放制の確認ができないため）。
+// DB取得に失敗したら例外を投げる。空統計・0回として判定すると
+// 解放済みの人が未解放扱いになるため、呼び出し側で前回状態の維持
+// または「判定保留」として扱うこと。
 async function getUnlockState(uid, level) {
+  // テスト用: 解放状態の取得が遅い状況を再現する
+  const delayMs = Math.max(0, Math.min(30000,
+    Number(process.env.FISHING_UNLOCK_DELAY_MS) || 0));
+  if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
   const cfg = authConfig();
   const bypass = !uid || !cfg.configured;
   const islands = {};
@@ -4712,10 +4718,11 @@ async function getUnlockState(uid, level) {
     };
   }
   const fs2 = featureStore(cfg);
-  const questClaimed = fs2 && fs2.countClaimedQuests
-    ? await fs2.countClaimedQuests(uid).catch(() => 0) : 0;
-  const stats = await withWalletLock(uid,
-    () => ensureCatchStatsLocked(cfg, uid)).catch(() => emptyCatchStats());
+  // クエスト達成数と釣果統計は独立なので並列に読む
+  const [questClaimed, stats] = await Promise.all([
+    fs2 && fs2.countClaimedQuests ? fs2.countClaimedQuests(uid) : 0,
+    withWalletLock(uid, () => ensureCatchStatsLocked(cfg, uid)),
+  ]);
   const ctx = { level: validLevel(level), stats, questClaimed };
   for (const isl of ISLANDS) islands[isl.id] = islandUnlockProgress(isl, ctx);
   return {
@@ -4728,25 +4735,49 @@ async function getUnlockState(uid, level) {
     },
   };
 }
-// 入室中プレイヤーの解放状態を更新し、新しく解放された島があれば通知する
-async function refreshPlayerUnlocks(p, opts = {}) {
-  if (!p) return null;
-  const prev = p.unlockState && p.unlockState.islands;
-  const state = await getUnlockState(p.discordId, p.level).catch(() => null);
-  if (!state) return p.unlockState || null;
-  p.unlockState = state;
-  p.unlockCheckedAt = Date.now();
-  if (prev && !opts.silent) {
-    for (const isl of ISLANDS) {
-      if (isl.unlock && state.islands[isl.id] && state.islands[isl.id].unlocked
-          && prev[isl.id] && !prev[isl.id].unlocked) {
-        sendTo(p, 'island_unlocked', {
-          islandId: isl.id, islandName: isl.name, icon: isl.icon,
-        });
+// 入室中プレイヤーの解放状態を更新し、新しく解放された島があれば通知する。
+// 同時実行は1本にまとめる（join直後の取得とクライアント再取得が
+// 重なってDBを二重に叩かないように）。取得に失敗したら前回状態を
+// 維持し、空統計の未解放判定で上書きしない。成功したらSSEで
+// unlock_state を送り、join応答に間に合わなかった場合も画面が
+// 正しい表示へ更新されるようにする。
+function refreshPlayerUnlocks(p, opts = {}) {
+  if (!p) return Promise.resolve(null);
+  if (p.unlockRefreshPromise) return p.unlockRefreshPromise;
+  const run = (async () => {
+    for (;;) {
+      const prev = p.unlockState && p.unlockState.islands;
+      const levelAtStart = p.level;
+      let state = null;
+      try {
+        state = await getUnlockState(p.discordId, levelAtStart);
+      } catch (_) {
+        p.unlockRefreshErrorAt = Date.now();
+        return p.unlockState || null;
       }
+      p.unlockState = state;
+      p.unlockCheckedAt = Date.now();
+      p.unlockRefreshErrorAt = 0;
+      sendTo(p, 'unlock_state', { unlocks: state });
+      if (prev && !opts.silent) {
+        for (const isl of ISLANDS) {
+          if (isl.unlock && state.islands[isl.id] && state.islands[isl.id].unlocked
+              && prev[isl.id] && !prev[isl.id].unlocked) {
+            sendTo(p, 'island_unlocked', {
+              islandId: isl.id, islandName: isl.name, icon: isl.icon,
+            });
+          }
+        }
+      }
+      // 取得中にレベルが変わっていたら、そのレベルで判定し直す
+      if (p.level === levelAtStart) return state;
     }
-  }
-  return state;
+  })();
+  p.unlockRefreshPromise = run;
+  run.finally(() => {
+    if (p.unlockRefreshPromise === run) p.unlockRefreshPromise = null;
+  }).catch(() => {});
+  return run;
 }
 function isIslandUnlockedCached(p, islandId) {
   const isl = islandById(islandId);
@@ -4755,6 +4786,57 @@ function isIslandUnlockedCached(p, islandId) {
   const entry = p.unlockState && p.unlockState.islands
     && p.unlockState.islands[islandId];
   return !!(entry && entry.unlocked);
+}
+// 釣り・ポータル等の可否判定用。キャッシュで解放済みなら即許可し、
+// 未取得・未解放キャッシュのときだけ取得完了を待つ（上限つき）。
+// 取得が間に合わない／失敗した場合は pending=true で返し、呼び出し側は
+// 「未解放」ではなく「確認中」として拒否する（未解放の人が釣れて
+// しまう穴は作らず、解放済みの人を未解放扱いにもしない）。
+async function ensureIslandUnlocked(p, islandId, timeoutMs = 8000) {
+  const isl = islandById(islandId);
+  if (!isl || !isl.unlock || !p || !p.discordId) {
+    return { unlocked: true, pending: false, entry: null };
+  }
+  const entryOf = () => (p.unlockState && p.unlockState.islands
+    && p.unlockState.islands[islandId]) || null;
+  if (isIslandUnlockedCached(p, islandId)) {
+    return { unlocked: true, pending: false, entry: entryOf() };
+  }
+  const checkedBefore = p.unlockCheckedAt || 0;
+  let timedOut = false;
+  await Promise.race([
+    refreshPlayerUnlocks(p, { silent: true }).catch(() => {}),
+    new Promise((r) => setTimeout(() => { timedOut = true; r(); }, timeoutMs)),
+  ]);
+  if (isIslandUnlockedCached(p, islandId)) {
+    return { unlocked: true, pending: false, entry: entryOf() };
+  }
+  const fresh = (p.unlockCheckedAt || 0) > checkedBefore;
+  return {
+    unlocked: false,
+    // 新しい判定が取れていれば本当に未解放。取れていなければ保留
+    pending: timedOut || !fresh,
+    entry: entryOf(),
+  };
+}
+// 未解放／判定保留の拒否レスポンス本文（409用）
+function islandLockedData(island, result) {
+  const entry = result && result.entry;
+  if (result && result.pending) {
+    return {
+      ok: false,
+      error: `⏳ ${island.name}の解放状態を確認中だよ。少し待ってからもう一度試してね`,
+      lockedIsland: island.id,
+      unlock: entry || null,
+      unlockPending: true,
+    };
+  }
+  return {
+    ok: false,
+    error: `🔒 ${island.name}はまだ解放されていないよ（${unlockSummaryText(island, entry)}）`,
+    lockedIsland: island.id,
+    unlock: entry || null,
+  };
 }
 // 最寄りの解放済み島（救済・保存位置用。キャッシュ判定）
 function nearestUnlockedDockIsland(p, x, z) {
@@ -5688,9 +5770,19 @@ const server = http.createServer(async (req, res) => {
           level = validLevel(rec.save.level);
         }
       }
-      const state = me
-        ? await refreshPlayerUnlocks(me, { silent: true })
-        : await getUnlockState(user ? user.id : null, level);
+      // 取得失敗時は空統計の未解放判定を返さない。前回状態があれば
+      // それを返し、無ければ503（クライアントは「確認中」で再取得する）
+      let state = null;
+      try {
+        state = me
+          ? await refreshPlayerUnlocks(me, { silent: true })
+          : await getUnlockState(user ? user.id : null, level);
+      } catch (_) { state = null; }
+      if (!state) {
+        return sendJson(res, 503, {
+          ok: false, error: '解放状態を確認中だよ', unlockPending: true,
+        });
+      }
       return sendJson(res, 200, { ok: true, level, ...state });
     }
 
@@ -5890,6 +5982,38 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 200, {
             ok: true, name: target.name,
             bag: bag.map(publicBagFish), bagMax: BAG_MAX,
+          });
+        }
+        // 島解放状態の診断（管理キー必須）。discordId指定で、入室中で
+        // なくてもサーバー統計と各島の解放進捗を確認できる
+        if (req.method === 'GET' && url.pathname === '/api/admin/space/unlocks') {
+          const discordId = String(url.searchParams.get('discordId') || '');
+          if (!/^\d{5,25}$/.test(discordId)) {
+            return sendJson(res, 400, { ok: false, error: 'discordIdが必要だよ' });
+          }
+          const online = [...players.values()]
+            .find((q) => q.discordId === discordId && !q.spectator);
+          let level = online ? online.level : null;
+          if (level === null) {
+            const rec = await readAccountSave(discordId).catch(() => null);
+            if (rec && rec.save && Number.isFinite(rec.save.level)) {
+              level = validLevel(rec.save.level);
+            }
+          }
+          const qLevel = Number(url.searchParams.get('level'));
+          if (Number.isFinite(qLevel) && qLevel > 0) level = validLevel(qLevel);
+          if (level === null) level = 1;
+          const unlocks = online
+            ? await refreshPlayerUnlocks(online, { silent: true })
+            : await getUnlockState(discordId, level).catch(() => null);
+          if (!unlocks) {
+            return sendJson(res, 503, {
+              ok: false, error: '解放状態を取得できなかった', unlockPending: true,
+            });
+          }
+          return sendJson(res, 200, {
+            ok: true, discordId, level,
+            name: online ? online.name : null, unlocks,
           });
         }
         const body = await readBody(req);
@@ -6267,16 +6391,9 @@ const server = http.createServer(async (req, res) => {
           .find((q) => q.discordId === user.id && !q.spectator);
         const traderHit = trader ? islandAt(trader.x, trader.z) : null;
         if (trader && traderHit && traderHit.island.unlock) {
-          const state = await refreshPlayerUnlocks(trader, { silent: true })
-            .catch(() => null);
-          const entry = state && state.islands[traderHit.island.id];
-          if (!entry || !entry.unlocked) {
-            return sendJson(res, 409, {
-              ok: false,
-              error: `${traderHit.island.name}はまだ解放されていないよ（${unlockSummaryText(traderHit.island, entry)}）`,
-              lockedIsland: traderHit.island.id,
-              unlock: entry || null,
-            });
+          const result = await ensureIslandUnlocked(trader, traderHit.island.id);
+          if (!result.unlocked) {
+            return sendJson(res, 409, islandLockedData(traderHit.island, result));
           }
         }
       }
@@ -6436,6 +6553,9 @@ const server = http.createServer(async (req, res) => {
           .filter((q) => !q.spectator || q.id === p.id).map(publicPlayer),
         feed, chat: chatLog, count: visibleCount(),
         giantEvent: publicGiantEvent(),
+        // 解放状態（未取得ならnull＝判定保留。取得完了時は
+        // unlock_state イベントで後から届く）
+        unlocks: p.unlockState || null,
       });
       req.on('close', () => {
         if (p.sse === res) p.sse = null;
@@ -6556,7 +6676,9 @@ const server = http.createServer(async (req, res) => {
       };
       players.set(p.id, p);
       // 解放状態の取得が遅くても入室自体は止めない（3.5秒で打ち切り。
-      // 取得は裏で続き、クライアントも入室後に再取得する）
+      // 取得は裏で続き、完了したらSSE unlock_state で画面へ送る。
+      // クライアントも入室後に再取得＋失敗時はリトライする。
+      // 未取得の間は「判定保留」で、未解放扱いにはしない）
       await Promise.race([
         refreshPlayerUnlocks(p, { silent: true }).catch(() => {}),
         new Promise((r) => setTimeout(r, 3500)),
@@ -6925,15 +7047,9 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 400, { ok: false, error: 'その行き先はないよ' });
         }
         if (dest.unlock) {
-          await refreshPlayerUnlocks(p, { silent: true }).catch(() => {});
-          if (!isIslandUnlockedCached(p, dest.id)) {
-            const entry = p.unlockState && p.unlockState.islands[dest.id];
-            return sendJson(res, 409, {
-              ok: false,
-              error: `🔒 ${dest.name}はまだ解放されていないよ（${unlockSummaryText(dest, entry)}）`,
-              lockedIsland: dest.id,
-              unlock: entry || null,
-            });
+          const result = await ensureIslandUnlocked(p, dest.id);
+          if (!result.unlocked) {
+            return sendJson(res, 409, islandLockedData(dest, result));
           }
         }
         if (!rateOk(p, 'portal', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
@@ -7150,14 +7266,10 @@ const server = http.createServer(async (req, res) => {
         // 解放済み島の船着き場へ戻す。
         let lockedPassengerIds = null;
         if (island.unlock) {
-          await refreshPlayerUnlocks(p, { silent: true }).catch(() => {});
-          if (!isIslandUnlockedCached(p, island.id)) {
-            const entry = p.unlockState && p.unlockState.islands[island.id];
+          const result = await ensureIslandUnlocked(p, island.id);
+          if (!result.unlocked) {
             return sendJson(res, 409, {
-              ok: false,
-              error: `🔒 ${island.name}はまだ解放されていないよ（${unlockSummaryText(island, entry)}）`,
-              lockedIsland: island.id,
-              unlock: entry || null,
+              ...islandLockedData(island, result),
               nearestIsland: island.id,
               nearestDist: Math.round(near.dist),
             });
@@ -7167,10 +7279,8 @@ const server = http.createServer(async (req, res) => {
             for (const pid of p.boat.passengers) {
               const q = players.get(pid);
               if (!q) continue;
-              await refreshPlayerUnlocks(q, { silent: true }).catch(() => {});
-              if (!isIslandUnlockedCached(q, island.id)) {
-                lockedPassengerIds.add(pid);
-              }
+              const qResult = await ensureIslandUnlocked(q, island.id);
+              if (!qResult.unlocked) lockedPassengerIds.add(pid);
             }
           }
         }
@@ -7222,15 +7332,9 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 409, { ok: false, error: 'ここでは釣れないよ' });
         }
         if (castIsland.unlock && !giantHere) {
-          await refreshPlayerUnlocks(p, { silent: true }).catch(() => {});
-          if (!isIslandUnlockedCached(p, castIsland.id)) {
-            const entry = p.unlockState && p.unlockState.islands[castIsland.id];
-            return sendJson(res, 409, {
-              ok: false,
-              error: `🔒 ${castIsland.name}はまだ解放されていないよ（${unlockSummaryText(castIsland, entry)}）`,
-              lockedIsland: castIsland.id,
-              unlock: entry || null,
-            });
+          const result = await ensureIslandUnlocked(p, castIsland.id);
+          if (!result.unlocked) {
+            return sendJson(res, 409, islandLockedData(castIsland, result));
           }
         }
         p.castIslandId = giantHere ? null : castIsland.id;
@@ -7275,15 +7379,9 @@ const server = http.createServer(async (req, res) => {
         if (castTarget.islandId && castTarget.islandId !== castIsland.id) {
           const targetIsland = islandById(castTarget.islandId);
           if (targetIsland && targetIsland.unlock) {
-            await refreshPlayerUnlocks(p, { silent: true }).catch(() => {});
-            if (!isIslandUnlockedCached(p, targetIsland.id)) {
-              const entry = p.unlockState && p.unlockState.islands[targetIsland.id];
-              return sendJson(res, 409, {
-                ok: false,
-                error: `🔒 ${targetIsland.name}はまだ解放されていないよ（${unlockSummaryText(targetIsland, entry)}）`,
-                lockedIsland: targetIsland.id,
-                unlock: entry || null,
-              });
+            const result = await ensureIslandUnlocked(p, targetIsland.id);
+            if (!result.unlocked) {
+              return sendJson(res, 409, islandLockedData(targetIsland, result));
             }
           }
         }
@@ -7953,7 +8051,8 @@ module.exports = {
   weatherAt, WEATHERS, npcDefs, ABYSS_ISLAND, ABYSS_VORTEX, ABYSS_FISH,
   islandUnlockProgress, unlockConditionLabel, unlockSummaryText,
   portalPoint, portalArrivalPoint, isPortalIsland, hasPortal, PORTAL_LOCAL,
-  getUnlockState, emptyCatchStats, sanitizeCatchStats, MAX_ISLANDS,
+  getUnlockState, refreshPlayerUnlocks, ensureIslandUnlocked, islandLockedData,
+  emptyCatchStats, sanitizeCatchStats, MAX_ISLANDS,
   inAbyssZone, generateQuest, appraiseFee,
   APPRAISE_FROM_NONE, APPRAISE_MAX, APPRAISE_UP_RATE,
   makeFish, normalizeMutations, fishMutationEntries, mutationTotalMult,

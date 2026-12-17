@@ -3403,7 +3403,7 @@ function updateIslandLod(now, force = false) {
       else if (!entry.core.visible && dist < coreShow) entry.core.visible = true;
     }
     if (entry.lockSprite) {
-      entry.lockSprite.visible = entry.core.visible && !isIslandUnlocked(isl);
+      entry.lockSprite.visible = entry.core.visible && isIslandLockedConfirmed(isl);
     }
   }
   for (const entry of npcGroups) {
@@ -4746,7 +4746,7 @@ function buildIslandGroup(isl) {
   if (isl.unlock) {
     lockSprite = textSprite('🔒', { size: 72, worldH: 2.6 });
     lockSprite.position.set(isl.ox, GROUND_Y + 11, isl.oz + 22);
-    lockSprite.visible = !isIslandUnlocked(isl);
+    lockSprite.visible = isIslandLockedConfirmed(isl);
     root.add(lockSprite);
   }
   scene.add(root);
@@ -4758,7 +4758,7 @@ function syncIslandLockSprites() {
     const grp = islandGroups.get(isl.id);
     if (grp && grp.lockSprite) {
       grp.lockSprite.visible = (!grp.core || grp.core.visible)
-        && !isIslandUnlocked(isl);
+        && isIslandLockedConfirmed(isl);
     }
   }
 }
@@ -6817,6 +6817,8 @@ function connectEvents() {
     d.chat.forEach((c) => addChatLine(c, true)); // 履歴は未読に数えない
     d.feed.slice(-4).forEach((f) => addFeed(catchFeedText(f), f.color));
     setGiantEvent(d.giantEvent || null);
+    if (d.unlocks) applyUnlockState(d.unlocks);
+    else refreshUnlocks(); // 判定保留。再取得（失敗時はリトライ）
     updatePeople(d.count);
   });
   on('giant_event', (d) => {
@@ -6934,6 +6936,10 @@ function connectEvents() {
       : '🫧 水中だ…！中央の祭壇が光ってる');
     updateActionBtn();
     updateChips();
+  });
+  // join応答に間に合わなかった解放状態が後から届く
+  on('unlock_state', (d) => {
+    if (d && d.unlocks) applyUnlockState(d.unlocks);
   });
   on('island_unlocked', (d) => {
     addFeed(`🔓 ${d.icon || '🏝'} ${d.islandName}が解放された！上陸できるようになったよ`, '#8CE99A');
@@ -7849,6 +7855,12 @@ function isIslandUnlocked(isl) {
   const entry = unlockEntryOf(isl);
   return !!(entry && entry.unlocked);
 }
+// 解放状態が確認できていて、かつ未解放のときだけ true。
+// 未取得（確認中）は未解放扱いにしない
+function isIslandLockedConfirmed(isl) {
+  const entry = unlockEntryOf(isl);
+  return !!(entry && !entry.unlocked);
+}
 function unlockCondLabel(cond) {
   const isl = cond.islandId ? ISLANDS.find((i) => i.id === cond.islandId) : null;
   const islName = isl ? isl.name : 'その島';
@@ -7875,6 +7887,9 @@ function unlockCondText(isl, withProgress = true) {
     + (withProgress ? '（進捗を確認中…）' : '');
 }
 function lockedIslandHint(isl) {
+  if (!unlockEntryOf(isl)) {
+    return `⏳ ${isl.name}の解放状態を確認中だよ（少し待ってね）`;
+  }
   return `🔒 ${isl.name}はまだ解放されていないよ（${unlockCondText(isl)}）`;
 }
 function applyUnlockState(state) {
@@ -7887,12 +7902,28 @@ function applyUnlockState(state) {
   updateChips();
   updateActionBtn(); // 未解放表示（ボタン・ヒント）を最新状態に合わせる
 }
+let unlockRetryTimer = null;
+let unlockRetryCount = 0;
 async function refreshUnlocks() {
   try {
     const data = await apiJson('/api/islands/unlock');
     applyUnlockState(data);
+    unlockRetryCount = 0;
+    if (unlockRetryTimer) { clearTimeout(unlockRetryTimer); unlockRetryTimer = null; }
     return data;
-  } catch (_) { return null; }
+  } catch (_) {
+    // 取得できるまで少しずつ間隔を空けて再取得する
+    // （確認中のまま未解放表示で固まらないように）
+    if (!unlockRetryTimer && unlockRetryCount < 12) {
+      const delay = Math.min(30000, 2000 * (2 ** Math.min(4, unlockRetryCount)));
+      unlockRetryCount += 1;
+      unlockRetryTimer = setTimeout(() => {
+        unlockRetryTimer = null;
+        refreshUnlocks();
+      }, delay);
+    }
+    return null;
+  }
 }
 function mapBounds() {
   // ポータル島は船で行けない彼方にあるので地図の範囲に入れない
@@ -8021,7 +8052,10 @@ function renderWorldMap() {
     detail.appendChild(mkEl('div', 't',
       `${sel.icon} ${sel.name}（Lv${sel.requiredLevel}〜）`
       + (here && sel.id === here.id ? '・現在地' : '')
-      + (sel.unlock ? (unlocked ? '・解放済み' : '・🔒未解放') : '')));
+      + (sel.unlock
+        ? (unlocked ? '・解放済み'
+          : isIslandLockedConfirmed(sel) ? '・🔒未解放' : '・⏳確認中')
+        : '')));
     if (sel.desc) detail.appendChild(mkEl('div', '', sel.desc));
     if (sel.portal) {
       detail.appendChild(mkEl('div', '',
@@ -8031,7 +8065,9 @@ function renderWorldMap() {
       detail.appendChild(mkEl('div', 'lockcond',
         `解放条件: ${unlockCondText(sel)}`));
       detail.appendChild(mkEl('div', '',
-        '未解放の間はポータルでも行けず、釣り・ショップもできないよ。'));
+        isIslandLockedConfirmed(sel)
+          ? '未解放の間はポータルでも行けず、釣り・ショップもできないよ。'
+          : '解放状態を確認中だよ。少し待つと表示が更新されるよ。'));
     } else if (save.level < sel.requiredLevel) {
       detail.appendChild(mkEl('div', '',
         `今はLv${save.level}。レベル不足でも上陸・釣りはできるけど、${underLevelNote(sel.requiredLevel - save.level)}。`));
@@ -8118,7 +8154,8 @@ function renderPortalPanel(msg) {
     grow.append(
       mkEl('span', 'name',
         `${unlocked ? isl.icon : '🔒'} ${isl.name}（Lv${isl.requiredLevel}〜）`
-        + (isl.unlock && !unlocked ? '（未解放）' : '')),
+        + (isl.unlock && !unlocked
+          ? (entry ? '（未解放）' : '（確認中）') : '')),
       mkEl('div', 'sub', isl.unlock && !unlocked
         ? `解放条件: ${unlockCondText(isl)}`
         : (isl.id === 'home'
@@ -8232,9 +8269,10 @@ function updateCompass(now) {
     for (const isl of compassIslands) {
       const el = document.createElement('span');
       const unlocked = isIslandUnlocked(isl);
-      el.className = 'compassisland' + (unlocked ? '' : ' locked');
-      el.textContent = unlocked ? isl.icon : '🔒';
-      el.title = isl.name + (unlocked ? '' : '（未解放）');
+      const locked = isIslandLockedConfirmed(isl);
+      el.className = 'compassisland' + (locked ? ' locked' : '');
+      el.textContent = locked ? '🔒' : isl.icon;
+      el.title = isl.name + (locked ? '（未解放）' : unlocked ? '' : '（確認中）');
       box.appendChild(el);
     }
     const buoy = document.createElement('span');
