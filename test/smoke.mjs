@@ -1019,6 +1019,72 @@ try {
     const walletNoAuth = await fetch(WALLET_BASE + '/api/wallet');
     check('未ログインの財布取得は401', walletNoAuth.status === 401);
 
+    // ---- ワンタイムログインリンク（Discordの /3d釣り・遊ぶボタン） ----
+    const makeLoginToken = (overrides = {}, secret = 'test-sync-secret') => {
+      const payload = Buffer.from(JSON.stringify({
+        uid: '4443729501692698647', name: 'リンクテスト',
+        exp: Math.floor(Date.now() / 1000) + 300,
+        nonce: crypto.randomBytes(16).toString('hex'),
+        ...overrides,
+      })).toString('base64url');
+      const sig = crypto.createHmac('sha256', secret)
+        .update('fishing-login-link.' + payload).digest().toString('base64url');
+      return `${payload}.${sig}`;
+    };
+    const linkToken = makeLoginToken();
+    const linkLogin = await fetch(
+      WALLET_BASE + '/auth/link?t=' + encodeURIComponent(linkToken),
+      { redirect: 'manual' });
+    const linkCookie = linkLogin.headers.get('set-cookie') || '';
+    check('ワンタイムリンクでログインできセッションが発行される',
+      linkLogin.status === 302
+      && (linkLogin.headers.get('location') || '').includes('auth=ok')
+      && linkCookie.includes('fishing_session=ey')
+      && linkCookie.includes('HttpOnly'),
+      `${linkLogin.status} ${linkLogin.headers.get('location')}`);
+    const linkSession = linkCookie.split(';')[0];
+    const meLink = await (await fetch(WALLET_BASE + '/api/me', {
+      headers: { Cookie: linkSession },
+    })).json();
+    check('リンクログインのセッションで本人として認識される',
+      meLink.user && meLink.user.id === '4443729501692698647'
+      && meLink.user.name === 'リンクテスト', JSON.stringify(meLink));
+    const linkReuse = await fetch(
+      WALLET_BASE + '/auth/link?t=' + encodeURIComponent(linkToken),
+      { redirect: 'manual' });
+    check('ワンタイムリンクの再利用は拒否される',
+      linkReuse.status === 302
+      && (linkReuse.headers.get('location') || '').includes('auth=error')
+      && !(linkReuse.headers.get('set-cookie') || '')
+        .includes('fishing_session=ey'),
+      linkReuse.headers.get('location') || '');
+    const expiredToken = makeLoginToken({
+      exp: Math.floor(Date.now() / 1000) - 10,
+    });
+    const linkExpired = await fetch(
+      WALLET_BASE + '/auth/link?t=' + encodeURIComponent(expiredToken),
+      { redirect: 'manual' });
+    check('期限切れのログインリンクは拒否される',
+      (linkExpired.headers.get('location') || '').includes('auth=error')
+      && !(linkExpired.headers.get('set-cookie') || '')
+        .includes('fishing_session=ey'));
+    const forgedToken = makeLoginToken({}, 'wrong-secret');
+    const linkForged = await fetch(
+      WALLET_BASE + '/auth/link?t=' + encodeURIComponent(forgedToken),
+      { redirect: 'manual' });
+    check('改ざん（別秘密で署名）ログインリンクは拒否される',
+      (linkForged.headers.get('location') || '').includes('auth=error')
+      && !(linkForged.headers.get('set-cookie') || '')
+        .includes('fishing_session=ey'));
+    const longToken = makeLoginToken({
+      exp: Math.floor(Date.now() / 1000) + 86400,
+    });
+    const linkLong = await fetch(
+      WALLET_BASE + '/auth/link?t=' + encodeURIComponent(longToken),
+      { redirect: 'manual' });
+    check('期限が長すぎるログインリンクは拒否される',
+      (linkLong.headers.get('location') || '').includes('auth=error'));
+
     // 旧Webコイン＋旧バッグの移行は終了（申告しても入金・魚追加なし）
     const init1 = await wFetch('/api/wallet/init', {
       method: 'POST',

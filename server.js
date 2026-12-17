@@ -2589,6 +2589,80 @@ function sessionUser(req) {
   return verifySession(parseCookies(req)[SESSION_COOKIE], cfg.sessionSecret);
 }
 
+// ---- ワンタイムログインリンク（Discordの /3d釣り から発行） ----
+// カジノ方式: Botが共有秘密 COIN_SYNC_SECRET で HMAC 署名した短命トークンを
+// 本人だけに見える形で渡し、開くと通常のセッションクッキーを発行する。
+// 有効期限5分・nonceで1回限り（再利用は拒否）。署名対象に用途文字列を
+// 含めるので、コイン同期APIの秘密そのものとは互換にならない。
+const LOGIN_LINK_TTL_SEC = 300;
+const usedLoginNonces = new Map(); // nonce -> exp(ms)（メモリ用・掃除つき）
+let loginNoncesTableReady = null;
+function loginLinkSignature(payload, secret) {
+  return b64url(crypto.createHmac('sha256', secret)
+    .update('fishing-login-link.' + payload).digest());
+}
+function verifyLoginLinkToken(token, secret) {
+  if (!token || !secret || typeof token !== 'string' || token.length > 1024) return null;
+  const dot = token.lastIndexOf('.');
+  if (dot <= 0) return null;
+  const payload = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  const expect = loginLinkSignature(payload, secret);
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expect);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!data || !/^\d{5,25}$/.test(String(data.uid || ''))) return null;
+    if (typeof data.nonce !== 'string' || !/^[0-9a-f]{16,64}$/.test(data.nonce)) return null;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!Number.isFinite(data.exp) || data.exp <= nowSec) return null;
+    // 発行側が長すぎる期限を付けても受け付けない（最大10分先まで）
+    if (data.exp > nowSec + LOGIN_LINK_TTL_SEC * 2) return null;
+    return {
+      id: String(data.uid),
+      name: sanitizeText(data.name, 32) || 'ゲスト',
+      nonce: data.nonce,
+      expMs: data.exp * 1000,
+    };
+  } catch (_) {
+    return null;
+  }
+}
+// nonceを消費する。既に使われていれば false（再利用拒否）。
+// 本番（Turso）はテーブルへINSERTし、主キー競合で再利用を弾くので
+// サーバー再起動をまたいでも1回限りが保たれる。
+async function consumeLoginNonce(cfg, nonce, expMs) {
+  if (memorySaveMode()) {
+    const now = Date.now();
+    for (const [n, exp] of usedLoginNonces) {
+      if (exp <= now) usedLoginNonces.delete(n);
+    }
+    if (usedLoginNonces.has(nonce)) return false;
+    usedLoginNonces.set(nonce, expMs);
+    return true;
+  }
+  if (!loginNoncesTableReady) {
+    loginNoncesTableReady = tursoExec(cfg,
+      `CREATE TABLE IF NOT EXISTS fishing_login_nonces (
+         nonce TEXT PRIMARY KEY, exp INTEGER NOT NULL)`)
+      .catch((err) => { loginNoncesTableReady = null; throw err; });
+  }
+  await loginNoncesTableReady;
+  // 期限切れの掃除（失敗してもログイン自体は止めない）
+  tursoExec(cfg, 'DELETE FROM fishing_login_nonces WHERE exp < ?',
+    [Date.now()]).catch(() => {});
+  try {
+    await tursoExec(cfg,
+      'INSERT INTO fishing_login_nonces (nonce, exp) VALUES (?, ?)',
+      [nonce, expMs]);
+    return true;
+  } catch (err) {
+    if (/constraint|unique/i.test(String(err && err.message || ''))) return false;
+    throw err;
+  }
+}
+
 // ---- Turso (libSQL) HTTP pipeline ----
 function tursoArg(v) {
   if (v === null || v === undefined) return { type: 'null' };
@@ -5329,6 +5403,47 @@ const server = http.createServer(async (req, res) => {
         if (m) return fail('db' + m[1]);
         return fail(em.startsWith('db sql') ? 'db-sql' : 'db');
       }
+    }
+
+
+    // ワンタイムログインリンク（Discordの /3d釣り で発行、5分・1回限り）
+    if (req.method === 'GET' && url.pathname === '/auth/link') {
+      const cfg = authConfig();
+      const { secure } = requestOrigin(req);
+      const fail = (reason) => {
+        res.writeHead(302, {
+          Location: '/?auth=error&reason=' + encodeURIComponent(reason),
+          'Cache-Control': 'no-store',
+        });
+        return res.end();
+      };
+      const secret = coinSyncSecret();
+      if (!cfg.configured || !secret) return fail('config');
+      const user = verifyLoginLinkToken(url.searchParams.get('t') || '', secret);
+      if (!user) return fail('link');
+      try {
+        if (!(await consumeLoginNonce(cfg, user.nonce, user.expMs))) {
+          return fail('link-used');
+        }
+        if (!memorySaveMode()) {
+          await ensureAccountsTable(cfg);
+          await tursoExec(cfg,
+            `INSERT INTO fishing_accounts (discord_id, name, save_json, updated_at)
+             VALUES (?, ?, NULL, 0)
+             ON CONFLICT(discord_id) DO UPDATE SET name = excluded.name`,
+            [user.id, user.name]);
+        }
+      } catch (_) {
+        return fail('db');
+      }
+      res.writeHead(302, {
+        Location: '/?auth=ok',
+        'Set-Cookie': cookieHeader(SESSION_COOKIE,
+          signSession(user, cfg.sessionSecret),
+          Math.floor(SESSION_TTL_MS / 1000), secure),
+        'Cache-Control': 'no-store',
+      });
+      return res.end();
     }
 
     if (req.method === 'POST' && url.pathname === '/auth/logout') {

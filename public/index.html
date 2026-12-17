@@ -1155,7 +1155,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 <div class="overlay" id="joinoverlay">
   <div class="panel glass">
     <h1>🎣 よりみち釣り桟橋</h1>
-    <p>みんなと同じ桟橋で釣りができるWebゲーム。<br>Discordでログインして入ってね。</p>
+    <p>みんなと同じ桟橋で釣りができるWebゲーム。<br>Discordでログインして入ってね。<br>Discordの株価ボード「🎮遊ぶ」→「🎣 釣り」や `/3d釣り` のリンクからも入れるよ。</p>
     <input id="nameinput" maxlength="32" placeholder="ログイン状態を確認中…" autocomplete="off" readonly>
     <div id="joinerror"></div>
     <div id="authbox">
@@ -1304,7 +1304,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     <p>釣った魚はバッグ（40匹まで）に入る。バッグの魚は<b>手に持つ</b>ことができ、手に持った状態で他のプレイヤーに近づくと「あげる」ボタンが出て、その魚を相手のバッグへ渡せるよ（相手のバッグが満杯だと渡せない。もらった魚は図鑑にも記録される）。広場の屋台の商人に近づいて話す（Eキー）と、魚を売ってコインにしたり、性能の違う竿や餌を買ったりできる。買った餌の装備は<b>バッグ</b>から。釣るほどレベルが上がり、強い竿が買えるようになる。</p>
     <p><b>島と船</b>：商人のお店で船を買うと、桟橋の船着き場から船を出して<b>自分で操縦</b>できる。PCはW/S（前進・後退）とA/D（旋回）、矢印キーでもOK。スマホは左下スティック（上が前進、左右で旋回）。安い船は遅く、高い船は速い。島の陸地には乗り上げられないので、島の近くまで寄せれば、船着き場じゃなくても海岸のどこからでも「降りる」ボタンで下船できるよ。島に柵は無く、海岸の砂地を歩いて一周できる（崖は滑り降りられるけど登れない場所もあるよ）。操縦中はコンパスに島のアイコンが出るよ。<b>他の人の船に同乗</b>もできる（船が近くに来たら海岸などどこでも「○○の船に乗る」。運転手＋3人まで）。船の上では釣りと買い物はできない。島ごとに釣れる魚・お店の品揃え（竿・餌・船）・<b>釣れるレベル</b>が違う（夕凪島Lv3〜、星屑島Lv6〜、珊瑚島Lv8〜、火山島Lv12〜、雪原島Lv15〜、桜島Lv18〜、きのこ島Lv22〜、雷島Lv26〜、竜島Lv30〜）。レベルが足りない島でも投げることはできるけど、リールゲージの進みはレベル差で変わるよ（差が小さいと少し遅いだけ、差が大きいとかなり進みにくく、外れるとすぐ減る）（移動と商人の利用はできる）。竜島の先には<b>解放条件</b>のある島が6つあるよ（鍾乳島Lv32〜、砂丘島Lv34〜、紅葉島Lv36〜、極光島Lv38〜、遺跡島Lv41〜、天空島Lv44〜）。解放条件はレベルだけでなく、クエスト達成数・累計釣果・図鑑登録数・変異魚の数など（サーバーの記録で判定）。この6島は船では行けない場所にあるよ。解放したら、<b>よりみち島の広場のポータル</b>から移動できる（帰りもポータル）。未解放の間は釣り・ショップもできないよ。解放条件と進捗は右上の<b>🗺️ワールドマップ</b>で確認できる（船で行ける島の位置・必要レベル・自分の現在位置も分かる。ポータル島は一覧で確認）。解放した直後は必要レベルに少し足りないことがあるけど、そのときは従来通りレベル不足のまま釣れるよ。新しい島や魚がプレイ中に追加されることもある。</p>
     <p>桟橋と後ろの大きな島（丘やため池があるよ）を自由に歩き回れるよ。PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグ（カーソル固定）／左ドラッグで視点回転、ホイールでズーム。<b>Shiftを短く押すとシフトロック</b>（Roblox風）：カーソルが画面中央に固定され、マウス移動でカメラ回転、キャラはカメラの向きを向く。もう一度Shift短押し、またはEscで解除。スマホは左下スティックで移動（大きく倒すと走る）、画面右側ドラッグで視点、ピンチでズーム。釣りは水がある場所ならどこでもできるよ（海でも南西のため池でも。池では淡水魚が釣れる）。急な斜面は登れないけど、滑り降りたり斜面沿いに歩いたりはできるよ。池の中には入れない。ハマって動けなくなったら、右上の⚙設定から「広場に戻る」で今いる島の広場へ戻れるよ。管理者はPCで<b>Vキー</b>を押すとスペクテーター（自由飛行・他者から不可視）になり、WASD＋Space/Cで移動、ホイールで速度調整、もう一度Vで戻る。左の「目標」は<b>－ボタン</b>で隠せて、バッグ匹数（n/40）だけの表示になるよ（タップで戻る）。目標の下には短期目標（あと○コインで次の竿・この島の図鑑・連続○匹など）が1行出るよ。図鑑に初めて載る魚は釣果カードに<b>NEW</b>、サイズの自己ベスト更新は<b>自己ベスト！</b>と表示されるよ。</p>
-    <p><b>天候</b>：晴れ・曇り・雨・嵐・霧が3分ごとに切り替わるよ（全員同じ）。雨はLuck+15、嵐はLuck+35、霧はLure+15。コンパスの下に表示されるよ。<b>依頼（クエスト）</b>：商人のお店の「📜 依頼」タブや、島の住人から依頼を受けられる（同時に3つまで）。達成したら商人か住人に報告してコイン＋XPをもらおう。<b>鑑定</b>：バッグの魚を鑑定料（価格の12%・最低10コイン）で鑑定すると、確率で変異が付いたり1段階上がったりするよ（1匹につき3回まで。2つ持ちの魚は低い方の変異が上がるよ。鑑定では2つ目は付かない）。<b>保存</b>：バッグの魚に🔒を付けると「全て売る」でも売られず、鑑定・送る・手に持つもできなくなる（誤操作防止）。<b>贈り物</b>：バッグの魚をDiscord名で検索して、オフラインの人にも手紙付きで送れるよ。届いた贈り物はバッグの「🎁 受け取り箱」から受け取ってね。<b>深海</b>：南東の沖にある潜水ブイ（コンパスの🌊）に船で近づくと深海へ潜れるよ（Lv15〜）。足場の縁から投げると深海魚が釣れる。浮上ボタンでブイに戻れるよ。<b>住人</b>：各島に住人がいて、話しかけるとヒントや依頼をくれるよ。</p>
+    <p><b>天候</b>：晴れ・曇り・雨・嵐・霧が3分ごとに切り替わるよ（全員同じ）。雨はLuck+15、嵐はLuck+35、霧はLure+15。コンパスの下に表示されるよ。<b>依頼（クエスト）</b>：商人のお店の「📜 依頼」タブや、島の住人から依頼を受けられる（同時に3つまで）。達成したら商人か住人に報告してコイン＋XPをもらおう。<b>鑑定</b>：バッグの魚を鑑定料（価格の12%・最低10コイン）で鑑定すると、確率で変異が付いたり1段階上がったりするよ（1匹につき3回まで。2つ持ちの魚は低い方の変異が上がるよ。鑑定では2つ目は付かない）。<b>保存</b>：バッグの魚に🔒を付けると「全て売る」でも売られず、鑑定・送る・手に持つもできなくなる（誤操作防止）。<b>贈り物</b>：バッグの魚をDiscord名で検索して、オフラインの人にも手紙付きで送れるよ。届いた贈り物はバッグの「🎁 受け取り箱」から受け取ってね。<b>深海</b>：南東の沖にある深海の渦（コンパスの🌊）に船で近づくと「🌀 深海へ潜る」ボタンが出て、そこからだけ深海へ潜れるよ（Lv15〜）。足場の縁から投げると深海魚が釣れる。浮上ボタンで渦の海面に戻れるよ。<b>住人</b>：各島に住人がいて、話しかけるとヒントや依頼をくれるよ。</p>
     <p><b>魚影ポイント</b>：各島の水面に魚影と波紋の輪が1か所出るよ（4分ごとに移動。海にもため池にも出る）。ウキが輪の中に入るとLuck+15・Lure+10。<b>潮</b>：満潮・下げ潮・干潮・上げ潮が3分ごとに切り替わる（コンパスの下に表示。海だけに効いて、満潮はLuck+10、下げ潮はLure+10、上げ潮は両方+5、干潮は通常通り）。<b>コンボ</b>：逃がさず連続で釣るとXPが少し増えるよ（3連続+5%〜20連続以上+20%。逃げられるとリセット）。<b>竿の熟練度</b>：同じ竿で釣るほど熟練度が上がり、Luck・Lure・粘りが少しずつ増える（バッグの竿タブで確認。ログイン中のみ）。<b>実績・図鑑報酬</b>：図鑑画面の上に実績バッジと図鑑コンプリート報酬が出るよ。達成したら受け取ってね（自分で釣った記録で判定）。<b>週間ランキング</b>：図鑑画面で今週の匹数・最大サイズ・釣果額の上位が見られる（月曜リセット）。<b>注文掲示板</b>：商人の「📜 依頼」タブの下に今日の注文3件が出るよ。対象魚を納品すると売却額の1.35倍（上限あり）＋XPがもらえる（各注文1日1回まで）。魚影・潮・コンボ・熟練度のボーナスはオート釣りでは付かないよ。</p>
     <p><b>🐋 巨大魚イベント</b>：ときどき海の沖に巨大魚が現れるよ（アナウンスとコンパスの🐋、🗺️マップで場所が分かる）。<b>10分間</b>だけ船で近づいて、魚影の近くで船の上から投げられるよ。ほとんどは小魚が釣れて、たまに巨大魚がかかる。巨大魚はリールが重くて逃げられやすいけど、釣り上げれば高く売れるトロフィー魚だよ。釣れるのは<b>1人だけ</b>で、誰かが釣るか10分経つと消えるよ。オート釣りでは巨大魚は釣れないよ。</p>
     <p class="sub">コインはDiscordのコインと統一です。魚を売るとDiscordコインが増え、竿・餌・船を買うと減ります（反映まで最大30秒ほど）。レベル・竿・餌・船・図鑑はDiscordアカウントに保存され、端末を変えても引き継げます。名前はDiscordの表示名で固定です。BGMと効果音の音量は右上の⚙から調整でき、島ごとにBGMの雰囲気が変わるよ。右上の🔊は全体ミュート。</p>
@@ -1586,7 +1586,7 @@ function applyWorld(world, opts = {}) {
   if (Array.isArray(world.npcs)) NPCS = world.npcs;
   if (world.abyss && Array.isArray(world.abyss.fish)) {
     ABYSS_FISH = world.abyss.fish;
-    if (world.abyss.buoy) ABYSS_BUOY = world.abyss.buoy;
+    if (world.abyss.vortex || world.abyss.buoy) ABYSS_VORTEX = world.abyss.vortex || world.abyss.buoy;
   }
   const prevById = new Map(ISLANDS.map((i) => [i.id, i]));
   const prevFishNames = new Set(FISH_DEFS.keys());
@@ -1792,8 +1792,8 @@ const DEEP_ISLAND = normalizeIslandDef({
   fish: [], pondFish: [],
 });
 const WHIRLPOOL = { x: -330, z: -385, r: 4.5 }; // 潜れる渦（遠い海域の隅。サーバーと同一）
-// 深海エリア（公開）。沖の潜水ブイから潜れる。図鑑・コンパスに出してよい。
-let ABYSS_BUOY = { x: 170, z: 190, r: 6 };
+// 深海エリア（公開）。沖の深海の渦からだけ潜れる。図鑑・コンパスに出してよい。
+let ABYSS_VORTEX = { x: 170, z: 190, r: 6 };
 let ABYSS_FISH = [
   { name: '深海アンコウ', value: 170, weight: 30, minCm: 30, maxCm: 70, rarity: 'コモン', weightCoef: 14, color: '#4a5a7d', model: 'angler' },
   { name: 'デメニギス', value: 230, weight: 22, minCm: 10, maxCm: 20, rarity: 'アンコモン', weightCoef: 6, color: '#7dc9a8', model: 'fish' },
@@ -1804,7 +1804,7 @@ let ABYSS_FISH = [
 ];
 const ABYSS_ISLAND = normalizeIslandDef({
   id: '__abyss', name: '深海', icon: '🌊', ox: 220, oz: 400, requiredLevel: 15,
-  merchant: '', desc: '沖の潜水ブイから潜れる深海（Lv15〜）',
+  merchant: '', desc: '沖の深海の渦からだけ潜れる深海（Lv15〜）',
   shop: { rods: [], baits: [], boats: [] },
   theme: {
     sand: '#8a94a8', grass: '#1c3a5e', path: '#6b7d94', pierWood: '#4a5a6b', pierDark: '#33424f',
@@ -3412,14 +3412,15 @@ function updateIslandLod(now, force = false) {
     else if (!entry.group.visible && dist < 170) entry.group.visible = true;
   }
   for (const zone of lodZones) {
-    // 潜って移動した直後はカメラ追従前でもゾーンを必ず表示する
-    if (joined && ((zone.group === deepGroup
-          && inDeepZone(spectator ? specPos.x : myPos.x,
-            spectator ? specPos.z : myPos.z))
-        || (zone.group === abyssGroup
-          && inAbyssZone(spectator ? specPos.x : myPos.x,
-            spectator ? specPos.z : myPos.z)))) {
-      zone.group.visible = true;
+    // 深海・水中ゾーンは海底にあるので、中に入っているときだけ表示する。
+    // 海面（通常海域）から足場やクラゲが見えると、船で近づけない
+    // 謎の台に見えてしまうため、距離が近くても表示しない。
+    if (zone.insideOnly) {
+      const px = spectator ? specPos.x : myPos.x;
+      const pz = spectator ? specPos.z : myPos.z;
+      zone.group.visible = joined && (zone.insideOnly === 'deep'
+        ? inDeepZone(px, pz)
+        : inAbyssZone(px, pz));
       continue;
     }
     const dist = Math.hypot(zone.x - camFocus.x, zone.z - camFocus.z);
@@ -3497,7 +3498,7 @@ async function initThree() {
   for (const isl of ISLANDS) buildIslandGroup(isl);
   buildIslandAndLighthouse(); buildClouds();
   buildWhirlpool(); buildDeepZone();
-  buildAbyssBuoy(); buildAbyssZone(); buildNpcs(); buildRain();
+  buildAbyssVortex(); buildAbyssZone(); buildNpcs(); buildRain();
   buildShadowSpots();
   applyQualityTier();
   updateIslandLod(performance.now(), true);
@@ -4927,41 +4928,57 @@ function buildDeepZone() {
     deepBubbles.push(b);
   }
   g.position.set(DEEP_ISLAND.ox, 0, DEEP_ISLAND.oz);
+  g.visible = false; // 中に入ったときだけ表示（海面からは見せない）
   scene.add(g);
   deepGroup = g;
-  lodZones.push({ group: g, x: DEEP_ISLAND.ox, z: DEEP_ISLAND.oz, show: 260, hide: 285 });
+  lodZones.push({ group: g, x: DEEP_ISLAND.ox, z: DEEP_ISLAND.oz, insideOnly: 'deep' });
 }
 
-// 潜水ブイ（深海への入口。公開エリアなので目印あり）
-let abyssBuoyGroup = null, abyssJellies = [], abyssBubbles = [], npcGroups = [];
-function buildAbyssBuoy() {
+// 深海の渦（深海への唯一の入口。公開エリアなので目印あり）。
+// 船で近づいたときだけ「🌀 深海へ潜る」ボタンが出る。渦の上を
+// 船で通ることはできるが、潜る操作なしに深海へ落ちたりはしない。
+let abyssVortexGroup = null, abyssJellies = [], abyssBubbles = [], npcGroups = [];
+function buildAbyssVortex() {
   const g = new THREE.Group();
-  const mat = (c, e) => new THREE.MeshLambertMaterial({ color: c, emissive: e || 0x000000 });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.42, 10, 28), mat(0xff8fa3));
-  ring.rotation.x = Math.PI / 2;
-  ring.position.y = 0.35;
-  g.add(ring);
-  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.2, 8, 28), mat(0xffffff));
-  ring2.rotation.x = Math.PI / 2;
-  ring2.position.y = 0.62;
-  g.add(ring2);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.4, 8), mat(0x4a5a6b));
-  pole.position.y = 2.0;
-  g.add(pole);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10),
-    sharedBasic(0x9fe8ff));
-  lamp.position.y = 3.9;
-  g.add(lamp);
-  const flag = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.7, 0.06), mat(0x55d6f5, 0x1a6b84));
-  flag.position.set(0.8, 3.3, 0);
-  g.add(flag);
-  const label = textSprite('🌊 深海', { color: '#9fe8ff', worldH: 0.8 });
-  label.position.y = 5.0;
+  // 暗い渦の中心（すり鉢状に沈む円盤）
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(5.6, 36),
+    new THREE.MeshBasicMaterial({ color: 0x06303f, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.16;
+  g.add(disc);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(1.7, 28),
+    new THREE.MeshBasicMaterial({ color: 0x02141f, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+  hole.rotation.x = -Math.PI / 2;
+  hole.position.y = 0.2;
+  g.add(hole);
+  // 回る泡の輪（半径ごとに少しずつ高さを変えて渦らしく）
+  for (const [r, tube, op, y] of [[1.1, 0.09, 0.7, 0.3], [2.1, 0.1, 0.6, 0.26],
+      [3.2, 0.11, 0.5, 0.22], [4.4, 0.12, 0.42, 0.19], [5.5, 0.13, 0.32, 0.16]]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, 56),
+      new THREE.MeshBasicMaterial({ color: 0xeafcff, transparent: true, opacity: op }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = y;
+    ring.scale.set(1, 0.86, 1);
+    g.add(ring);
+  }
+  // 渦に巻き込まれる泡の粒（回転はグループ全体で付ける）
+  const foamMat = new THREE.MeshBasicMaterial({
+    color: 0xdff6ff, transparent: true, opacity: 0.75,
+  });
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 4.2;
+    const r = 0.7 + (i / 26) * 4.6;
+    const foam = new THREE.Mesh(new THREE.SphereGeometry(0.13 + (i % 4) * 0.05, 8, 6), foamMat);
+    foam.position.set(Math.cos(a) * r, 0.24, Math.sin(a) * r * 0.86);
+    g.add(foam);
+  }
+  const label = textSprite('🌀 深海の渦', { color: '#9fe8ff', worldH: 0.85 });
+  label.position.y = 3.4;
   g.add(label);
-  g.position.set(ABYSS_BUOY.x, 0, ABYSS_BUOY.z);
+  g.position.set(ABYSS_VORTEX.x, 0, ABYSS_VORTEX.z);
   scene.add(g);
-  abyssBuoyGroup = g;
-  lodZones.push({ group: g, x: ABYSS_BUOY.x, z: ABYSS_BUOY.z, show: 260, hide: 285 });
+  abyssVortexGroup = g;
+  lodZones.push({ group: g, x: ABYSS_VORTEX.x, z: ABYSS_VORTEX.z, show: 260, hide: 285 });
 }
 // 深海ゾーン（海底の足場・発光サンゴ・クラゲ・泡）
 function buildAbyssZone() {
@@ -5048,9 +5065,10 @@ function buildAbyssZone() {
   label.position.set(0, GROUND_Y + 4.2, 6);
   g.add(label);
   g.position.set(ABYSS_ISLAND.ox, 0, ABYSS_ISLAND.oz);
+  g.visible = false; // 中に入ったときだけ表示（海面からは見せない）
   scene.add(g);
   abyssGroup = g;
-  lodZones.push({ group: g, x: ABYSS_ISLAND.ox, z: ABYSS_ISLAND.oz, show: 260, hide: 285 });
+  lodZones.push({ group: g, x: ABYSS_ISLAND.ox, z: ABYSS_ISLAND.oz, insideOnly: 'abyss' });
 }
 // 住人NPC（商人と同じ体型で色・名前違い。全員同じ位置）
 function buildNpcs() {
@@ -5136,9 +5154,9 @@ function updateWeatherFx(dt, t, deepHere, abyssHere) {
       }
     }
   }
-  if (abyssBuoyGroup && abyssBuoyGroup.visible) {
-    abyssBuoyGroup.position.y = Math.sin(t * 1.6) * 0.18;
-    abyssBuoyGroup.rotation.y = Math.sin(t * 0.4) * 0.2;
+  if (abyssVortexGroup && abyssVortexGroup.visible) {
+    // 深海の渦はゆっくり回り続ける
+    abyssVortexGroup.rotation.y -= dt * 0.9;
   }
   if (abyssGroup && abyssGroup.visible) {
     for (const jelly of abyssJellies) {
@@ -7843,7 +7861,7 @@ async function refreshUnlocks() {
 function mapBounds() {
   // ポータル島は船で行けない彼方にあるので地図の範囲に入れない
   const pts = ISLANDS.filter((i) => !i.portal).map((i) => ({ x: i.ox, z: i.oz }));
-  pts.push({ x: ABYSS_BUOY.x, z: ABYSS_BUOY.z });
+  pts.push({ x: ABYSS_VORTEX.x, z: ABYSS_VORTEX.z });
   if (giantEvent) pts.push({ x: giantEvent.x, z: giantEvent.z });
   if (joined && !currentIsland().portal) pts.push({ x: myPos.x, z: myPos.z });
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -7898,15 +7916,15 @@ function renderWorldMap() {
     map.appendChild(btn);
   }
   const buoy = mkEl('button', 'mapisland');
-  buoy.style.left = px(ABYSS_BUOY.x);
-  buoy.style.top = pz(ABYSS_BUOY.z);
+  buoy.style.left = px(ABYSS_VORTEX.x);
+  buoy.style.top = pz(ABYSS_VORTEX.z);
   buoy.title = `深海（Lv${ABYSS_ISLAND.requiredLevel}〜）`;
   buoy.append(mkEl('span', 'ic', '🌊'), mkEl('span', 'nm', '深海'));
   buoy.addEventListener('click', () => {
     detail.innerHTML = '';
     detail.append(
       mkEl('div', 't', `🌊 深海（Lv${ABYSS_ISLAND.requiredLevel}〜）`),
-      mkEl('div', '', '沖の潜水ブイから潜れるよ。レベル不足でも潜れるけど、リールの進みが遅くなる。'),
+      mkEl('div', '', '沖の深海の渦からだけ潜れるよ。レベル不足でも潜れるけど、リールの進みが遅くなる。'),
     );
     mapSelectedIslandId = null;
     for (const el of map.querySelectorAll('.mapisland.sel')) {
@@ -8186,11 +8204,11 @@ function updateCompass(now) {
     const buoy = document.createElement('span');
     buoy.className = 'compassisland';
     buoy.textContent = '🌊';
-    buoy.title = '深海（潜水ブイ）';
+    buoy.title = '深海（深海の渦）';
     box.appendChild(buoy);
   }
   const compassTargets = compassIslands.map((isl) => dockPos(isl))
-    .concat([{ x: ABYSS_BUOY.x, z: ABYSS_BUOY.z }]);
+    .concat([{ x: ABYSS_VORTEX.x, z: ABYSS_VORTEX.z }]);
   compassTargets.forEach((d, i) => {
     const el = box.children[i];
     const bearing = Math.atan2(d.x - myPos.x, -(d.z - myPos.z)) * 180 / Math.PI;
@@ -8880,7 +8898,7 @@ function bindInput() {
   $('portalbtn').addEventListener('click', () => openPortal());
   $('deepbtn').addEventListener('click', () => {
     if (inDeepZone(myPos.x, myPos.z) || inAbyssZone(myPos.x, myPos.z)) surfaceBoat();
-    else if (nearAbyssBuoy()) diveAbyss();
+    else if (nearAbyssVortex()) diveAbyss();
     else diveBoat();
   });
   $('giftsearchbtn').addEventListener('click', searchGiftAccounts);
@@ -9130,7 +9148,7 @@ function nearMerchantIsland() {
 }
 function nearMerchant() { return !!nearMerchantIsland(); }
 function tryTalk() {
-  if (onBoat() && nearAbyssBuoy()) { diveAbyss(); return; }
+  if (onBoat() && nearAbyssVortex()) { diveAbyss(); return; }
   if (onBoat() && nearWhirlpool()) { diveBoat(); return; }
   if (inDeepZone(myPos.x, myPos.z) && nearAltar()) { openEnchant(); return; }
   if (onBoat()) { leaveBoat(); return; }
@@ -9374,7 +9392,7 @@ async function surfaceBoat() {
       av.riding = null;
     }
     applyTeleport(data.x, data.z, data.rotY);
-    setHint(fromAbyss ? '🌊 潜水ブイの海面に戻った！' : '🌀 海面に戻った！');
+    setHint(fromAbyss ? '🌊 深海の渦の海面に戻った！' : '🌀 海面に戻った！');
   } else {
     myBoat = null;
     myRiding = null;
@@ -10636,17 +10654,17 @@ function openNpcRefresh(npc) {
   openNpc(npc);
   $('npcmsg').textContent = msg;
 }
-// 深海ブイ
-function nearAbyssBuoy() {
+// 深海の渦（船で近づいたときだけ潜れる）
+function nearAbyssVortex() {
   if (!joined || spectator || !onBoat() || myState !== 'idle') return false;
   const bp = myBoatPos();
-  return Math.hypot(bp.x - ABYSS_BUOY.x, bp.z - ABYSS_BUOY.z) <= ABYSS_BUOY.r;
+  return Math.hypot(bp.x - ABYSS_VORTEX.x, bp.z - ABYSS_VORTEX.z) <= ABYSS_VORTEX.r;
 }
 async function diveAbyss() {
-  if (!nearAbyssBuoy()) return;
+  if (!nearAbyssVortex()) return;
   const { status, data } = await action('dive_abyss');
   if (status !== 200 || !data.ok) {
-    setHint(data.error || '潜れなかった。潜水ブイにもっと近づいてみて');
+    setHint(data.error || '潜れなかった。深海の渦にもっと近づいてみて');
     return;
   }
   myBoat = null;
@@ -11098,6 +11116,15 @@ function animateFrame() {
     };
     const resolved = resolveBoatMove({ x: myBoat.x, z: myBoat.z }, desired);
     if (resolved.blocked && Math.abs(myBoat.speed) > 1) myBoat.speed *= 0.35;
+    // 世界の端で止まったときは理由を出す（見えない壁で固まったと
+    // 思われないように。連打防止に8秒に1回まで）
+    if ((desired.x < SEA_BOUNDS.minX || desired.x > SEA_BOUNDS.maxX
+        || desired.z < SEA_BOUNDS.minZ || desired.z > SEA_BOUNDS.maxZ)
+        && Math.abs(myBoat.speed) > 0.5
+        && performance.now() - (myBoat._boundHintAt || 0) > 8000) {
+      myBoat._boundHintAt = performance.now();
+      setHint('🌊 ここが海の端だよ。これ以上は行けないみたい');
+    }
     myBoat.x = resolved.x;
     myBoat.z = resolved.z;
     myPos = { x: myBoat.x, z: myBoat.z };
@@ -11332,6 +11359,16 @@ function animateFrame() {
   // アバター更新
   for (const av of avatars.values()) {
     const isMe = av.id === (me && me.playerId);
+    if (!isMe) {
+      // 深海・水中ゾーンの中と海面では互いに見えない（海面から
+      // 深海の足場にいる人が浮いて見えないように）
+      const vx = spectator ? specPos.x : myPos.x;
+      const vz = spectator ? specPos.z : myPos.z;
+      const sameZone = (inDeepZone(av.targetX, av.targetZ) === inDeepZone(vx, vz))
+        && (inAbyssZone(av.targetX, av.targetZ) === inAbyssZone(vx, vz));
+      av.group.visible = sameZone;
+      if (!sameZone) continue;
+    }
     // 遠い他プレイヤーは3フレームに1回だけ更新（dtを3倍して追いつく）
     let adt = dt;
     if (!isMe && camFocus
@@ -11644,12 +11681,12 @@ function animateFrame() {
   const inDeep = joined && !spectator && inDeepZone(myPos.x, myPos.z);
   const inAbyss = joined && !spectator && inAbyssZone(myPos.x, myPos.z);
   const whirlNear = nearWhirlpool();
-  const buoyNear = nearAbyssBuoy();
+  const vortexNear = nearAbyssVortex();
   setBtnText('deepbtn', (inDeep || inAbyss) ? '🫧 浮上する'
-    : buoyNear ? '🌊 深海へ潜る' : '🌀 潜る');
+    : vortexNear ? '🌀 深海へ潜る' : '🌀 潜る');
   $('deepbtn').classList.toggle('show',
     ((inDeep || inAbyss) && myState === 'idle' && !onBoat())
-    || whirlNear || buoyNear);
+    || whirlNear || vortexNear);
   $('portalbtn').classList.toggle('show',
     !!nearPortalIsland() && !charging);
   setBtnText('altarbtn', '✨ 祭壇でエンチャント');
