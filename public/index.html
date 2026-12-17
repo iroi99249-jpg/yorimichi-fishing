@@ -1511,6 +1511,10 @@ function normalizeIslandDef(raw) {
     merchantColor: hexNum(raw.merchantColor, 0x2f7d6b),
     merchantHat: hexNum(raw.merchantHat, 0xffd166),
     desc: raw.desc || '',
+    // ポータル島フラグ。これが落ちると waterAt がポータル島の海を
+    // 水面と判定できず、桟橋・海岸で釣れなくなる（行き先一覧・
+    // ポータルボタン・船ボタン除外も全部このフラグ依存）
+    portal: raw.portal === true,
     pondLabel: (typeof raw.pondLabel === 'string' && raw.pondLabel)
       ? raw.pondLabel.slice(0, 16) : 'ため池',
     unlock: Array.isArray(raw.unlock) && raw.unlock.length
@@ -7524,17 +7528,31 @@ function updatePeople(n) { $('peoplechip').textContent = `👥 ${n}人`; }
 function setHint(t) { $('hint').textContent = t; }
 
 let lastCanCast = null;
+let lastLockedHintId = null;
 function updateActionBtn() {
   const btn = $('actionbtn');
   btn.classList.remove('bite', 'reeling');
   lastCanCast = canCastHere();
+  // 未解放島にいる場合は「水辺へ行こう」ではなく理由を出す
+  // （管理者TPで来た場合も含む。解放済みなら通常通り釣れる）
+  const lockedIsl = (joined && myState === 'idle' && !charging && !flying)
+    ? castLockedIsland() : null;
+  if (lockedIsl) {
+    if (lastLockedHintId !== lockedIsl.id) {
+      lastLockedHintId = lockedIsl.id;
+      setHint(lockedIslandHint(lockedIsl) + '。解放したらポータルから来てね');
+    }
+  } else {
+    lastLockedHintId = null;
+  }
   // レベル不足でもボタンは有効（投げられるがゲージの進みはレベル差で変わる）
-  btn.disabled = onBoat()
+  btn.disabled = onBoat() || !!lockedIsl
     || (joined && myState === 'idle' && !lastCanCast && !charging);
   if (flying) btn.textContent = '🕊 Fly中（管理パネルでOFF）';
   else if (myBoat) btn.textContent = '⛵ 操縦中（W/S前後・A/D旋回）';
   else if (myRiding) btn.textContent = '⛵ 同乗中';
   else if (charging) btn.textContent = '離して投げる！';
+  else if (lockedIsl) btn.textContent = '🔒 未解放だから釣れないよ';
   else if (myState === 'idle') btn.textContent = lastCanCast ? '🎣 長押しで投げる' : '水辺へ行こう';
   else if (myState === 'waiting') btn.textContent = '…待つ（Shake!）';
   else if (myState === 'bite') { btn.textContent = '！合わせる！'; btn.classList.add('bite'); }
@@ -7608,6 +7626,7 @@ function applyUnlockState(state) {
   syncIslandLockSprites();
   if (!$('mapoverlay').classList.contains('hidden')) renderWorldMap();
   updateChips();
+  updateActionBtn(); // 未解放表示（ボタン・ヒント）を最新状態に合わせる
 }
 async function refreshUnlocks() {
   try {

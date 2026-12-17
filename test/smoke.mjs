@@ -249,6 +249,33 @@ try {
       && guestUnlock.islands.shonyu.unlocked === true
       && guestUnlock.islands.tenku.unlocked === true,
       JSON.stringify(guestUnlock).slice(0, 300));
+    // クライアントの島定義正規化で portal フラグが落ちると、ポータル島の
+    // 海が水面判定にならず桟橋・海岸で釣れない／ポータル行き先が空になる
+    // （2026-12-17 実機報告の回帰テスト）。配信ページから関数を抜き出して実行。
+    const normStart = page.indexOf('function normalizeIslandDef(raw)');
+    const normEnd = page.indexOf('\nlet threeReady', normStart);
+    const normFn = normStart >= 0 && normEnd > normStart
+      ? new Function('hexNum', 'FALLBACK_SHOP',
+        page.slice(normStart, normEnd) + '\nreturn normalizeIslandDef;')(
+        (c, fb) => (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)
+          ? parseInt(c.slice(1), 16) : fb), {})
+      : null;
+    const normPortal = normFn && normFn({
+      id: 'shonyu', name: '鍾乳島', ox: -400, oz: 720, portal: true,
+      requiredLevel: 32, unlock: [{ type: 'level', need: 30 }],
+      theme: {}, fish: [], pondFish: [], shop: { rods: [], baits: [], boats: [] },
+    });
+    const normNormal = normFn && normFn({
+      id: 'home', name: 'よりみち島', ox: 0, oz: 0, requiredLevel: 1,
+      theme: {}, fish: [], pondFish: [], shop: { rods: [], baits: [], boats: [] },
+    });
+    check('クライアント島定義でportalフラグが保持される（ポータル島で釣れる前提）',
+      !!normPortal && normPortal.portal === true
+      && Array.isArray(normPortal.unlock) && normPortal.unlock.length === 1
+      && !!normNormal && normNormal.portal === false
+      && page.includes('🔒 未解放だから釣れないよ'),
+      JSON.stringify([normPortal && normPortal.portal,
+        normNormal && normNormal.portal]));
   }
   check('閉じるボタンがパネル下部に常時固定（sticky）で配信される',
     page.includes('.panel .closebtn') && page.includes('position: sticky; bottom: 10px'));
@@ -1360,6 +1387,17 @@ try {
           ?.x === -400
         && newIslands.every((i) => Math.hypot(i.ox - 170, i.oz - 190) > 90),
         JSON.stringify(overlap));
+      // 全ポータル島で桟橋（船着き場・中央）・南海岸・池の縁から
+      // キャスト先（水面）が見つかること（SEA_BOUNDS外でも釣れる）
+      check('全ポータル島の桟橋・海岸・池でキャスト先が見つかる',
+        newIslands.every((i) =>
+          srv.findCastTarget(i.ox + 13.5, i.oz + 1.5, 0, 60)?.kind === 'sea'
+          && srv.findCastTarget(i.ox, i.oz + 1.5, 0, 60)?.kind === 'sea'
+          && srv.findCastTarget(i.ox, i.oz + 4.2, 0, 60)?.kind === 'sea'
+          && srv.findCastTarget(i.ox - 19, i.oz + 26.5, Math.PI, 60)?.kind === 'pond'),
+        JSON.stringify(newIslands.map((i) => [i.id,
+          srv.findCastTarget(i.ox + 13.5, i.oz + 1.5, 0, 60)?.kind,
+          srv.findCastTarget(i.ox - 19, i.oz + 26.5, Math.PI, 60)?.kind])));
       const shonyu = srv.ISLANDS.find((i) => i.id === 'shonyu');
       const lockedProg = srv.islandUnlockProgress(shonyu, {
         level: 50, questClaimed: 0,
