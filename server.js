@@ -2274,11 +2274,12 @@ function rateOk(p, key, intervalMs) {
   return true;
 }
 
-function sendJson(res, status, obj) {
+function sendJson(res, status, obj, extraHeaders) {
   const body = JSON.stringify(obj);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    ...(extraHeaders || {}),
   });
   res.end(body);
 }
@@ -4958,6 +4959,31 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/api/health') {
       return sendJson(res, 200, { ok: true, players: visibleCount() });
+    }
+
+    // ---- 観戦用公開API（認証なし・読み取り専用）----
+    // 外部ページ（Museスペース等）から今の様子を3D表示するためのもの。
+    // 返すのは表示に必要な公開情報だけ（publicPlayer相当＋釣果フィード直近10件）。
+    // Discord ID・トークン・残高・セーブ等の私的情報は含めない。
+    // スペクテーター中の管理者は含めない（本人以外に見せない仕様を維持）。
+    if (req.method === 'GET' && url.pathname === '/api/spectate') {
+      const list = [...players.values()]
+        .filter((p) => !p.spectator).map(publicPlayer);
+      return sendJson(res, 200, {
+        ok: true,
+        count: list.length,
+        players: list,
+        feed: feed.slice(-10).map((e) => ({
+          name: e.name, color: e.color, at: e.at,
+          fish: e.fish ? {
+            name: e.fish.name, rarity: e.fish.rarity,
+            size: e.fish.size, color: e.fish.color, model: e.fish.model,
+            mutation: e.fish.mutation || e.fish.variant || null,
+            mutation2: e.fish.mutation2 || e.fish.variant2 || null,
+          } : null,
+        })),
+        at: Date.now(),
+      }, { 'Access-Control-Allow-Origin': '*' });
     }
 
     // ---- Discordログイン＋アカウント保存 ----

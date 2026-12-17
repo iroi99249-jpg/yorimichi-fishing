@@ -2393,6 +2393,28 @@ try {
     snap.data.players.length === 2 && snap.data.count === 2
     && snap.data.players.every((p) => Number.isFinite(p.z) && Number.isFinite(p.rotY) && p.rodId && p.level >= 1));
 
+  // 観戦用公開API: 認証なしで読め、CORS付き、私的情報を含まない
+  {
+    const res = await fetch(BASE + '/api/spectate');
+    const spec = await res.json().catch(() => ({}));
+    check('観戦API（認証なし・200・CORS）',
+      res.status === 200 && spec.ok === true
+      && res.headers.get('access-control-allow-origin') === '*',
+      `${res.status} ${res.headers.get('access-control-allow-origin')}`);
+    check('観戦API（2人・名前/位置/色/状態・count一致）',
+      spec.count === 2 && Array.isArray(spec.players) && spec.players.length === 2
+      && spec.players.some((p) => p.name === 'テストA')
+      && spec.players.every((p) => Number.isFinite(p.x) && Number.isFinite(p.z)
+        && Number.isFinite(p.y) && Number.isFinite(p.rotY) && p.color && p.state),
+      JSON.stringify(spec.players));
+    check('観戦API（私的情報を含まない）',
+      spec.players.every((p) => !('token' in p) && !('discordId' in p)
+        && !('coins' in p) && !('save' in p) && !('spectator' in p))
+      && Array.isArray(spec.feed) && spec.feed.length <= 10
+      && spec.feed.every((e) => !('id' in e)),
+      JSON.stringify(spec).slice(0, 300));
+  }
+
   const act = (p, type, extra = {}) =>
     post('/api/action', { playerId: p.playerId, token: p.token, type, ...extra });
   // 現在位置を追跡しながら少しずつ歩くヘルパー（速度検証に引っかからない歩行）
