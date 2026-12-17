@@ -232,7 +232,11 @@ try {
     && page.includes('mapmarker') && page.includes('解放条件')
     && page.includes('compassisland') && page.includes('未解放')
     && page.includes('pondLabel') && page.includes('地下湖')
-    && page.includes('鍾乳島Lv32〜') && page.includes('天空島Lv44〜'));
+    && page.includes('鍾乳島Lv32〜') && page.includes('天空島Lv44〜')
+    && page.includes('id="portalbtn"') && page.includes('id="portaloverlay"')
+    && page.includes('function renderPortalPanel')
+    && page.includes('function travelPortal')
+    && page.includes('船では行けない'));
   {
     // マップ描画コードに隠しエリアを出さない
     const mapCode = page.slice(page.indexOf('function renderWorldMap()'),
@@ -1343,9 +1347,17 @@ try {
           }
         }
       }
-      check('新島の配置（既存島と重ならず船着き場が海・深海ブイと干渉しない）',
+      check('新島の配置（ポータル海域で船では到達できず、既存島と重ならない）',
         overlap.length === 0
-        && srv.ISLANDS.every((i) => srv.isSea(i.ox + 19.5, i.oz - 2.5))
+        && newIslands.every((i) => i.portal === true && i.oz === 720)
+        && srv.ISLANDS.filter((i) => !i.portal)
+          .every((i) => srv.isSea(i.ox + 19.5, i.oz - 2.5))
+        && newIslands.every((i) => !srv.isSea(i.ox + 19.5, i.oz - 2.5)
+          && !srv.isSea(i.ox, i.oz - 10)
+          && srv.waterAt(i.ox, i.oz - 8)?.kind === 'sea'
+          && srv.waterAt(i.ox - 19, i.oz + 33)?.kind === 'pond')
+        && srv.validateSavedPosition({ island: 'shonyu', x: -300, z: -203, rotY: 0 })
+          ?.x === -400
         && newIslands.every((i) => Math.hypot(i.ox - 170, i.oz - 190) > 90),
         JSON.stringify(overlap));
       const shonyu = srv.ISLANDS.find((i) => i.id === 'shonyu');
@@ -2243,44 +2255,68 @@ try {
         .find((c) => c.type === 'quests').done === false,
       JSON.stringify(unlock2.data.islands.shonyu));
     const adminUnlock = await aFetch('/api/islands/unlock');
-    check('管理者は全島解放扱い',
-      adminUnlock.data.bypass === true
-      && adminUnlock.data.islands.tenku.unlocked === true,
+    check('管理者も解放条件が必要（全島解放の例外なし）',
+      adminUnlock.data.bypass === false
+      && adminUnlock.data.islands.tenku.unlocked === false
+      && adminUnlock.data.islands.shonyu.unlocked === false,
       JSON.stringify(adminUnlock.data).slice(0, 200));
-    // 未解放島へ船で近づくことはできるが上陸できない
+    // 管理者パネルTPで未解放島へ行っても釣り・ポータル移動はできない
+    const aJoin2 = await aFetch('/api/join', { method: 'POST', body: JSON.stringify({}) });
+    const ap2 = aJoin2.data;
+    const aAct2 = async (type, extra = {}) => {
+      const res = await fetch(WALLET_BASE + '/api/action', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: ap2.playerId, token: ap2.token, type, ...extra }),
+      });
+      return { status: res.status, data: await res.json().catch(() => null) };
+    };
+    const adminTpLocked = await aAct2('teleport', { islandId: 'shonyu' });
+    // 桟橋へ歩いてキャストを試みる（未解放なのでサーバーが拒否する）
+    let aPos2 = { x: ap2.x, z: ap2.z };
+    if (adminTpLocked.data.ok) aPos2 = { x: adminTpLocked.data.x, z: adminTpLocked.data.z };
+    for (let i = 0; i < 80 && Math.hypot(-400 - aPos2.x, 721.5 - aPos2.z) > 0.15; i++) {
+      const dx = -400 - aPos2.x, dz = 721.5 - aPos2.z;
+      const d = Math.hypot(dx, dz);
+      const step = Math.min(1.2, d);
+      const mv = await aAct2('move', {
+        x: aPos2.x + dx / d * step, z: aPos2.z + dz / d * step, rotY: 0, moving: true,
+      });
+      aPos2 = { x: mv.data.x, z: mv.data.z };
+      await sleep(110);
+    }
+    const adminCastLocked = await aAct2('cast', { rodId: 'admin', power: 50, rotY: 0 });
+    const adminBoatLocked = await aAct2('boat_launch', { boatId: 'adminboat' });
+    check('管理者でも未解放島ではキャスト・出船できない',
+      adminTpLocked.data.ok === true
+      && adminCastLocked.status === 409
+      && adminCastLocked.data.lockedIsland === 'shonyu'
+      && String(adminCastLocked.data.error).includes('解放されていない')
+      && adminBoatLocked.status === 409,
+      JSON.stringify([adminCastLocked.data, adminBoatLocked.data]));
+    await aAct2('teleport', { islandId: 'home' });
+    await aAct2('leave');
+    // 未解放島へはポータルでも行けない（よりみち島へ戻ってポータルで試す）
     await moveToW(-141.5, 91.5, 0);
-    const sailLocked = await sailRoute(wAct, -300, -215,
-      [{ x: -40, z: 60 }, { x: -40, z: -170 }]);
-    check('未解放島（鍾乳島）は船で近づけても上陸できない',
-      sailLocked.launch.data.ok === true
-      && sailLocked.leave && sailLocked.leave.status === 409
-      && sailLocked.leave.data.lockedIsland === 'shonyu'
-      && String(sailLocked.leave.data.error).includes('クエスト'),
-      JSON.stringify(sailLocked.leave && sailLocked.leave.data));
+    const sailHome = await sailRoute(wAct, 0, 0,
+      [{ x: -40, z: 60 }, { x: 19.5, z: -40 }]);
+    check('既存島へ船で戻って上陸できる',
+      sailHome.launch.data.ok === true
+      && sailHome.leave && sailHome.leave.data.ok === true
+      && sailHome.leave.data.island === 'home',
+      JSON.stringify(sailHome.leave && sailHome.leave.data));
+    if (sailHome.leave && sailHome.leave.data.ok) {
+      wPos = { x: sailHome.leave.data.x, z: sailHome.leave.data.z };
+    }
+    await moveToW(16, 14, 0);
+    const portalLocked = await wAct('portal', { islandId: 'shonyu' });
+    check('未解放島へはポータルでも行けない（解放条件が返る）',
+      portalLocked.status === 409
+      && portalLocked.data.lockedIsland === 'shonyu'
+      && String(portalLocked.data.error).includes('クエスト'),
+      JSON.stringify(portalLocked.data));
     // 戻って釣ると釣果統計が増える（サーバー記録）
     const catchesBefore = unlock2.data.stats.totalCatches;
-    // 船に乗ったまま戻る（再出船はしない）
-    let boatCur = sailLocked.pos || { x: -280.5, z: -217.5 };
-    for (const pt of [{ x: -40, z: -170 }, { x: 19.5, z: -60 }, { x: 19.5, z: -2.5 }]) {
-      for (let i = 0; i < 60 && Math.hypot(pt.x - boatCur.x, pt.z - boatCur.z) > 0.3; i++) {
-        const dx = pt.x - boatCur.x, dz = pt.z - boatCur.z;
-        const d = Math.hypot(dx, dz);
-        const step = Math.min(11, d);
-        const mv = await wAct('boat_move', {
-          x: boatCur.x + dx / d * step, z: boatCur.z + dz / d * step,
-          rotY: Math.atan2(-dx, -dz), moving: true,
-        });
-        if (mv.data.dropped) { await sleep(60); i--; continue; }
-        boatCur = { x: mv.data.x, z: mv.data.z };
-        await sleep(60);
-      }
-    }
-    await sleep(1100);
-    const leaveBack = await wAct('boat_leave');
-    check('未解放島から戻って既存島へ上陸できる',
-      leaveBack.data.ok === true && leaveBack.data.island === 'home',
-      JSON.stringify(leaveBack.data));
-    if (leaveBack.data.ok) wPos = { x: leaveBack.data.x, z: leaveBack.data.z };
+    await moveToW(0, 1.5, 0);
     const castHome = await wAct('cast', { rodId: 'wood', power: 50 });
     await sleep((castHome.data.biteInMs || 400) + 60);
     const hookHome = await wAct('hook');
@@ -2468,6 +2504,40 @@ try {
     && typeof f.mutation === 'string' && f.mutationMult >= 1
     && f.weightKg > 0 && f.xp === Math.round(8 + f.price / 10),
     JSON.stringify(f));
+
+  // ポータル移動（ゲスト環境は全島解放扱い）: よりみち広場→鍾乳島→釣り→帰還
+  await walkTo(a, 16, 14);
+  const portalGo = await act(a, 'portal', { islandId: 'shonyu' });
+  check('ポータルで解放済みポータル島へ移動できる',
+    portalGo.data.ok === true && portalGo.data.island === 'shonyu'
+    && Math.abs(portalGo.data.x - (-386.8)) < 0.01
+    && Math.abs(portalGo.data.z - 734) < 0.01,
+    JSON.stringify(portalGo.data));
+  pos.set(a.playerId, { x: portalGo.data.x, z: portalGo.data.z });
+  await act(a, 'profile', { level: 32 }); // 解放済みプレイヤー想定のレベル
+  await walkTo(a, -400, 721.5);
+  const portalCast = await act(a, 'cast', { rodId: 'carbon', power: 50, rotY: 0 });
+  const portalShake = await act(a, 'shake');
+  await sleep((portalShake.data.remainingMs || portalCast.data.biteInMs || 0) + 150);
+  const portalBite = true;
+  const portalHook = await act(a, 'hook');
+  await sleep((portalHook.data.minReelMs || 0) + 250);
+  const portalReel = await act(a, 'reel_result', { success: true });
+  check('ポータル島の海で釣れる',
+    portalCast.data.ok === true && !!portalBite
+    && portalHook.data.hooked === true
+    && portalReel.data.caught === true,
+    JSON.stringify([portalCast.data, portalHook.data, portalReel.data]).slice(0, 300));
+  await walkTo(a, -384, 734);
+  const portalBack = await act(a, 'portal', { islandId: 'home' });
+  check('ポータルでよりみち島へ戻れる',
+    portalBack.data.ok === true && portalBack.data.island === 'home'
+    && Math.abs(portalBack.data.x - 13.2) < 0.01
+    && Math.abs(portalBack.data.z - 14) < 0.01,
+    JSON.stringify(portalBack.data));
+  pos.set(a.playerId, { x: portalBack.data.x, z: portalBack.data.z });
+  await act(a, 'profile', { level: 4 });
+  await walkTo(a, pos.get(a.playerId).x, 1.5);
 
   // 後から入った人にも全員の位置と向きが見える
   const c = (await post('/api/join', { name: 'テストC' })).data;

@@ -263,15 +263,17 @@ const BUILTIN_ISLANDS = [
       fishDef('竜クマ魚', 80000, 0.08, 50, 50, 'シークレット', 20, '#1f8a6b', 'bear'),
     ],
   },
-  // ---- 第2章の6島（解放条件つき）。解放前は上陸・釣り・ショップ不可で、
-  // 船で近づくことだけできる。解放条件の判定はサーバー記録
+  // ---- 第2章の6島（解放条件つき・ポータル島）。通常の海（SEA_BOUNDS）の
+  // 外（南のポータル海域 z=720）に置くので船では到達できず、解放後に
+  // よりみち島広場のポータルから移動する。解放前は釣り・ショップ不可。
+  // 解放条件の判定はサーバー記録
   // （釣果統計・クエスト達成数）で行い、セーブ申告だけでは解放できない。
   // 解放レベルは必要レベルより2〜3低くしてあるので、解放直後は
   // 既存の「レベル不足でも投げられるがゲージが遅い」仕様がそのまま効く。
   // 期待値（Luck0・二重変異込み）は竜島約1,246の先として段階的に上げ、
   // 最終の天空島でも約2,532コイン/匹に抑えている。
   {
-    id: 'shonyu', name: '鍾乳島', icon: '🦇', ox: -300, oz: -215, requiredLevel: 32,
+    id: 'shonyu', name: '鍾乳島', icon: '🦇', ox: -400, oz: 720, portal: true, requiredLevel: 32,
     merchant: '商人つらら', merchantColor: '#2a6b7d', merchantHat: '#cfefff',
     desc: '洞窟と地下湖の島。鍾乳の竿と地底の魚（Lv32〜・解放条件あり）',
     pondLabel: '地下湖',
@@ -298,7 +300,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'sakyu', name: '砂丘島', icon: '🏜', ox: -150, oz: -300, requiredLevel: 34,
+    id: 'sakyu', name: '砂丘島', icon: '🏜', ox: -240, oz: 720, portal: true, requiredLevel: 34,
     merchant: '商人サハラ', merchantColor: '#c98a3a', merchantHat: '#f2e3c2',
     desc: '砂漠とオアシスの島。熱砂の魚が釣れる（Lv34〜・解放条件あり）',
     pondLabel: 'オアシス',
@@ -325,7 +327,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'momiji', name: '紅葉島', icon: '🍁', ox: 30, oz: -330, requiredLevel: 36,
+    id: 'momiji', name: '紅葉島', icon: '🍁', ox: -80, oz: 720, portal: true, requiredLevel: 36,
     merchant: '商人かえで', merchantColor: '#b83a2f', merchantHat: '#ffd166',
     desc: '紅葉の島。紅葉の竿と秋の魚（Lv36〜・解放条件あり）',
     pondLabel: '紅葉池',
@@ -353,7 +355,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'kyokko', name: '極光島', icon: '🌌', ox: 215, oz: -300, requiredLevel: 38,
+    id: 'kyokko', name: '極光島', icon: '🌌', ox: 80, oz: 720, portal: true, requiredLevel: 38,
     merchant: '商人オーロラ', merchantColor: '#2a5a8a', merchantHat: '#63e6be',
     desc: 'オーロラと氷河の島。極光プランクトンと氷河の魚（Lv38〜・解放条件あり）',
     pondLabel: '氷河湖',
@@ -381,7 +383,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'iseki', name: '遺跡島', icon: '🏛', ox: 300, oz: -175, requiredLevel: 41,
+    id: 'iseki', name: '遺跡島', icon: '🏛', ox: 240, oz: 720, portal: true, requiredLevel: 41,
     merchant: '商人ルイン', merchantColor: '#8a7a4a', merchantHat: '#f2e3c2',
     desc: '古代遺跡の島。天空艇と古代の魚（Lv41〜・解放条件あり）',
     pondLabel: '遺跡の泉',
@@ -409,7 +411,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'tenku', name: '天空島', icon: '☁️', ox: 310, oz: 55, requiredLevel: 44,
+    id: 'tenku', name: '天空島', icon: '☁️', ox: 400, oz: 720, portal: true, requiredLevel: 44,
     merchant: '商人そら', merchantColor: '#55a8d8', merchantHat: '#ffffff',
     desc: '雲の上の最終島。天空の竿と雲の魚（Lv44〜・解放条件あり）',
     pondLabel: '雲の池',
@@ -626,6 +628,15 @@ const boatPoint = (isl) => ({ x: isl.ox + BOAT_LOCAL.x, z: isl.oz + BOAT_LOCAL.z
 const disembarkPoint = (isl) => ({ x: isl.ox + DISEMBARK_LOCAL.x, z: isl.oz + DISEMBARK_LOCAL.z });
 const PLAZA_POINT_LOCAL = { x: 0, z: 12 }; // 「広場に戻る」の着地点（中央の平地）
 const plazaPoint = (isl) => ({ x: isl.ox + PLAZA_POINT_LOCAL.x, z: isl.oz + PLAZA_POINT_LOCAL.z });
+// ポータル: よりみち島広場の東側と、各ポータル島の同じ場所にある。
+// 解放済みのポータル島へ移動でき、帰りもポータルで戻れる。
+const PORTAL_LOCAL = { x: 16, z: 14 };
+const PORTAL_ARRIVAL_LOCAL = { x: 13.2, z: 14 };
+const PORTAL_USE_DIST = 4.5;
+const portalPoint = (isl) => ({ x: isl.ox + PORTAL_LOCAL.x, z: isl.oz + PORTAL_LOCAL.z });
+const portalArrivalPoint = (isl) => ({ x: isl.ox + PORTAL_ARRIVAL_LOCAL.x, z: isl.oz + PORTAL_ARRIVAL_LOCAL.z });
+const isPortalIsland = (isl) => !!(isl && isl.portal);
+const hasPortal = (isl) => !!isl && (isl.id === 'home' || !!isl.portal);
 // 地形（丘・ため池）の範囲: x±30 / z5..42（旧±18 / 5..24 の約3倍の面積）。
 // 中央の平地（|x|<=19.5, z<=25.5。商人・屋台・既存の配置）は平らで、
 // 外側に丘とため池がある。全島が同じローカル配置の平行移動（追加島も同じ地形）。
@@ -784,7 +795,7 @@ const MAX_MOVE_SPEED = 8.6; // units/sec（走行7.2＋猶予）
 const FLY_MAX_SPEED = 22;
 const FLY_MAX_RISE = 14;
 const FLY_MAX_Y = 60;
-const FLY_BOUNDS = { minX: -360, maxX: 360, minZ: -420, maxZ: 460 };
+const FLY_BOUNDS = { minX: -520, maxX: 520, minZ: -420, maxZ: 820 }; // ポータル海域まで（管理者Fly用）
 function inRect(x, z, r) {
   return x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
 }
@@ -976,12 +987,17 @@ function waterAt(x, z) {
   }
   const pond = pondEllipse(x, z);
   if (pond) return { kind: 'pond', island: pond.island, y: POND_WATER_Y };
-  if (x < SEA_BOUNDS.minX || x > SEA_BOUNDS.maxX
-      || z < SEA_BOUNDS.minZ || z > SEA_BOUNDS.maxZ) return null;
   for (const isl of ISLANDS) {
     const lx = x - isl.ox, lz = z - isl.oz;
     if (lx >= -17.2 && lx <= 17.2 && lz >= -1.4 && lz <= 5.4) return null; // 桟橋
     if (lx >= -33.5 && lx <= 33.5 && lz >= 3.5 && lz <= 45.5) return null; // 島の土台
+  }
+  if (x < SEA_BOUNDS.minX || x > SEA_BOUNDS.maxX
+      || z < SEA_BOUNDS.minZ || z > SEA_BOUNDS.maxZ) {
+    // ポータル島の周りの海だけは釣り用に水面として扱う（船は航行不可のまま）
+    const nearPortal = ISLANDS.some((isl) => isl.portal
+      && Math.abs(x - isl.ox) <= 55 && z >= isl.oz - 35 && z <= isl.oz + 65);
+    if (!nearPortal) return null;
   }
   if (SEA_OBSTACLES.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)) return null;
   return { kind: 'sea', island: null, y: 0.12 };
@@ -2659,6 +2675,13 @@ function stonesOfSave(save) {
 // 2026-12-15に島の間隔を広げたため、それ以前の絶対座標で保存された位置は
 // 旧原点からの島ローカル座標として読み替えて新しい島位置へ移行する。
 const LEGACY_ISLAND_ORIGINS = {
+  // ポータル化前の第2章6島（旧配置で保存された位置を新配置へ移行する）
+  shonyu: { ox: -300, oz: -215 },
+  sakyu: { ox: -150, oz: -300 },
+  momiji: { ox: 30, oz: -330 },
+  kyokko: { ox: 215, oz: -300 },
+  iseki: { ox: 300, oz: -175 },
+  tenku: { ox: 310, oz: 55 },
   yunagi: { ox: 80, oz: 0 },
   hoshikuzu: { ox: -55, oz: -75 },
   sango: { ox: 85, oz: -90 },
@@ -4339,10 +4362,11 @@ function unlockSummaryText(island, progress) {
     : `${c.done ? '✅' : '⬜'} ${c.label}（${c.current}/${c.need}）`)).join('・');
 }
 // ユーザーの全島解放状態をサーバー記録から判定する。
-// ゲスト（認証未設定の開発環境）と管理者は全島解放扱い。
+// ゲスト（認証未設定の開発環境）だけ全島解放扱い。管理者も通常通り
+// 解放が必要（管理者だけ釣れてしまうと解放制の確認ができないため）。
 async function getUnlockState(uid, level) {
   const cfg = authConfig();
-  const bypass = !uid || uid === ADMIN_DISCORD_ID || !cfg.configured;
+  const bypass = !uid || !cfg.configured;
   const islands = {};
   if (bypass) {
     for (const isl of ISLANDS) {
@@ -4397,7 +4421,7 @@ async function refreshPlayerUnlocks(p, opts = {}) {
 function isIslandUnlockedCached(p, islandId) {
   const isl = islandById(islandId);
   if (!isl || !isl.unlock) return true;
-  if (!p || !p.discordId || p.discordId === ADMIN_DISCORD_ID) return true;
+  if (!p || !p.discordId) return true; // ゲスト（開発環境）のみ。管理者も解放が必要
   const entry = p.unlockState && p.unlockState.islands
     && p.unlockState.islands[islandId];
   return !!(entry && entry.unlocked);
@@ -4406,6 +4430,7 @@ function isIslandUnlockedCached(p, islandId) {
 function nearestUnlockedDockIsland(p, x, z) {
   let best = null, bestD = Infinity;
   for (const isl of ISLANDS) {
+    if (isl.portal) continue; // ポータル島は船の戻り先にしない
     if (!isIslandUnlockedCached(p, isl.id)) continue;
     const d = dockPoint(isl);
     const dist = Math.hypot(x - d.x, z - d.z);
@@ -6193,6 +6218,54 @@ const server = http.createServer(async (req, res) => {
       }
 
       // 船を出す（船着き場で自分の船に乗り込む。操縦はboat_move）
+      // ポータル移動（よりみち島広場⇔解放済みポータル島、ポータル島同士も可）。
+      // 未解放島へはポータルでも行けない。判定はサーバー記録（管理者も同じ）。
+      if (type === 'portal') {
+        if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中はポータルを使えない' });
+        if (p.flying) return sendJson(res, 409, { ok: false, error: 'Fly中はポータルを使えない（先にFlyをOFFにしてね）' });
+        if (p.state !== 'idle' || p.boat || p.riding) {
+          return sendJson(res, 409, { ok: false, error: 'いまはポータルを使えない' });
+        }
+        const hereHit = islandAt(p.x, p.z);
+        const here = hereHit && hereHit.island;
+        if (!here || !hasPortal(here)) {
+          return sendJson(res, 409, { ok: false, error: 'ポータルの近くへ行こう（よりみち島の広場）' });
+        }
+        const pp = portalPoint(here);
+        if (Math.hypot(p.x - pp.x, p.z - pp.z) > PORTAL_USE_DIST) {
+          return sendJson(res, 409, { ok: false, error: 'ポータルの近くへ行こう（よりみち島の広場）' });
+        }
+        const dest = typeof body.islandId === 'string' ? islandById(body.islandId) : null;
+        if (!dest || !hasPortal(dest) || dest.id === here.id) {
+          return sendJson(res, 400, { ok: false, error: 'その行き先はないよ' });
+        }
+        if (dest.unlock) {
+          await refreshPlayerUnlocks(p, { silent: true }).catch(() => {});
+          if (!isIslandUnlockedCached(p, dest.id)) {
+            const entry = p.unlockState && p.unlockState.islands[dest.id];
+            return sendJson(res, 409, {
+              ok: false,
+              error: `🔒 ${dest.name}はまだ解放されていないよ（${unlockSummaryText(dest, entry)}）`,
+              lockedIsland: dest.id,
+              unlock: entry || null,
+            });
+          }
+        }
+        if (!rateOk(p, 'portal', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
+        const spot = portalArrivalPoint(dest);
+        p.holding = null;
+        p.x = spot.x; p.z = spot.z;
+        p.rotY = Math.round(normalizeAngle(Math.PI / 2) * 1000) / 1000; // ポータル（東）を向く
+        p.moving = false; p.running = false;
+        p.lastMoveAt = Date.now();
+        maybeSavePlayerPosition(p, true);
+        broadcast('state', publicPlayer(p));
+        return sendJson(res, 200, {
+          ok: true, island: dest.id, islandName: dest.name,
+          x: p.x, z: p.z, rotY: p.rotY,
+        });
+      }
+
       if (type === 'boat_launch') {
         if (p.spectator) return sendJson(res, 409, { ok: false, error: 'スペクテーター中は船に乗れない' });
         if (p.flying) return sendJson(res, 409, { ok: false, error: 'Fly中は船を出せない（先にFlyをOFFにしてね）' });
@@ -6204,6 +6277,12 @@ const server = http.createServer(async (req, res) => {
         const hit = islandAt(p.x, p.z);
         if (!hit) return sendJson(res, 409, { ok: false, error: '船着き場へ行こう' });
         const fromIsland = hit.island;
+        if (fromIsland.portal) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: '🌀 ポータル島では船を出せないよ。帰りは広場のポータルからね',
+          });
+        }
         const dock = dockPoint(fromIsland);
         if (Math.hypot(p.x - dock.x, p.z - dock.z) > 4.5) {
           return sendJson(res, 409, { ok: false, error: '桟橋の船着き場へ行こう' });
@@ -6367,7 +6446,8 @@ const server = http.createServer(async (req, res) => {
         }
         if (!rateOk(p, 'boat_leave', 1000)) return sendJson(res, 429, { ok: false, error: 'too fast' });
         const island = near.island;
-        // 未解放島へは上陸できない（船で近づくことはできる）。
+        // 未解放島へは上陸できない（ポータル島は船の航行範囲外なので
+        // 通常はここに来ない。念のための判定）。
         // 運転手が解放済みで同乗者が未解放の場合は、同乗者だけ
         // 解放済み島の船着き場へ戻す。
         let lockedPassengerIds = null;
@@ -6480,6 +6560,22 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 409, {
             ok: false, error: '水の近くで、水に向かって投げよう', island: castIsland.id,
           });
+        }
+        // 着水地点が別の未解放島の池等の場合も拒否する（現在島判定の補完）
+        if (castTarget.islandId && castTarget.islandId !== castIsland.id) {
+          const targetIsland = islandById(castTarget.islandId);
+          if (targetIsland && targetIsland.unlock) {
+            await refreshPlayerUnlocks(p, { silent: true }).catch(() => {});
+            if (!isIslandUnlockedCached(p, targetIsland.id)) {
+              const entry = p.unlockState && p.unlockState.islands[targetIsland.id];
+              return sendJson(res, 409, {
+                ok: false,
+                error: `🔒 ${targetIsland.name}はまだ解放されていないよ（${unlockSummaryText(targetIsland, entry)}）`,
+                lockedIsland: targetIsland.id,
+                unlock: entry || null,
+              });
+            }
+          }
         }
         if (!rateOk(p, 'cast', 800)) return sendJson(res, 429, { ok: false, error: 'too fast' });
         p.holding = null; // 釣り始めると手に持つのをやめる
@@ -7128,6 +7224,7 @@ module.exports = {
   normalizeAngle,
   weatherAt, WEATHERS, npcDefs, ABYSS_ISLAND, ABYSS_BUOY, ABYSS_FISH,
   islandUnlockProgress, unlockConditionLabel, unlockSummaryText,
+  portalPoint, portalArrivalPoint, isPortalIsland, hasPortal, PORTAL_LOCAL,
   getUnlockState, emptyCatchStats, sanitizeCatchStats, MAX_ISLANDS,
   inAbyssZone, generateQuest, appraiseFee,
   APPRAISE_FROM_NONE, APPRAISE_MAX, APPRAISE_UP_RATE,
