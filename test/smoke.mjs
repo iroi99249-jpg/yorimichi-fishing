@@ -478,6 +478,251 @@ try {
         srvMut.ISLANDS.every((i) => srvMut.SHADOW_CANDIDATES.every((c) =>
           srvMut.waterAt(i.ox + c.x, i.oz + c.z)?.kind === c.kind)));
     }
+    // ---- 島ごとの地形フィーチャー（崖・丘・クレーター等）の回帰テスト ----
+    {
+      const fsMod = await import('node:fs');
+      const serverSrc = fsMod.readFileSync(path.join(root, 'server.js'), 'utf8');
+      const adminSrc = fsMod.readFileSync(path.join(root, 'public/admin.html'), 'utf8');
+      const tableOf = (src, name) => {
+        const m = src.match(new RegExp(`const ${name} = \\{[\\s\\S]*?\\n\\};`));
+        return m ? m[0] : '';
+      };
+      check('地形フィーチャー定義がサーバー・クライアント・管理画面で一致',
+        tableOf(serverSrc, 'ISLAND_TERRAIN_FEATURES') !== ''
+        && tableOf(serverSrc, 'ISLAND_TERRAIN_FEATURES')
+          === tableOf(page, 'ISLAND_TERRAIN_FEATURES')
+        && tableOf(serverSrc, 'ISLAND_TERRAIN_FEATURES')
+          === tableOf(adminSrc, 'ISLAND_TERRAIN_FEATURES')
+        && tableOf(serverSrc, 'ISLAND_FEATURE_PROPS')
+          === tableOf(page, 'ISLAND_FEATURE_PROPS')
+        && page.includes('scatterTreeSpots') && page.includes('ISLAND_FEATURE_PROPS'));
+      const signatures = new Set(srvMut.ISLANDS.map(
+        (i) => JSON.stringify(srvMut.ISLAND_TERRAIN_FEATURES[i.id])));
+      check('全16島に地形フィーチャーがあり島ごとに形が違う',
+        srvMut.ISLANDS.every((i) => (srvMut.ISLAND_TERRAIN_FEATURES[i.id] || []).length >= 4
+          && (srvMut.ISLAND_FEATURE_PROPS[i.id] || []).length >= 5
+          && srvMut.scatterTreeSpots(i.id).length >= 15)
+        && signatures.size === 16,
+        `signatures=${signatures.size}`);
+      // 崖（登れない急斜面）が各島にあり、台地の上へは斜面から登れる
+      const cliffIslands = srvMut.ISLANDS.filter((isl) => {
+        for (let x = -84; x <= 84; x += 3) {
+          for (let z = 21; z <= 120; z += 3) {
+            const g = srvMut.terrainGradientAt(isl.ox + x, isl.oz + z);
+            if (Math.hypot(g.x, g.z) > srvMut.MAX_SLOPE + 0.15) return true;
+          }
+        }
+        return false;
+      });
+      check('全島に登れない崖面（急斜面）がある', cliffIslands.length === 16,
+        cliffIslands.map((i) => i.id).join(','));
+      // 主要動線と海岸一周: 島ごとに船着き場からBFS（2units格子・登り勾配制限）
+      const bfsReached = (isl) => {
+        const localObs = srvMut.OBSTACLES.filter(
+          (o) => Math.abs(o.x - isl.ox) <= 105 && Math.abs(o.z - isl.oz) <= 145);
+        const blocked = (x, z) => localObs.some(
+          (o) => Math.hypot(isl.ox + x - o.x, isl.oz + z - o.z) < o.r + 0.38)
+          || srvMut.inPond(isl.ox + x, isl.oz + z);
+        const hAt = (x, z) => srvMut.terrainHeightLocal(x, z, isl.id);
+        const seen = new Set(['40,14']);
+        const q = [[40, 14]];
+        while (q.length) {
+          const [x, z] = q.shift();
+          for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2],
+            [2, 2], [2, -2], [-2, 2], [-2, -2]]) {
+            const nx = x + dx, nz = z + dz;
+            if (nx < -98 || nx > 98 || nz < 12 || nz > 135) continue;
+            if (seen.has(`${nx},${nz}`) || blocked(nx, nz)) continue;
+            if (hAt(nx, nz) - hAt(x, z) > 0.5 * Math.hypot(dx, dz) + 0.01) continue;
+            seen.add(`${nx},${nz}`);
+            q.push([nx, nz]);
+          }
+        }
+        const near = (tx, tz) => [...seen].some((k) => {
+          const [x, z] = k.split(',').map(Number);
+          return Math.hypot(x - tx, z - tz) <= 3.5;
+        });
+        return near;
+      };
+      const routeFails = [];
+      for (const isl of srvMut.ISLANDS) {
+        const near = bfsReached(isl);
+        const targets = {
+          merchant: [-33, 58], pondShore: [-32, 99], portal: [42, 42],
+          coastNW: [-94, 16], coastNE: [94, 16], coastSW: [-94, 130],
+          coastSE: [94, 130], coastS: [0, 130],
+        };
+        for (const [name, [tx, tz]] of Object.entries(targets)) {
+          if (!near(tx, tz)) routeFails.push(`${isl.id}:${name}`);
+        }
+        for (const f of srvMut.ISLAND_TERRAIN_FEATURES[isl.id]) {
+          if (f[0] === 'mesa' && !near(f[1], f[2])) {
+            routeFails.push(`${isl.id}:mesaTop`);
+          }
+        }
+      }
+      check('主要動線（船着き場→商人・ため池・ポータル）と海岸一周・台地登頂が全島で可能',
+        routeFails.length === 0, routeFails.join(','));
+      // 障害物・崖面の中に保存された位置は安全な場所へ押し出される
+      const inProp = srvMut.validateSavedPosition(
+        { island: 'home', x: 74, z: 70, rotY: 0, worldVer: 2 });
+      const treeSpot = srvMut.scatterTreeSpots('home')[0];
+      const inTree = srvMut.validateSavedPosition(
+        { island: 'home', x: treeSpot[0], z: treeSpot[1], rotY: 0, worldVer: 2 });
+      check('新しい障害物の中の保存位置が外へ押し出される',
+        inProp && !srvMut.insideObstacle(inProp.x, inProp.z)
+        && inTree && !srvMut.insideObstacle(inTree.x, inTree.z),
+        JSON.stringify({ inProp, inTree }));
+      check('ため池・商人・ポータルまわりの地形は平らなまま',
+        srvMut.ISLANDS.every((i) => Math.abs(
+          srvMut.islandFeatureHeight(i.id, srvMut.POND_LOCAL.x, srvMut.POND_LOCAL.z)) < 1e-9
+          && Math.abs(srvMut.islandFeatureHeight(i.id, -33, 63)) < 0.35
+          && Math.abs(srvMut.islandFeatureHeight(i.id, 48, 42)) < 0.35));
+      // 順路の各区間（有向）と海岸帯の中だけの一周
+      {
+        const STEP = 1.5;
+        const segFails = [];
+        for (const isl of srvMut.ISLANDS) {
+          const obs = srvMut.OBSTACLES.filter((o) => Math.abs(o.x - isl.ox) <= 105
+            && o.z - isl.oz >= -6 && o.z - isl.oz <= 142);
+          const cell = new Map();
+          for (let lz = 0; lz <= 135; lz += STEP) {
+            for (let lx = -99; lx <= 99; lx += STEP) {
+              const x = isl.ox + lx, z = isl.oz + lz;
+              if (!srvMut.inWalkArea(x, z) || srvMut.inPond(x, z)) continue;
+              if (obs.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 0.38 - 1e-6)) continue;
+              cell.set(`${lx},${lz}`, srvMut.terrainHeightLocal(lx, lz, isl.id));
+            }
+          }
+          const bfsFrom = (from, band = null) => {
+            const seen = new Set([from.join(',')]);
+            const q = [from];
+            let head = 0;
+            while (head < q.length) {
+              const [lx, lz] = q[head++];
+              const h = cell.get(`${lx},${lz}`);
+              for (const [dx, dz] of [[STEP, 0], [-STEP, 0], [0, STEP], [0, -STEP]]) {
+                const n = [lx + dx, lz + dz];
+                const k = n.join(',');
+                if (!cell.has(k) || seen.has(k) || (band && !band(n[0], n[1]))) continue;
+                if (cell.get(k) - h > srvMut.MAX_SLOPE * STEP + 0.01) continue;
+                seen.add(k);
+                q.push(n);
+              }
+            }
+            return seen;
+          };
+          const route = [[40.5, 4.5], [-33, 63], [-57, 114], [48, 42]];
+          for (let i = 0; i < 3; i++) {
+            if (!bfsFrom(route[i]).has(route[i + 1].join(','))) {
+              segFails.push(`${isl.id}:route${i}`);
+            }
+          }
+          if (srvMut.findCastTarget(isl.ox - 57, isl.oz + 114, 0, 60)?.kind !== 'pond') {
+            segFails.push(`${isl.id}:pondCast`);
+          }
+          const coast = [[97.5, 13.5], [97.5, 133.5], [-97.5, 133.5],
+            [-97.5, 13.5], [40.5, 4.5]];
+          const coastBand = (lx, lz) => Math.abs(lx) >= 87 || lz <= 21 || lz >= 124.5;
+          for (let i = 0; i < 5; i++) {
+            if (!bfsFrom(coast[i], coastBand).has(coast[(i + 1) % 5].join(','))) {
+              segFails.push(`${isl.id}:coast${i}`);
+            }
+          }
+        }
+        check('順路（船着き場→商人→ため池岸→ポータル）と海岸帯一周が全島で可能',
+          segFails.length === 0, segFails.join(','));
+      }
+      // クライアントの歩行・地形ロジックを切り出して挙動がサーバーと一致するか
+      {
+        const cliStart = page.indexOf('const ISLAND_SCALE = 3;');
+        const cliEnd = page.indexOf('// 船が浮いていられる海上か', cliStart);
+        const cliCode = page.slice(cliStart, cliEnd)
+          .replace(/applyWorld\(\{ version: 0, islands: FALLBACK_WORLD \}, \{ silent: true \}\);/,
+            'rebuildWalkData();');
+        const cli = new Function('ISLANDS', 'DEEP_ISLAND', 'ABYSS_ISLAND', 'ABYSS_PLATFORM',
+          'DEEP_ALTAR', 'inDeepZone', 'inAbyssZone', 'islandById',
+          `${cliCode}\nreturn { terrainHeightLocal, resolveWalkMove, insideObstacle,
+            scatterTreeSpots, PLAYER_RADIUS, MAX_SLOPE,
+            get obstacles() { return OBSTACLES; } };`)(
+          srvMut.ISLANDS, srvMut.DEEP_ISLAND, srvMut.ABYSS_ISLAND,
+          { minX: 534, maxX: 566, minZ: 2394, maxZ: 2418 }, srvMut.DEEP_ALTAR,
+          (x, z) => x >= -34 && x <= 34 && z >= 2376 && z <= 2424,
+          (x, z) => x >= 516 && x <= 584 && z >= 2376 && z <= 2424,
+          (id) => srvMut.islandById(id) || srvMut.ISLANDS[0]);
+        let maxHeightDiff = 0;
+        for (const isl of srvMut.ISLANDS) {
+          for (let lz = 15; lz <= 126; lz += 4.5) {
+            for (let lx = -90; lx <= 90; lx += 4.5) {
+              maxHeightDiff = Math.max(maxHeightDiff, Math.abs(
+                cli.terrainHeightLocal(lx, lz, isl.id)
+                - srvMut.terrainHeightLocal(lx, lz, isl.id)));
+            }
+          }
+        }
+        const sortObs = (list) => list.map((o) => `${o.x},${o.z},${o.r}`).sort().join('|');
+        let walkDiff = 0;
+        for (const isl of srvMut.ISLANDS) {
+          let probed = 0;
+          for (let lz = 18; lz <= 126 && probed < 40; lz += 6) {
+            for (let lx = -90; lx <= 90 && probed < 40; lx += 6) {
+              const x = isl.ox + lx, z = isl.oz + lz;
+              const g = srvMut.terrainGradientAt(x, z);
+              if (Math.hypot(g.x, g.z) <= 0.4 && !srvMut.insideObstacle(x, z)) continue;
+              probed++;
+              for (const [dx, dz] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) {
+                const a = srvMut.resolveWalkMove({ x, z }, { x: x + dx, z: z + dz });
+                const b = cli.resolveWalkMove({ x, z }, { x: x + dx, z: z + dz });
+                walkDiff = Math.max(walkDiff, Math.hypot(a.x - b.x, a.z - b.z));
+              }
+            }
+          }
+        }
+        check('崖・障害物の当たり判定がサーバー・クライアントで一致',
+          maxHeightDiff < 1e-9 && walkDiff < 1e-9
+          && sortObs(cli.obstacles) === sortObs(srvMut.OBSTACLES)
+          && cli.PLAYER_RADIUS === 0.38 && cli.MAX_SLOPE === srvMut.MAX_SLOPE
+          && srvMut.ISLANDS.every((i) => JSON.stringify(cli.scatterTreeSpots(i.id))
+            === JSON.stringify(srvMut.scatterTreeSpots(i.id))),
+          `heightDiff=${maxHeightDiff} walkDiff=${walkDiff}`);
+      }
+      // 全島・全障害物の中の保存位置が安全な場所へ押し出される
+      {
+        const savedBad = [];
+        for (const isl of srvMut.ISLANDS) {
+          const obs = srvMut.OBSTACLES.filter((o) => Math.abs(o.x - isl.ox) <= 99
+            && o.z - isl.oz >= -0.6 && o.z - isl.oz <= 135.6);
+          for (const o of obs) {
+            const v = srvMut.validateSavedPosition(
+              { island: isl.id, x: o.x, z: o.z, rotY: 0, worldVer: 2 });
+            if (!v || v.island !== isl.id || srvMut.insideObstacle(v.x, v.z)
+                || srvMut.inPond(v.x, v.z) || !srvMut.inWalkArea(v.x, v.z)) {
+              savedBad.push(`${isl.id}@${(o.x - isl.ox).toFixed(1)},${(o.z - isl.oz).toFixed(1)}`);
+            }
+          }
+        }
+        check('全島・全障害物の中の保存位置が安全な場所へ押し出される',
+          savedBad.length === 0, savedBad.join(','));
+      }
+      // 実高さの分布も島ごとに違う
+      {
+        const heightPrints = new Set(srvMut.ISLANDS.map((isl) => {
+          let s = '';
+          for (let lz = 15; lz <= 126; lz += 6) {
+            for (let lx = -90; lx <= 90; lx += 6) {
+              s += `${srvMut.terrainHeightLocal(lx, lz, isl.id).toFixed(3)},`;
+            }
+          }
+          return s;
+        }));
+        check('全16島の地形の高さ分布が島ごとに違う', heightPrints.size === 16);
+      }
+      // 長いCPU検証の間にkeep-alive接続が切れていることがあるため張り直す
+      for (let i = 0; i < 5; i++) {
+        try { await fetch(BASE + '/api/health'); break; }
+        catch (_) { await sleep(200); }
+      }
+    }
     // 通常抽選で新変異が出ること（統計）
     const seenVariants = new Set();
     for (let i = 0; i < 20000; i++) seenVariants.add(drawFish(0, 'home', 'sea', {}).variant);

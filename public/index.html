@@ -1965,7 +1965,61 @@ let WALK_RECTS = [];
 // 地形（PLAZA_LOCAL）の外側は、見た目の崖スカート（地形の縁から外へ4.6で
 // 海面下 y=-2.8 まで落ちる斜面）に沿って高さを落とし、砂地の上面
 // （y約1.03）より下にはならない。急な崖は登れないが滑り降りられる。
-function terrainHeightLocal(lx, lz) {
+// ---- 島ごとの地形フィーチャー（崖・丘・クレーター等） ----
+// サーバー・クライアント・管理画面で同一定義。座標は島ローカル（拡大後）。
+// [種別, x, z, 高さ, rx, rz]。mesa=崖のある台地（西側に登れる斜面付き）、
+// hill/ridge=なだらかな丘・尾根、crater=窪地＋縁、dip=浅い窪地。
+// 商人・ポータル・ため池・NPC・主要動線の上には置かない。
+const ISLAND_TERRAIN_FEATURES = {
+  home: [['hill', -68, 38, 3.5, 20, 16], ['mesa', 74, 78, 3.5, 20, 18], ['ridge', 15, 116, 3, 34, 12], ['hill', 72, 30, 3, 16, 12], ['dip', -2, 92, -1.2, 18, 12], ['hill', 2, 88, 1.8, 20, 12]],
+  yunagi: [['mesa', -74, 52, 4.5, 18, 24], ['ridge', 12, 116, 3.2, 34, 12], ['hill', 72, 30, 3, 16, 12], ['mesa', 70, 104, 3.5, 22, 16], ['dip', 8, 90, -1, 20, 12]],
+  hoshikuzu: [['crater', 68, 82, 3.2, 24, 20], ['crater', -70, 36, 2.6, 18, 14], ['hill', 10, 118, 3, 30, 12], ['dip', 70, 30, -1.5, 16, 12], ['hill', -4, 88, 1.6, 20, 12]],
+  sango: [['ridge', 76, 72, 3.5, 14, 30], ['hill', -70, 38, 3, 18, 14], ['dip', 20, 112, -1.3, 26, 12], ['hill', 64, 112, 3, 18, 12], ['hill', 6, 92, 1.7, 20, 12]],
+  kazan: [['mesa', 68, 96, 5, 24, 20], ['ridge', -80, 58, 5, 12, 26], ['hill', 72, 30, 4, 16, 12], ['crater', 8, 116, 3, 24, 12], ['ridge', 0, 90, 2, 24, 10]],
+  yuki: [['mesa', 72, 84, 4, 22, 20], ['hill', -70, 38, 4.5, 20, 16], ['ridge', 12, 118, 3.5, 34, 12], ['hill', 72, 30, 3, 16, 12], ['dip', 4, 90, -1.1, 20, 12]],
+  sakura: [['ridge', 74, 76, 4, 16, 34], ['hill', -70, 38, 3.2, 18, 14], ['hill', 18, 114, 3, 28, 12], ['dip', 70, 30, -1.2, 16, 12], ['hill', 0, 90, 1.8, 20, 12]],
+  kinoko: [['dip', 68, 84, -1.8, 24, 18], ['hill', -70, 38, 3.5, 18, 14], ['mesa', 24, 116, 3, 26, 12], ['hill', 72, 30, 3, 16, 12], ['hill', 2, 88, 1.6, 20, 12]],
+  rai: [['mesa', 72, 82, 5.5, 20, 22], ['ridge', -80, 56, 6, 12, 28], ['hill', 12, 116, 3.5, 32, 12], ['hill', -70, 34, 3.5, 16, 12], ['ridge', 4, 90, 2.2, 24, 10]],
+  ryu: [['ridge', 10, 118, 5, 40, 10], ['mesa', 72, 84, 4.5, 22, 18], ['hill', -70, 38, 3.5, 18, 14], ['ridge', 74, 34, 4, 14, 16], ['hill', -2, 88, 1.8, 20, 12]],
+  shonyu: [['mesa', 70, 88, 4.5, 24, 20], ['ridge', -80, 54, 5, 12, 26], ['hill', 12, 116, 3, 30, 12], ['dip', 70, 30, -1.4, 16, 12], ['dip', 6, 90, -1.2, 20, 12]],
+  sakyu: [['ridge', 14, 116, 4, 38, 12], ['ridge', -78, 52, 3.5, 14, 30], ['hill', 74, 70, 3, 18, 16], ['mesa', 68, 104, 3, 22, 16], ['hill', 0, 92, 1.7, 20, 12]],
+  momiji: [['dip', 68, 84, -2, 22, 20], ['ridge', 16, 118, 4.5, 34, 12], ['hill', -70, 38, 3.5, 18, 14], ['ridge', 74, 34, 3.5, 14, 16], ['hill', 4, 88, 1.8, 20, 12]],
+  kyokko: [['mesa', 72, 86, 4.5, 22, 20], ['hill', -70, 38, 4, 18, 14], ['ridge', 12, 118, 3.5, 32, 12], ['dip', 70, 30, -1.3, 16, 12], ['hill', -2, 90, 1.7, 20, 12]],
+  iseki: [['mesa', 68, 98, 3.5, 24, 18], ['ridge', -78, 54, 3.5, 12, 28], ['hill', 72, 32, 3, 16, 12], ['hill', 14, 116, 3, 30, 12], ['ridge', 2, 90, 1.9, 24, 10]],
+  tenku: [['mesa', 72, 86, 4.5, 22, 20], ['hill', -70, 38, 4, 20, 16], ['ridge', 14, 118, 3.5, 34, 12], ['hill', 72, 30, 3, 16, 12], ['hill', 4, 90, 1.8, 20, 12]],
+};
+function islandFeatureHeight(islandId, lx, lz) {
+  const list = ISLAND_TERRAIN_FEATURES[islandId];
+  if (!list) return 0;
+  // ため池の上では効かせない（池底・水面を壊さない）
+  const pe = ((lx - POND_LOCAL.x) / POND_LOCAL.rx) ** 2
+    + ((lz - POND_LOCAL.z) / POND_LOCAL.rz) ** 2;
+  if (pe < 1.7) return 0;
+  const pondMaskT = Math.max(0, Math.min(1, (pe - 1.7) / 1.1));
+  const pondMask = pondMaskT * pondMaskT * (3 - 2 * pondMaskT);
+  let h = 0;
+  for (const [type, fx, fz, fh, rx, rz] of list) {
+    const e = Math.sqrt(((lx - fx) / rx) ** 2 + ((lz - fz) / rz) ** 2);
+    if (type === 'mesa') {
+      // 台地: 内側は平ら、縁は急な崖。西側だけ斜面（ランプ）で登れる
+      if (e < 1) {
+        const t = Math.max(0, Math.min(1, (1 - e) / 0.45));
+        h += fh * (t * t * (3 - 2 * t));
+      }
+      const gx = (lx - (fx - rx * 0.95)) / (rx * 0.72);
+      const gz = (lz - fz) / (rz * 0.62);
+      h += fh * 0.62 * Math.exp(-(gx * gx + gz * gz));
+    } else if (type === 'crater') {
+      h += fh * Math.exp(-(((e - 0.82) / 0.3) ** 2));
+      h -= fh * 0.55 * Math.exp(-((e / 0.62) ** 2));
+    } else { // hill / ridge / dip
+      h += fh * Math.exp(-(e * e));
+    }
+  }
+  return h * pondMask;
+}
+function terrainHeightLocal(lx, lz, islandId) {
+  const rawLx = lx, rawLz = lz;
   // 島拡大（3倍）に合わせ、旧地形の形を3倍に引き伸ばして評価する（サーバーと同一）。
   // 高さ自体は変えないので、丘・岩山はなだらかになる。
   lx /= ISLAND_SCALE;
@@ -1975,7 +2029,7 @@ function terrainHeightLocal(lx, lz) {
   const cz = Math.max(5, Math.min(42, lz));
   const outside = Math.max(Math.abs(lx - cx), Math.abs(lz - cz));
   if (outside > 0) {
-    const edgeH = terrainHeightLocal(cx * ISLAND_SCALE, cz * ISLAND_SCALE);
+    const edgeH = terrainHeightLocal(cx * ISLAND_SCALE, cz * ISLAND_SCALE, islandId);
     const t = Math.min(1, outside / 4.6);
     const s = t * t * (3 - 2 * t);
     const skirtY = (1.09 + edgeH) + (-2.8 - (1.09 + edgeH)) * s;
@@ -2004,14 +2058,14 @@ function terrainHeightLocal(lx, lz) {
     h = h * (1 - ks) + (-0.45) * ks;
     h += 0.3 * Math.exp(-((Math.sqrt(e) - 1.3) ** 2) / 0.3);
   }
-  return h;
+  return h + islandFeatureHeight(islandId, rawLx, rawLz);
 }
 // 深海・水中ゾーンは島拡大の対象外（内部レイアウト不変）なので、
 // 地形は旧スケールのまま評価する（見た目の床メッシュと一致させる）
 function terrainHeightForIsland(isl, lx, lz) {
   return (isl.id === DEEP_ISLAND.id || isl.id === ABYSS_ISLAND.id)
     ? terrainHeightLocal(lx * ISLAND_SCALE, lz * ISLAND_SCALE)
-    : terrainHeightLocal(lx, lz);
+    : terrainHeightLocal(lx, lz, isl.id);
 }
 function terrainHeightAt(x, z) {
   const hit = islandAt(x, z);
@@ -2076,6 +2130,70 @@ function findCastTarget(px, pz, rotY, power) {
   return best;
 }
 // 障害物（円形コリジョン）: 木・ベンチ・樽・屋台など。見た目と位置を合わせる（島ごとに複製）
+// 島ごとの大きな装飾プロップ。[種別, x, z, 当たり判定半径, 高さ]
+// サーバーは当たり判定、クライアントは描画に同じ定義を使う。
+const ISLAND_FEATURE_PROPS = {
+  home: [['boulder', -68, 38, 1.6, 2.2], ['pillar', 74, 70, 0.7, 4.5], ['pillar', 74, 86, 0.7, 4.5], ['arch', 15, 116, 0, 5], ['boulder', 60, 104, 1.3, 1.8], ['boulder', -84, 62, 1.2, 1.6]],
+  yunagi: [['spire', -74, 40, 1.4, 7], ['spire', -74, 64, 1.2, 5.5], ['boulder', 70, 96, 1.5, 2], ['pillar', 58, 112, 0.6, 3.6], ['boulder', 84, 30, 1.1, 1.5]],
+  hoshikuzu: [['crystal', 68, 82, 0.9, 5], ['crystal', 52, 70, 0.7, 3.4], ['crystal', 84, 94, 0.7, 3.8], ['crystal', -70, 36, 0.8, 4], ['boulder', 10, 118, 1.4, 1.8]],
+  sango: [['arch', 76, 60, 0, 6], ['arch', 76, 86, 0, 5], ['boulder', -70, 38, 1.4, 1.9], ['spire', 64, 112, 1.1, 4.2], ['boulder', 20, 124, 1.2, 1.5]],
+  kazan: [['spire', 52, 84, 1.5, 8], ['spire', 84, 108, 1.3, 6.5], ['spire', -80, 46, 1.2, 6], ['spire', -80, 70, 1.1, 5], ['boulder', 8, 116, 1.5, 2]],
+  yuki: [['spire', 72, 72, 1.3, 6.5], ['spire', 84, 96, 1.2, 5.5], ['dome', -70, 38, 2.2, 3], ['crystal', 56, 96, 0.7, 3.6], ['boulder', 12, 118, 1.4, 1.8]],
+  sakura: [['pillar', 74, 58, 0.6, 4], ['pillar', 74, 94, 0.6, 4], ['boulder', -70, 38, 1.4, 1.9], ['boulder', 18, 114, 1.3, 1.7], ['pillar', 58, 76, 0.55, 3.4]],
+  kinoko: [['mushroom', 68, 84, 1.2, 6], ['mushroom', 54, 72, 0.9, 4.2], ['mushroom', 82, 96, 0.9, 4.6], ['mushroom', -70, 38, 1, 5], ['boulder', 24, 116, 1.4, 1.8]],
+  rai: [['spire', 72, 70, 1.4, 9], ['spire', 84, 94, 1.2, 7], ['spire', -80, 44, 1.2, 7], ['spire', -80, 68, 1.1, 6], ['pillar', 12, 116, 0.6, 5]],
+  ryu: [['spire', -18, 118, 1.2, 5.5], ['spire', 2, 118, 1.3, 7], ['spire', 22, 118, 1.2, 6], ['spire', 40, 118, 1.1, 5], ['boulder', 72, 74, 1.6, 2.2], ['spire', 74, 34, 1.1, 5.5]],
+  shonyu: [['spire', 52, 76, 1.4, 7.5], ['spire', 86, 100, 1.3, 6.5], ['arch', 70, 70, 0, 6], ['spire', -80, 54, 1.2, 6], ['crystal', 12, 116, 0.8, 3.8]],
+  sakyu: [['boulder', -78, 40, 1.5, 2], ['boulder', -78, 66, 1.3, 1.8], ['pillar', 54, 112, 0.7, 4.4], ['pillar', 82, 112, 0.7, 4.4], ['boulder', 14, 124, 1.3, 1.6]],
+  momiji: [['arch', 68, 72, 0, 5.5], ['boulder', 52, 96, 1.5, 2], ['boulder', 84, 84, 1.3, 1.8], ['pillar', 16, 118, 0.6, 4], ['boulder', -70, 38, 1.4, 1.9]],
+  kyokko: [['crystal', 72, 74, 0.9, 6], ['crystal', 84, 98, 0.8, 5], ['crystal', 56, 98, 0.7, 4], ['spire', -70, 38, 1.2, 5.5], ['boulder', 12, 118, 1.4, 1.8]],
+  iseki: [['column', 52, 90, 0.8, 6], ['column', 84, 106, 0.8, 5], ['column', -78, 42, 0.8, 5.5], ['column', -78, 66, 0.8, 4], ['boulder', 14, 116, 1.5, 2]],
+  tenku: [['waterfall', 50, 86, 0, 9], ['spire', 84, 74, 1.2, 6], ['dome', -70, 38, 2.4, 3.2], ['crystal', 60, 104, 0.7, 3.8], ['boulder', 14, 118, 1.4, 1.8]],
+};
+// 散らし木の配置（決定的乱数。サーバー・クライアント同一）。
+// 主要動線・商人・ポータル・ため池・NPCまわりと急斜面を避ける。
+function scatterTreeSpots(islandId) {
+  if (!ISLAND_TERRAIN_FEATURES[islandId]) return [];
+  let seed = [...islandId].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 11);
+  const rnd = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  const segDist = (x, z, ax, az, bx, bz) => {
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+  };
+  const clear = (x, z) => {
+    if (Math.abs(x) > 90 || z < 20 || z > 128) return false;
+    const pe = ((x - POND_LOCAL.x) / (POND_LOCAL.rx + 7)) ** 2
+      + ((z - POND_LOCAL.z) / (POND_LOCAL.rz + 7)) ** 2;
+    if (pe < 1) return false;
+    if (Math.hypot(x + 33, z - 63) < 13) return false; // 商人
+    if (Math.hypot(x - 48, z - 42) < 11) return false; // ポータル
+    if (Math.hypot(x, z - 42) < 15) return false; // NPC・広場
+    if (segDist(x, z, 40.5, 12, -33, 63) < 7) return false; // 船着き場→商人
+    if (segDist(x, z, -33, 63, -34, 88) < 7) return false; // 商人→ため池
+    if (segDist(x, z, -33, 63, 48, 42) < 7) return false; // 商人→ポータル
+    if (segDist(x, z, 0, 20, 0, 66) < 6) return false; // 中央の道
+    return true;
+  };
+  const spots = [];
+  for (let i = 0; i < 600 && spots.length < 22; i++) {
+    const x = -90 + rnd() * 180;
+    const z = 20 + rnd() * 108;
+    if (!clear(x, z)) continue;
+    if (spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 8)) continue;
+    const e = 1.2;
+    const gx = (terrainHeightLocal(x + e, z, islandId)
+      - terrainHeightLocal(x - e, z, islandId)) / (2 * e);
+    const gz = (terrainHeightLocal(x, z + e, islandId)
+      - terrainHeightLocal(x, z - e, islandId)) / (2 * e);
+    if (Math.hypot(gx, gz) > 0.5) continue; // 崖面には生やさない
+    spots.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
+  }
+  return spots;
+}
 const OBSTACLES_LOCAL = [
   { x: -36, z: 13.65, r: 0.35 }, { x: 36, z: 13.65, r: 0.35 }, // 桟橋ランプ
   { x: -22.5, z: 11.7, r: 0.55 }, { x: 20.4, z: 12, r: 0.55 }, { x: 40.5, z: 11.4, r: 0.55 }, // 樽
@@ -2121,6 +2239,12 @@ function rebuildWalkData() {
     WALK_RECTS.push({ island: isl.id, pier: true, minX: isl.ox - 46.5, maxX: isl.ox + 46.5, minZ: isl.oz - 0.6, maxZ: isl.oz + 15 });
     WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox + WALK_LOCAL.minX, maxX: isl.ox + WALK_LOCAL.maxX, minZ: isl.oz + WALK_LOCAL.minZ, maxZ: isl.oz + WALK_LOCAL.maxZ });
     for (const o of OBSTACLES_LOCAL) OBSTACLES.push({ x: isl.ox + o.x, z: isl.oz + o.z, r: o.r });
+    for (const [, px, pz, pr] of (ISLAND_FEATURE_PROPS[isl.id] || [])) {
+      if (pr > 0) OBSTACLES.push({ x: isl.ox + px, z: isl.oz + pz, r: pr });
+    }
+    for (const [tx, tz] of scatterTreeSpots(isl.id)) {
+      OBSTACLES.push({ x: isl.ox + tx, z: isl.oz + tz, r: 0.45 });
+    }
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 51.6 - BOAT_RADIUS, maxX: isl.ox + 51.6 + BOAT_RADIUS, minZ: isl.oz - 4.2 - BOAT_RADIUS, maxZ: isl.oz + 16.2 + BOAT_RADIUS });
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 100.5 - BOAT_RADIUS, maxX: isl.ox + 100.5 + BOAT_RADIUS, minZ: isl.oz + 10.5 - BOAT_RADIUS, maxZ: isl.oz + 136.5 + BOAT_RADIUS });
   }
@@ -3803,7 +3927,7 @@ function buildPlaza(isl, tiers) {
     for (let i = 0; i < basePos.count; i++) {
       const lx = basePos.getX(i);
       const lz = basePos.getZ(i) + 70.5;
-      basePos.setY(i, GROUND_Y - 0.02 + terrainHeightLocal(lx, lz));
+      basePos.setY(i, GROUND_Y - 0.02 + terrainHeightLocal(lx, lz, isl.id));
       basePos.setZ(i, lz);
     }
     // 面ごとに1色（頂点カラーの補間でピンク〜緑のグラデーションにならないよう、
@@ -3821,7 +3945,7 @@ function buildPlaza(isl, tiers) {
     for (let f = 0; f < pos.count; f += 3) {
       const lx = (pos.getX(f) + pos.getX(f + 1) + pos.getX(f + 2)) / 3;
       const lz = (pos.getZ(f) + pos.getZ(f + 1) + pos.getZ(f + 2)) / 3;
-      const h = terrainHeightLocal(lx, lz);
+      const h = terrainHeightLocal(lx, lz, isl.id);
       const e = ((lx - POND_LOCAL.x) / POND_LOCAL.rx) ** 2
         + ((lz - POND_LOCAL.z) / POND_LOCAL.rz) ** 2;
       tmp.copy(h > 2.6 ? cGrassDry : cGrass); // 高い草地は少し乾いた色
@@ -3830,7 +3954,12 @@ function buildPlaza(isl, tiers) {
       if (Math.abs(lx) > 87 || lz > 123) tmp.copy(cSand); // 縁は砂地
       if (e < 1.6) tmp.copy(cSand); // 池の岸は砂地
       if (e < 1.05) tmp.copy(cPondBed); // 池底は湿った濃色（水面の下）
-      if (h > 5.0) tmp.copy(cRock); // 高い所は岩肌
+      // 崖面（急斜面）は岩肌、台地の上など平らな高所は草のまま
+      const slope = Math.hypot(
+        terrainHeightLocal(lx + 1.6, lz, isl.id) - terrainHeightLocal(lx - 1.6, lz, isl.id),
+        terrainHeightLocal(lx, lz + 1.6, isl.id) - terrainHeightLocal(lx, lz - 1.6, isl.id)) / 3.2;
+      if (slope > 0.42) tmp.copy(cRock);
+      else if (h > 7.5) tmp.copy(cGrassDry.clone().lerp(cRock, 0.45));
       // 面ごとに明暗を少しずらして、均一な塗りつぶし感を消す
       tmp.multiplyScalar(0.93 + hash01(`${isl.id}:${Math.round(lx * 2)}:${Math.round(lz * 2)}`) * 0.13);
       for (let k = 0; k < 3; k++) {
@@ -3861,7 +3990,7 @@ function buildPlaza(isl, tiers) {
     // 丘の斜面がそのまま海岸の崖へつながる形にする。
     const skirtRings = [0, 0.38, 0.72, 1];
     const skirtPt = (lx, lz, t) => {
-      const topY = GROUND_Y - 0.02 + terrainHeightLocal(lx, lz);
+      const topY = GROUND_Y - 0.02 + terrainHeightLocal(lx, lz, isl.id);
       const bx = lx * (103.8 / 90);
       const bz = lz >= 70.5
         ? 70.5 + (lz - 70.5) * (69.3 / 55.5) // 南端 z126 → 139.8
@@ -3937,11 +4066,11 @@ function buildPlaza(isl, tiers) {
       if (i % 2 === 0) {
         const stone = add(new THREE.Mesh(shareGeo(new THREE.DodecahedronGeometry(0.32, 0)),
           sharedLambert(th.rock, 0x000000, { flatShading: true, side: THREE.DoubleSide })),
-          x / ISLAND_SCALE, GROUND_Y + terrainHeightLocal(x, z) + 0.08, z / ISLAND_SCALE);
+          x / ISLAND_SCALE, GROUND_Y + terrainHeightLocal(x, z, isl.id) + 0.08, z / ISLAND_SCALE);
         stone.scale.y = 0.6;
       } else {
         const reed = new THREE.Mesh(shareGeo(new THREE.ConeGeometry(0.09, 1.15, 5)), mat(0x4e9e57));
-        reed.position.set(x, GROUND_Y + terrainHeightLocal(x, z) + 0.5, z);
+        reed.position.set(x, GROUND_Y + terrainHeightLocal(x, z, isl.id) + 0.5, z);
         reed.rotation.z = (Math.random() - 0.5) * 0.25;
         g.add(reed);
       }
@@ -4035,20 +4164,20 @@ function buildPlaza(isl, tiers) {
   for (const [x, z] of [[-24, 10], [24, 10.5], [27, 20], [-27.5, 24], [21, 33], [6, 35], [-8, 38],
     [-18, 30], [18, 26], [-12, 36], [12, 40], [0, 32], [-27, 34], [27, 8]]) {
     // 島が広くなった分、外側の木を増やして密度の低下を抑える（総数は約1.6倍）
-    const y = GROUND_Y + terrainHeightLocal(x * ISLAND_SCALE, z * ISLAND_SCALE);
+    const y = GROUND_Y + terrainHeightLocal(x * ISLAND_SCALE, z * ISLAND_SCALE, isl.id);
     add(new THREE.Mesh(shareGeo(new THREE.CylinderGeometry(0.2, 0.3, 2.2, 8)), trunkMat), x, y + 1.05, z, coreG);
     canopy(x, y, z);
   }
   {
     const rock = add(new THREE.Mesh(shareGeo(new THREE.DodecahedronGeometry(1.1, 0)),
       sharedLambert(th.rock, 0x000000, { flatShading: true, side: THREE.DoubleSide })),
-      27, GROUND_Y + terrainHeightLocal(27 * ISLAND_SCALE, 38 * ISLAND_SCALE) + 0.3, 38, coreG);
+      27, GROUND_Y + terrainHeightLocal(27 * ISLAND_SCALE, 38 * ISLAND_SCALE, isl.id) + 0.3, 38, coreG);
     rock.scale.y = 0.7;
     rock.rotation.y = hash01(`${isl.id}:rock27`) * Math.PI;
     // 南西の岩山（急斜面で登れない）
     const crag = add(new THREE.Mesh(shareGeo(new THREE.ConeGeometry(3.6, 5.2, 9)),
       sharedLambert(th.rock, 0x000000, { flatShading: true, side: THREE.DoubleSide })),
-      -28, GROUND_Y + terrainHeightLocal(-28 * ISLAND_SCALE, 41 * ISLAND_SCALE) + 0.4, 41, coreG);
+      -28, GROUND_Y + terrainHeightLocal(-28 * ISLAND_SCALE, 41 * ISLAND_SCALE, isl.id) + 0.4, 41, coreG);
     crag.rotation.y = 0.4;
   }
   // ベンチ
@@ -4129,7 +4258,7 @@ function buildPlaza(isl, tiers) {
       const z = cz + (hash01(`${isl.id}:fz:${i}`) - 0.5) * 6;
       if (Math.abs(x) < 2.6 && z < 26) continue;
       if (((x + 19) / 7.5) ** 2 + ((z - 33) / 5) ** 2 < 1.7) continue;
-      const gy = GROUND_Y + terrainHeightLocal(x * ISLAND_SCALE, z * ISLAND_SCALE);
+      const gy = GROUND_Y + terrainHeightLocal(x * ISLAND_SCALE, z * ISLAND_SCALE, isl.id);
       const fs = 0.75 + hash01(`${isl.id}:fs:${i}`) * 0.7;
       const color = flowerColors[
         Math.floor(hash01(`${isl.id}:fc:${i}`) * flowerColors.length)];
@@ -4208,7 +4337,7 @@ function buildIslandDecor(isl, tiers) {
   const coreG = new THREE.Group();
   const detailG = new THREE.Group();
   const g = coreG;
-  const gy = (x, z) => GROUND_Y + terrainHeightLocal(x * ISLAND_SCALE, z * ISLAND_SCALE);
+  const gy = (x, z) => GROUND_Y + terrainHeightLocal(x * ISLAND_SCALE, z * ISLAND_SCALE, isl.id);
   // マテリアル/ジオメトリは全島共通キャッシュで共有する
   const M = (c, e = 0x000000) =>
     sharedLambert(c, e, { flatShading: true, side: THREE.DoubleSide });
@@ -4320,6 +4449,141 @@ function buildIslandDecor(isl, tiers) {
     return pts;
   };
 
+  // ---- 島ごとの地形プロップ（崖の岩峰・柱・結晶など。当たり判定と同期） ----
+  {
+    const th = isl.theme;
+    const rockM = M(th.rock);
+    const gyNew = (x, z) => GROUND_Y + terrainHeightLocal(x, z, isl.id);
+    for (const [kind, px, pz, , ph] of (ISLAND_FEATURE_PROPS[isl.id] || [])) {
+      const y = gyNew(px, pz);
+      const ox = px / ISLAND_SCALE, oz = pz / ISLAND_SCALE;
+      if (kind === 'spire') {
+        add(new THREE.ConeGeometry(ph * 0.34, ph, 7), rockM, ox, y + ph / 2 - 0.3, oz,
+          { rz: (hash01(`${isl.id}:spire:${px}`) - 0.5) * 0.22, ry: hash01(`${isl.id}:spirey:${pz}`) * 3 });
+        add(new THREE.ConeGeometry(ph * 0.2, ph * 0.55, 6), rockM,
+          (px + ph * 0.3) / ISLAND_SCALE, y + ph * 0.24, (pz + 1) / ISLAND_SCALE, { rz: -0.3 });
+      } else if (kind === 'pillar' || kind === 'column') {
+        add(new THREE.BoxGeometry(1.5, 0.6, 1.5), rockM, ox, y + 0.3, oz);
+        add(new THREE.CylinderGeometry(0.55, 0.68, ph, 10), M(kind === 'column' ? 0xd8c8a8 : th.rock),
+          ox, y + 0.6 + ph / 2, oz);
+        add(new THREE.BoxGeometry(1.6, 0.55, 1.6), rockM, ox, y + 0.85 + ph, oz);
+      } else if (kind === 'crystal') {
+        const cM = M(th.lamp, th.lamp);
+        add(new THREE.ConeGeometry(ph * 0.24, ph, 6), cM, ox, y + ph / 2 - 0.2, oz, { rz: 0.14 });
+        add(new THREE.ConeGeometry(ph * 0.15, ph * 0.6, 6), cM,
+          (px + 1.1) / ISLAND_SCALE, y + ph * 0.26, (pz + 0.6) / ISLAND_SCALE, { rz: -0.42 });
+        add(new THREE.ConeGeometry(ph * 0.12, ph * 0.45, 6), cM,
+          (px - 1.0) / ISLAND_SCALE, y + ph * 0.18, (pz - 0.5) / ISLAND_SCALE, { rz: 0.5 });
+      } else if (kind === 'arch') {
+        for (const dx of [-3.4, 3.4]) {
+          add(new THREE.CylinderGeometry(0.75, 1.0, ph, 8), rockM,
+            (px + dx) / ISLAND_SCALE, gyNew(px + dx, pz) + ph / 2 - 0.2, oz,
+            { rz: dx < 0 ? 0.1 : -0.1 });
+        }
+        add(new THREE.BoxGeometry(9.2, 1.15, 1.5), rockM, ox, y + ph + 0.35, oz,
+          { rz: 0.04 });
+      } else if (kind === 'dome') {
+        add(new THREE.SphereGeometry(ph * 1.15, 14, 10), M(0xf4fafd), ox, y + 0.2, oz,
+          { s: [1, 0.62, 1] });
+      } else if (kind === 'mushroom') {
+        add(new THREE.CylinderGeometry(ph * 0.17, ph * 0.26, ph, 10), M(0xf2e3c2),
+          ox, y + ph / 2, oz);
+        add(new THREE.SphereGeometry(ph * 0.55, 14, 9), M(th.leaves[0]), ox, y + ph, oz,
+          { s: [1, 0.52, 1] });
+      } else if (kind === 'waterfall') {
+        const fall = add(new THREE.PlaneGeometry(3.4, ph),
+          new THREE.MeshBasicMaterial({
+            color: 0x9fe8ff, transparent: true, opacity: 0.55,
+            side: THREE.DoubleSide, depthWrite: false,
+          }), ox, y + ph / 2 - 1.2, oz, { ry: Math.PI / 2, shadow: false });
+        fall.renderOrder = 2;
+        add(new THREE.SphereGeometry(1.9, 12, 8), M(0xffffff), ox, y - 1.1, oz,
+          { s: [1.2, 0.4, 1], shadow: false });
+      } else { // boulder
+        const b = add(new THREE.DodecahedronGeometry(ph * 0.72, 0), rockM,
+          ox, y + ph * 0.32, oz, { ry: hash01(`${isl.id}:boulder:${px}:${pz}`) * 3 });
+        b.scale.y = 0.75;
+      }
+    }
+    // 散らし木（当たり判定と同期。幹と樹冠をInstancedMeshで）
+    const treeSpots = scatterTreeSpots(isl.id);
+    if (treeSpots.length) {
+      const m4 = new THREE.Matrix4();
+      const quat = new THREE.Quaternion();
+      const eul = new THREE.Euler();
+      const v3 = new THREE.Vector3();
+      const sc3 = new THREE.Vector3();
+      const trunks = new THREE.InstancedMesh(
+        shareGeo(new THREE.CylinderGeometry(0.2, 0.32, 2.4, 7)), M(th.pierDark), treeSpots.length);
+      const canopies = new THREE.InstancedMesh(
+        shareGeo(new THREE.SphereGeometry(1.65, 11, 9)),
+        M(th.leaves[0], th.leafEmissive), treeSpots.length);
+      treeSpots.forEach(([tx, tz], i) => {
+        const ty = gyNew(tx, tz);
+        const sc = 0.85 + hash01(`${isl.id}:stree:${i}`) * 0.65;
+        quat.setFromEuler(eul.set(0, hash01(`${isl.id}:streey:${i}`) * Math.PI * 2,
+          (hash01(`${isl.id}:street:${i}`) - 0.5) * 0.08));
+        m4.compose(v3.set(tx, ty + 1.1 * sc, tz), quat, sc3.set(sc, sc, sc));
+        trunks.setMatrixAt(i, m4);
+        m4.compose(v3.set(tx, ty + (2.4 + 1.15) * sc, tz), quat,
+          sc3.set(sc, sc * (0.82 + hash01(`${isl.id}:streec:${i}`) * 0.3), sc));
+        canopies.setMatrixAt(i, m4);
+      });
+      trunks.castShadow = true; canopies.castShadow = true;
+      trunks.receiveShadow = true; canopies.receiveShadow = true;
+      trunks.frustumCulled = false; canopies.frustumCulled = false;
+      coreG.add(trunks, canopies);
+    }
+    // 小さい散らし（岩・茂み・草むら）。InstancedMeshで各1描画コール、影なし
+    const segDist = (x, z, ax, az, bx, bz) => {
+      const dx = bx - ax, dz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+      return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+    };
+    const scatterClear = (x, z) => {
+      if (Math.abs(x) > 94 || z < 17 || z > 132) return false;
+      const pe = ((x - POND_LOCAL.x) / (POND_LOCAL.rx + 3)) ** 2
+        + ((z - POND_LOCAL.z) / (POND_LOCAL.rz + 3)) ** 2;
+      if (pe < 1) return false;
+      if (Math.hypot(x + 33, z - 63) < 9) return false;
+      if (Math.hypot(x - 48, z - 42) < 8) return false;
+      if (segDist(x, z, 40.5, 12, -33, 63) < 4.5) return false;
+      if (segDist(x, z, -33, 63, 48, 42) < 4.5) return false;
+      if (segDist(x, z, 0, 20, 0, 66) < 4) return false;
+      return true;
+    };
+    const scatterInst = (geo, material, count, yOff, sMin, sMax, seedKey) => {
+      const spots = [];
+      for (let i = 0; i < count * 4 && spots.length < count; i++) {
+        const x = -94 + hash01(`${isl.id}:${seedKey}x:${i}`) * 188;
+        const z = 17 + hash01(`${isl.id}:${seedKey}z:${i}`) * 115;
+        if (!scatterClear(x, z)) continue;
+        spots.push([x, z, i]);
+      }
+      if (!spots.length) return;
+      const inst = new THREE.InstancedMesh(shareGeo(geo), material, spots.length);
+      const m4 = new THREE.Matrix4();
+      const quat = new THREE.Quaternion();
+      const eul = new THREE.Euler();
+      const v3 = new THREE.Vector3();
+      const sc3 = new THREE.Vector3();
+      spots.forEach(([x, z, i], idx) => {
+        const sc = sMin + hash01(`${isl.id}:${seedKey}s:${i}`) * (sMax - sMin);
+        quat.setFromEuler(eul.set(0, hash01(`${isl.id}:${seedKey}y:${i}`) * Math.PI * 2, 0));
+        m4.compose(v3.set(x, gyNew(x, z) + yOff * sc, z), quat, sc3.set(sc, sc, sc));
+        inst.setMatrixAt(idx, m4);
+      });
+      inst.receiveShadow = true;
+      inst.frustumCulled = false;
+      detailG.add(inst);
+    };
+    scatterInst(new THREE.DodecahedronGeometry(0.55, 0),
+      M(th.rock), 46, 0.18, 0.6, 1.7, 'srock');
+    scatterInst(new THREE.SphereGeometry(0.62, 9, 7),
+      M(th.leaves[1] || th.leaves[0], th.leafEmissive), 52, 0.34, 0.7, 1.6, 'sbush');
+    scatterInst(new THREE.ConeGeometry(0.34, 0.85, 6),
+      M(th.grass), 90, 0.36, 0.7, 1.5, 'stuft');
+  }
   switch (isl.id) {
     case 'home': { // 木造の家々と花畑
       house(24, 30, 0xf3e3c2, 0xb3543f, -0.5);
