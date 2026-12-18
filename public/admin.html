@@ -304,25 +304,25 @@ function overlapWith(ox, oz, excludeId) {
   if (!S) return null;
   for (const isl of S.islands) {
     if (isl.id === excludeId) continue;
-    if (Math.abs(isl.ox - ox) < 74 && Math.abs(isl.oz - oz) < 55) return isl;
+    if (Math.abs(isl.ox - ox) < 215 && Math.abs(isl.oz - oz) < 155) return isl;
   }
   return null;
 }
 function suggestPosition(excludeId) {
   let best = null;
-  for (let x = -320; x <= 320; x += 5) {
-    for (let z = -340; z <= 280; z += 5) {
+  for (let x = -800; x <= 800; x += 10) {
+    for (let z = -950; z <= 650; z += 10) {
       if (overlapWith(x, z, excludeId)) continue;
       let nearest = Infinity;
       for (const isl of S.islands) {
         if (isl.id === excludeId) continue;
         nearest = Math.min(nearest, Math.hypot(isl.ox - x, isl.oz - z));
       }
-      const score = Math.abs(nearest - 140) + Math.hypot(x, z) * 0.05;
+      const score = Math.abs(nearest - 350) + Math.hypot(x, z) * 0.05;
       if (!best || score < best.score) best = { x, z, score };
     }
   }
-  return best ? { ox: best.x, oz: best.z } : { ox: 0, oz: -160 };
+  return best ? { ox: best.x, oz: best.z } : { ox: 0, oz: -400 };
 }
 function defaultShop(level) {
   if (level >= 42) return { rods: ['tenku'], baits: ['aurorabait', 'tenkubait'], boats: ['tenkuboat'] };
@@ -574,8 +574,8 @@ function renderInspector() {
         : ''}
     `)}
     ${comp('Transform（位置）', `
-      ${frow('X座標', `<input type="number" step="any" data-bind="ox" value="${esc(d.ox)}">`, '-400〜400')}
-      ${frow('Z座標', `<input type="number" step="any" data-bind="oz" value="${esc(d.oz)}">`, '-400〜400')}
+      ${frow('X座標', `<input type="number" step="any" data-bind="ox" value="${esc(d.ox)}">`, 'x±1000')}
+      ${frow('Z座標', `<input type="number" step="any" data-bind="oz" value="${esc(d.oz)}">`, 'z-1050〜750')}
       <div class="actions">
         <button type="button" id="suggestBtn">空き場所を自動提案</button>
         <button type="button" id="showMapBtn">Mapで見る</button>
@@ -806,17 +806,18 @@ $('#inspector').addEventListener('input', (e) => {
 });
 
 // ---- Sceneプレビュー（Three.js・簡易再現） ----
-const POND_LOCAL = { x: -19, z: 33, rx: 7.5, rz: 5 };
+const ISLAND_SCALE = 3;
+const POND_LOCAL = { x: -57, z: 99, rx: 22.5, rz: 15 };
 function terrainHeightLocal(lx, lz) {
-  // ゲーム本体（public/index.html）と同じ地形の高さ関数。
-  // 地形（x±30 / z5..42）の外側は崖スカートの斜面に沿って落とす。
-  // プレビューに柵は無く、本体と同じく海岸のどこからでも上陸できる見た目。
+  // ゲーム本体（public/index.html）と同じ地形の高さ関数（島3倍拡大後）。
+  lx /= ISLAND_SCALE;
+  lz /= ISLAND_SCALE;
   if (lz < 5) return 0;
   const cx = Math.max(-30, Math.min(30, lx));
   const cz = Math.max(5, Math.min(42, lz));
   const outside = Math.max(Math.abs(lx - cx), Math.abs(lz - cz));
   if (outside > 0) {
-    const edgeH = terrainHeightLocal(cx, cz);
+    const edgeH = terrainHeightLocal(cx * ISLAND_SCALE, cz * ISLAND_SCALE);
     const t = Math.min(1, outside / 4.6);
     const s = t * t * (3 - 2 * t);
     const skirtY = (1.09 + edgeH) + (-2.8 - (1.09 + edgeH)) * s;
@@ -827,8 +828,8 @@ function terrainHeightLocal(lx, lz) {
     [0, 41, 3.6, 14], [14, 37, 3.2, 10], [-28, 41, 8.0, 5],
   ];
   let h = 0;
-  for (const [cx, cz, bh, r] of bumps) {
-    const d2 = (lx - cx) ** 2 + (lz - cz) ** 2;
+  for (const [bx, bz, bh, r] of bumps) {
+    const d2 = (lx - bx) ** 2 + (lz - bz) ** 2;
     h += bh * Math.exp(-d2 / (r * r));
   }
   const dxo = Math.max(0, Math.abs(lx) - 19.5);
@@ -838,8 +839,7 @@ function terrainHeightLocal(lx, lz) {
   h *= t * t * (3 - 2 * t);
   const tz = Math.max(0, Math.min(1, (lz - 4) / 5));
   h *= tz * tz * (3 - 2 * tz);
-  const e = ((lx - POND_LOCAL.x) / POND_LOCAL.rx) ** 2
-    + ((lz - POND_LOCAL.z) / POND_LOCAL.rz) ** 2;
+  const e = ((lx + 19) / 7.5) ** 2 + ((lz - 33) / 5) ** 2;
   const k = Math.max(0, Math.min(1, (2.6 - e) / 2.0));
   const ks = k * k * (3 - 2 * k);
   h = h * (1 - ks) + (-0.45) * ks;
@@ -849,7 +849,7 @@ function terrainHeightLocal(lx, lz) {
 let THREE = null, renderer = null, scene3 = null, camera3 = null;
 let previewGroup = null, fishPreview = null, merchantPreview = null;
 let previewTimer = null;
-const orbit = { theta: 0.55, phi: 0.92, dist: 82, tx: 0, ty: 2, tz: 20 };
+const orbit = { theta: 0.55, phi: 0.92, dist: 240, tx: 0, ty: 2, tz: 60 };
 
 async function initThree() {
   try {
@@ -870,7 +870,7 @@ async function initThree() {
   scene3 = new THREE.Scene();
   scene3.background = new THREE.Color(0x9fdcf2);
   scene3.fog = new THREE.Fog(0x9fdcf2, 120, 320);
-  camera3 = new THREE.PerspectiveCamera(50, 1, 0.1, 600);
+  camera3 = new THREE.PerspectiveCamera(50, 1, 0.1, 1600);
   const sun = new THREE.DirectionalLight(0xfff4dd, 2.4);
   sun.position.set(40, 70, -30);
   scene3.add(sun);
@@ -944,20 +944,21 @@ function buildPreview() {
     emissive: new THREE.Color(hexOr(e, '#000000')),
   });
   const add = (mesh, x, y, z) => {
-    mesh.position.set(x, y, z);
+    // 配置は旧ローカル座標で書き、ここで3倍に広げる（大きさは不変更）
+    mesh.position.set(x * ISLAND_SCALE, y, z * ISLAND_SCALE);
     previewGroup.add(mesh);
     return mesh;
   };
   // 土台と崖の層
-  add(new THREE.Mesh(new THREE.BoxGeometry(67, 1.05, 42), mat(th.sand)), 0, 0.5, 24.5);
-  add(new THREE.Mesh(new THREE.BoxGeometry(68.6, 1.3, 43.6), mat(th.rock)), 0, -0.4, 24.5);
-  add(new THREE.Mesh(new THREE.BoxGeometry(70.4, 1.8, 45.4),
+  add(new THREE.Mesh(new THREE.BoxGeometry(201, 1.05, 126), mat(th.sand)), 0, 0.5, 24.5);
+  add(new THREE.Mesh(new THREE.BoxGeometry(205.8, 1.3, 130.8), mat(th.rock)), 0, -0.4, 24.5);
+  add(new THREE.Mesh(new THREE.BoxGeometry(211.2, 1.8, 136.2),
     new THREE.MeshLambertMaterial({
       color: new THREE.Color(hexOr(th.rock, '#9aa5ad')).multiplyScalar(0.62),
     })), 0, -1.7, 24.5);
   // 地形（面ごとの色分け）
   {
-    const geo = new THREE.PlaneGeometry(60, 37, 60, 37);
+    const geo = new THREE.PlaneGeometry(180, 111, 72, 44);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const cGrass = new THREE.Color(hexOr(th.grass, '#69b96b')).lerp(new THREE.Color(0x5da85f), 0.45);
@@ -969,7 +970,7 @@ function buildPreview() {
     const colors = new Float32Array(pos.count * 3);
     const tmp = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
-      const lx = pos.getX(i), lz = pos.getZ(i) + 23.5;
+      const lx = pos.getX(i), lz = pos.getZ(i) + 70.5;
       const h = terrainHeightLocal(lx, lz);
       pos.setY(i, 1.07 + h);
       const e = ((lx - POND_LOCAL.x) / POND_LOCAL.rx) ** 2
@@ -977,7 +978,7 @@ function buildPreview() {
       if (e < 1.15) tmp.copy(cPond);
       else if (e < 1.9) tmp.copy(cSand);
       else if (h > 4.2) tmp.copy(cRock);
-      else if (Math.abs(lx) < 7 && lz < 27) tmp.copy(cPath);
+      else if (Math.abs(lx) < 21 && lz < 81) tmp.copy(cPath);
       else if (h > 1.6) tmp.copy(cDry);
       else tmp.copy(cGrass);
       colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
@@ -987,7 +988,7 @@ function buildPreview() {
     const terrain = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
       vertexColors: true, flatShading: true, side: THREE.DoubleSide,
     }));
-    terrain.position.set(0, 0, 23.5);
+    terrain.position.set(0, 0, 70.5);
     previewGroup.add(terrain);
   }
   // ため池の水
@@ -996,12 +997,12 @@ function buildPreview() {
       new THREE.CylinderGeometry(1, 1, 0.55, 40),
       new THREE.MeshBasicMaterial({ color: 0x2fb9dd }));
     water.scale.set(POND_LOCAL.rx, 1, POND_LOCAL.rz);
-    add(water, POND_LOCAL.x, 0.89, POND_LOCAL.z);
+    add(water, POND_LOCAL.x / ISLAND_SCALE, 0.89, POND_LOCAL.z / ISLAND_SCALE);
   }
   // 桟橋
   {
     const wood = mat(th.pierWood), dark = mat(th.pierDark);
-    add(new THREE.Mesh(new THREE.BoxGeometry(9, 0.35, 15), wood), 0, 1.0, -2);
+    add(new THREE.Mesh(new THREE.BoxGeometry(27, 0.35, 45), wood), 0, 1.0, -2);
     for (const x of [-4, 4]) for (const z of [-8, -3, 2]) {
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 2.4, 8), dark), x, 0, z);
     }
@@ -1017,22 +1018,22 @@ function buildPreview() {
   const treePos = [[-24, 10], [-14, 8], [16, 9], [26, 16], [-27, 24], [12, 30],
     [22, 34], [-6, 38], [6, 12], [-22, 38], [28, 26], [2, 34]];
   treePos.forEach(([x, z], i) => {
-    const y = 1.09 + terrainHeightLocal(x, z);
+    const y = 1.09 + terrainHeightLocal(x * ISLAND_SCALE, z * ISLAND_SCALE);
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.8, 8), mat('#7a5230')), x, y + 0.9, z);
     const leafMat = mat(leaves[i % leaves.length], th.leafEmissive);
     add(new THREE.Mesh(new THREE.SphereGeometry(1.7, 14, 12), leafMat), x, y + 2.9, z);
-    add(new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), leafMat), x + 1.0, y + 2.2, z + 0.4);
+    add(new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), leafMat), x + 1.0 / ISLAND_SCALE, y + 2.2, z + 0.4 / ISLAND_SCALE);
   });
   const flowers = (Array.isArray(th.flowers) && th.flowers.length) ? th.flowers : ['#ff8fa3'];
   for (let i = 0; i < 36; i++) {
     const x = Math.sin(i * 37.7) * 26, z = 8 + ((i * 13.3) % 32);
     if (Math.abs(x) < 8 && z < 27) continue;
-    const y = 1.09 + terrainHeightLocal(x, z);
+    const y = 1.09 + terrainHeightLocal(x * ISLAND_SCALE, z * ISLAND_SCALE);
     add(new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8),
       mat(flowers[i % flowers.length])), x, y + 0.25, z);
   }
   for (const [x, z, s] of [[24, 29, 1.6], [-28, 40, 2.4], [18, 14, 1.0], [-25, 13, 1.2]]) {
-    const y = 1.09 + terrainHeightLocal(x, z);
+    const y = 1.09 + terrainHeightLocal(x * ISLAND_SCALE, z * ISLAND_SCALE);
     add(new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), mat(th.rock)), x, y + s * 0.4, z);
   }
   // 屋台と商人
@@ -1059,7 +1060,7 @@ function buildPreview() {
     brim.position.y = 2.0;
     merchantPreview.add(body, head, hat, brim);
     merchantPreview.scale.setScalar(1.35);
-    merchantPreview.position.set(-11, 1.09, 20);
+    merchantPreview.position.set(-33, 1.09, 60);
     previewGroup.add(merchantPreview);
   }
   // 選択中の魚モデル
@@ -1069,7 +1070,7 @@ function buildPreview() {
     if (f) {
       fishPreview = buildFishPreview(f);
       fishPreview.scale.setScalar(3.2);
-      fishPreview.position.set(6, 10, 18);
+      fishPreview.position.set(18, 10, 54);
       previewGroup.add(fishPreview);
     }
   }
@@ -1175,7 +1176,7 @@ function updateSceneLabel() {
       const [a, b] = [...pointers.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       if (lastPinch > 0) {
-        orbit.dist = Math.max(28, Math.min(170, orbit.dist * lastPinch / dist));
+        orbit.dist = Math.max(40, Math.min(520, orbit.dist * lastPinch / dist));
       }
       lastPinch = dist;
     }
@@ -1185,7 +1186,7 @@ function updateSceneLabel() {
   wrap.addEventListener('pointercancel', release);
   wrap.addEventListener('wheel', (e) => {
     e.preventDefault();
-    orbit.dist = Math.max(28, Math.min(170, orbit.dist * (e.deltaY > 0 ? 1.1 : 0.9)));
+    orbit.dist = Math.max(40, Math.min(520, orbit.dist * (e.deltaY > 0 ? 1.1 : 0.9)));
   }, { passive: false });
 }
 
@@ -1212,12 +1213,12 @@ function drawMap() {
   const W = cv.width, H = cv.height;
   ctx.fillStyle = '#0D2B3A';
   ctx.fillRect(0, 0, W, H);
-  let minX = -200, maxX = 200, minZ = -220, maxZ = 160;
+  let minX = -500, maxX = 500, minZ = -550, maxZ = 400;
   const pts = S.islands.map((i) => [i.ox, i.oz]);
   if (Number.isFinite(draft.ox)) pts.push([draft.ox, draft.oz]);
   for (const [x, z] of pts) {
-    minX = Math.min(minX, x - 60); maxX = Math.max(maxX, x + 60);
-    minZ = Math.min(minZ, z - 60); maxZ = Math.max(maxZ, z + 80);
+    minX = Math.min(minX, x - 150); maxX = Math.max(maxX, x + 150);
+    minZ = Math.min(minZ, z - 150); maxZ = Math.max(maxZ, z + 200);
   }
   const scale = Math.min(W / (maxX - minX), H / (maxZ - minZ));
   const px = (x) => (x - minX) * scale + (W - (maxX - minX) * scale) / 2;
@@ -1227,13 +1228,13 @@ function drawMap() {
     ctx.strokeStyle = stroke;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(px(ox - 34), pz(oz - 3), 68 * scale, 49 * scale, 8);
+    ctx.roundRect(px(ox - 100.5), pz(oz - 4.2), 201 * scale, 140.7 * scale, 8);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#EAF6F8';
     ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(label, px(ox), pz(oz + 21));
+    ctx.fillText(label, px(ox), pz(oz + 66));
   };
   for (const isl of S.islands) {
     if (!isNew && isl.id === draft.id) continue;

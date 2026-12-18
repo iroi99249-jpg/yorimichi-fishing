@@ -61,7 +61,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'yunagi', name: '夕凪島', icon: '🌇', ox: 130, oz: 0, requiredLevel: 3,
+    id: 'yunagi', name: '夕凪島', icon: '🌇', ox: 325, oz: 0, requiredLevel: 3,
     merchant: '商人ゆう', merchantColor: '#b3543f', merchantHat: '#ffd166',
     desc: '夕焼け色の島。カーボン竿・夕凪の竿・水色の竿と高めの魚（Lv3〜）',
     shop: { rods: ['carbon', 'yunagi', 'sky'], baits: ['worm', 'shrimp', 'ami'], boats: ['woodboat', 'motor'] },
@@ -86,7 +86,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'hoshikuzu', name: '星屑島', icon: '✨', ox: -90, oz: -120, requiredLevel: 6,
+    id: 'hoshikuzu', name: '星屑島', icon: '✨', ox: -225, oz: -300, requiredLevel: 6,
     merchant: '商人ほし', merchantColor: '#3a3f7d', merchantHat: '#9fe8ff',
     desc: '夜っぽい深海の島。伝説のクマ竿・星屑の竿と深海の魚（Lv6〜）',
     shop: { rods: ['kuma', 'stardust'], baits: ['squid', 'plankton'], boats: ['motor', 'staryacht'] },
@@ -110,7 +110,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'sango', name: '珊瑚島', icon: '🪸', ox: 140, oz: -145, requiredLevel: 8,
+    id: 'sango', name: '珊瑚島', icon: '🪸', ox: 350, oz: -362.5, requiredLevel: 8,
     merchant: '商人らら', merchantColor: '#e05a7d', merchantHat: '#ffffff',
     desc: '珊瑚礁の南国島。珊瑚の竿と高値の熱帯魚が釣れる（Lv8〜）',
     shop: { rods: ['sky', 'coral', 'kuma'], baits: ['shrimp', 'squid', 'coralshrimp'], boats: ['motor', 'coralcat', 'jet'] },
@@ -132,7 +132,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'kazan', name: '火山島', icon: '🌋', ox: -155, oz: 90, requiredLevel: 12,
+    id: 'kazan', name: '火山島', icon: '🌋', ox: -387.5, oz: 225, requiredLevel: 12,
     merchant: '商人ほむら', merchantColor: '#b83a2f', merchantHat: '#ffd166',
     desc: '溶岩の島。火山の竿と伝説級の深海魚が眠る（Lv12〜）',
     shop: { rods: ['kuma', 'volcano'], baits: ['squid', 'lavaworm'], boats: ['jet', 'lavajet'] },
@@ -154,7 +154,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'yuki', name: '雪原島', icon: '❄️', ox: 10, oz: -215, requiredLevel: 15,
+    id: 'yuki', name: '雪原島', icon: '❄️', ox: 25, oz: -537.5, requiredLevel: 15,
     merchant: '商人ゆき', merchantColor: '#5a8ab8', merchantHat: '#ffffff',
     desc: '雪と氷の島。氷の竿と北の海の魚（Lv15〜）',
     shop: { rods: ['volcano', 'ice'], baits: ['lavaworm', 'yukimushi'], boats: ['lavajet', 'iceboat'] },
@@ -176,7 +176,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'sakura', name: '桜島', icon: '🌸', ox: 270, oz: -40, requiredLevel: 18,
+    id: 'sakura', name: '桜島', icon: '🌸', ox: 675, oz: -100, requiredLevel: 18,
     merchant: '商人さくら', merchantColor: '#d86a9a', merchantHat: '#ffe3ee',
     desc: '桜色の島。桜の竿と高級魚（Lv18〜）',
     shop: { rods: ['ice', 'sakura'], baits: ['yukimushi', 'sakuraebi'], boats: ['iceboat'] },
@@ -198,7 +198,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'kinoko', name: 'きのこ島', icon: '🍄', ox: 250, oz: 135, requiredLevel: 22,
+    id: 'kinoko', name: 'きのこ島', icon: '🍄', ox: 625, oz: 337.5, requiredLevel: 22,
     merchant: '商人きのこ', merchantColor: '#a8543a', merchantHat: '#f2e3c2',
     desc: 'きのこだらけの島。深海の高級魚と雷艇（Lv22〜）',
     shop: { rods: ['sakura'], baits: ['sakuraebi'], boats: ['iceboat', 'raiboat'] },
@@ -220,7 +220,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'rai', name: '雷島', icon: '⚡', ox: -40, oz: 215, requiredLevel: 26,
+    id: 'rai', name: '雷島', icon: '⚡', ox: -100, oz: 537.5, requiredLevel: 26,
     merchant: '商人らい', merchantColor: '#4a4a8a', merchantHat: '#ffd166',
     desc: '雷鳴の島。電気を帯びた魚と竜の竿（Lv26〜）',
     shop: { rods: ['sakura', 'ryu'], baits: ['sakuraebi', 'ryubait'], boats: ['raiboat'] },
@@ -242,7 +242,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'ryu', name: '竜島', icon: '🐉', ox: -285, oz: -60, requiredLevel: 30,
+    id: 'ryu', name: '竜島', icon: '🐉', ox: -712.5, oz: -150, requiredLevel: 30,
     merchant: '商人りゅう', merchantColor: '#2f7d5a', merchantHat: '#ffd166',
     desc: '竜の棲む最果ての島。伝説級の魚と竜船（Lv30〜）',
     shop: { rods: ['ryu'], baits: ['ryubait'], boats: ['raiboat', 'ryuboat'] },
@@ -264,7 +264,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   // ---- 第2章の6島（解放条件つき・ポータル島）。通常の海（SEA_BOUNDS）の
-  // 外（南のポータル海域 z=720）に置くので船では到達できず、解放後に
+  // 外（南のポータル海域 z=1800）に置くので船では到達できず、解放後に
   // よりみち島広場のポータルから移動する。解放前は釣り・ショップ不可。
   // 解放条件の判定はサーバー記録
   // （釣果統計・クエスト達成数）で行い、セーブ申告だけでは解放できない。
@@ -273,7 +273,7 @@ const BUILTIN_ISLANDS = [
   // 期待値（Luck0・二重変異込み）は竜島約1,246の先として段階的に上げ、
   // 最終の天空島でも約2,532コイン/匹に抑えている。
   {
-    id: 'shonyu', name: '鍾乳島', icon: '🦇', ox: -400, oz: 720, portal: true, requiredLevel: 32,
+    id: 'shonyu', name: '鍾乳島', icon: '🦇', ox: -1000, oz: 1800, portal: true, requiredLevel: 32,
     merchant: '商人つらら', merchantColor: '#2a6b7d', merchantHat: '#cfefff',
     desc: '洞窟と地下湖の島。鍾乳の竿と地底の魚（Lv32〜・解放条件あり）',
     pondLabel: '地下湖',
@@ -300,7 +300,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'sakyu', name: '砂丘島', icon: '🏜', ox: -240, oz: 720, portal: true, requiredLevel: 34,
+    id: 'sakyu', name: '砂丘島', icon: '🏜', ox: -600, oz: 1800, portal: true, requiredLevel: 34,
     merchant: '商人サハラ', merchantColor: '#c98a3a', merchantHat: '#f2e3c2',
     desc: '砂漠とオアシスの島。熱砂の魚が釣れる（Lv34〜・解放条件あり）',
     pondLabel: 'オアシス',
@@ -327,7 +327,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'momiji', name: '紅葉島', icon: '🍁', ox: -80, oz: 720, portal: true, requiredLevel: 36,
+    id: 'momiji', name: '紅葉島', icon: '🍁', ox: -200, oz: 1800, portal: true, requiredLevel: 36,
     merchant: '商人かえで', merchantColor: '#b83a2f', merchantHat: '#ffd166',
     desc: '紅葉の島。紅葉の竿と秋の魚（Lv36〜・解放条件あり）',
     pondLabel: '紅葉池',
@@ -355,7 +355,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'kyokko', name: '極光島', icon: '🌌', ox: 80, oz: 720, portal: true, requiredLevel: 38,
+    id: 'kyokko', name: '極光島', icon: '🌌', ox: 200, oz: 1800, portal: true, requiredLevel: 38,
     merchant: '商人オーロラ', merchantColor: '#2a5a8a', merchantHat: '#63e6be',
     desc: 'オーロラと氷河の島。極光プランクトンと氷河の魚（Lv38〜・解放条件あり）',
     pondLabel: '氷河湖',
@@ -383,7 +383,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'iseki', name: '遺跡島', icon: '🏛', ox: 240, oz: 720, portal: true, requiredLevel: 41,
+    id: 'iseki', name: '遺跡島', icon: '🏛', ox: 600, oz: 1800, portal: true, requiredLevel: 41,
     merchant: '商人ルイン', merchantColor: '#8a7a4a', merchantHat: '#f2e3c2',
     desc: '古代遺跡の島。天空艇と古代の魚（Lv41〜・解放条件あり）',
     pondLabel: '遺跡の泉',
@@ -411,7 +411,7 @@ const BUILTIN_ISLANDS = [
     ],
   },
   {
-    id: 'tenku', name: '天空島', icon: '☁️', ox: 400, oz: 720, portal: true, requiredLevel: 44,
+    id: 'tenku', name: '天空島', icon: '☁️', ox: 1000, oz: 1800, portal: true, requiredLevel: 44,
     merchant: '商人そら', merchantColor: '#55a8d8', merchantHat: '#ffffff',
     desc: '雲の上の最終島。天空の竿と雲の魚（Lv44〜・解放条件あり）',
     pondLabel: '雲の池',
@@ -561,14 +561,14 @@ let customIslands = []; // 島定義（fish込み）
 let customFish = {}; // islandId -> [魚定義]（既存島への追加分）
 let ISLANDS = [];
 let worldVersion = 1;
-const DOCK_LOCAL = { x: 13.5, z: 1.5 }; // 船に乗れる場所（桟橋東端）
-const BOAT_LOCAL = { x: 19.5, z: -2.5 }; // 船を出す位置（海上、桟橋東端の沖）
-const DISEMBARK_LOCAL = { x: 13.5, z: 2.5 }; // 到着時に降りる場所
+const DOCK_LOCAL = { x: 40.5, z: 4.5 }; // 船に乗れる場所（桟橋東端）
+const BOAT_LOCAL = { x: 40.5, z: -7.5 }; // 船を出す位置（桟橋北の海上。船着き場から同乗できる距離）
+const DISEMBARK_LOCAL = { x: 40.5, z: 7.5 }; // 到着時に降りる場所
 // 水中の隠しエリア。島一覧（ISLANDS）には入れず、図鑑・コンパス・管理画面・
 // 告知には出さない。海の渦（WHIRLPOOL）に船で近づいて潜った人だけが入れる。
 // 座標は通常の島から遠く離れた南の海底（歩行範囲だけを共有する）。
 const DEEP_ISLAND = {
-  id: '__deep', name: '？？？', icon: '🫧', ox: 0, oz: 400, requiredLevel: 1,
+  id: '__deep', name: '？？？', icon: '🫧', ox: 0, oz: 2400, requiredLevel: 1,
   merchant: '', merchantColor: '#2a6b9a', merchantHat: '#ffffff', desc: '',
   shop: { rods: [], baits: [], boats: [] },
   theme: {
@@ -579,10 +579,10 @@ const DEEP_ISLAND = {
   },
   fish: [], pondFish: [],
 };
-const WHIRLPOOL = { x: -330, z: -385, r: 4.5 }; // 潜れる渦（遠い海域の隅。目印はほぼなし）
+const WHIRLPOOL = { x: -825, z: -962.5, r: 4.5 }; // 潜れる渦（遠い海域の隅。目印はほぼなし）
 // 深海エリア（公開）。沖の深海の渦からだけ船で潜れる。隠しの水中エリアとは別物で、
 // コンパス・図鑑・ヘルプに出してよい。海底の足場から周りの深海へ投げて釣る。
-const ABYSS_VORTEX = { x: 170, z: 190, r: 6 }; // 深海の渦（南東の沖）
+const ABYSS_VORTEX = { x: 425, z: 475, r: 6 }; // 深海の渦（南東の沖）
 // 深海の期待値（Luck0・二重変異込み）は約481コイン/匹で、雪原島（約438）と
 // 桜島（約561）の間。必要レベルも雪原島と同じLv15にし、島の進行を
 // 飛ばさない「寄り道」程度の稼ぎに抑えている（旧: Lv10・約838で
@@ -597,7 +597,7 @@ const ABYSS_FISH = [
   fishDef('深海クマ魚', 10000, 0.08, 50, 50, 'シークレット', 20, '#3a9ad8', 'bear'),
 ];
 const ABYSS_ISLAND = {
-  id: '__abyss', name: '深海', icon: '🌊', ox: 220, oz: 400, requiredLevel: 15,
+  id: '__abyss', name: '深海', icon: '🌊', ox: 550, oz: 2400, requiredLevel: 15,
   merchant: '', merchantColor: '#2a6b9a', merchantHat: '#ffffff',
   desc: '沖の深海の渦からだけ潜れる深海。発光する魚たちが棲む（Lv15〜）',
   shop: { rods: [], baits: [], boats: [] },
@@ -609,13 +609,13 @@ const ABYSS_ISLAND = {
   },
   fish: ABYSS_FISH, pondFish: [],
 };
-const ABYSS_SPAWN = { x: 220, z: 410 };
+const ABYSS_SPAWN = { x: 550, z: 2410 };
 // 深海の足場（歩ける台）。この外側は深海の水面で、投げると深海魚が釣れる
-const ABYSS_PLATFORM = { minX: 204, maxX: 236, minZ: 394, maxZ: 418 };
+const ABYSS_PLATFORM = { minX: 534, maxX: 566, minZ: 2394, maxZ: 2418 };
 const inAbyssZone = (x, z) => x >= ABYSS_ISLAND.ox - 34 && x <= ABYSS_ISLAND.ox + 34
   && z >= ABYSS_ISLAND.oz - 24 && z <= ABYSS_ISLAND.oz + 24;
-const DEEP_ALTAR = { x: 0, z: 400 }; // エンチャントできる祭壇
-const DEEP_SPAWN = { x: 0, z: 410 };
+const DEEP_ALTAR = { x: 0, z: 2400 }; // エンチャントできる祭壇
+const DEEP_SPAWN = { x: 0, z: 2410 };
 const islandById = (id) => (id === DEEP_ISLAND.id
   ? DEEP_ISLAND
   : id === ABYSS_ISLAND.id
@@ -626,27 +626,32 @@ const inDeepZone = (x, z) => x >= DEEP_ISLAND.ox - 34 && x <= DEEP_ISLAND.ox + 3
 const dockPoint = (isl) => ({ x: isl.ox + DOCK_LOCAL.x, z: isl.oz + DOCK_LOCAL.z });
 const boatPoint = (isl) => ({ x: isl.ox + BOAT_LOCAL.x, z: isl.oz + BOAT_LOCAL.z });
 const disembarkPoint = (isl) => ({ x: isl.ox + DISEMBARK_LOCAL.x, z: isl.oz + DISEMBARK_LOCAL.z });
-const PLAZA_POINT_LOCAL = { x: 0, z: 12 }; // 「広場に戻る」の着地点（中央の平地）
+const PLAZA_POINT_LOCAL = { x: 0, z: 36 }; // 「広場に戻る」の着地点（中央の平地）
 const plazaPoint = (isl) => ({ x: isl.ox + PLAZA_POINT_LOCAL.x, z: isl.oz + PLAZA_POINT_LOCAL.z });
 // ポータル: よりみち島広場の東側と、各ポータル島の同じ場所にある。
 // 解放済みのポータル島へ移動でき、帰りもポータルで戻れる。
-const PORTAL_LOCAL = { x: 16, z: 14 };
-const PORTAL_ARRIVAL_LOCAL = { x: 13.2, z: 14 };
+const PORTAL_LOCAL = { x: 48, z: 42 };
+const PORTAL_ARRIVAL_LOCAL = { x: 39.6, z: 42 };
 const PORTAL_USE_DIST = 4.5;
 const portalPoint = (isl) => ({ x: isl.ox + PORTAL_LOCAL.x, z: isl.oz + PORTAL_LOCAL.z });
 const portalArrivalPoint = (isl) => ({ x: isl.ox + PORTAL_ARRIVAL_LOCAL.x, z: isl.oz + PORTAL_ARRIVAL_LOCAL.z });
 const isPortalIsland = (isl) => !!(isl && isl.portal);
 const hasPortal = (isl) => !!isl && (isl.id === 'home' || !!isl.portal);
-// 地形（丘・ため池）の範囲: x±30 / z5..42（旧±18 / 5..24 の約3倍の面積）。
-// 中央の平地（|x|<=19.5, z<=25.5。商人・屋台・既存の配置）は平らで、
+// 地形（丘・ため池）の範囲: x±90 / z15..126（2026-12-18に島を約3倍へ拡大。
+// 旧 x±30 / z5..42 のローカル配置を3倍にスケールしたもの。建物・木・商人
+// などのオブジェクト自体の大きさは変えず、配置だけを広げている）。
+// 中央の平地（|x|<=58.5, z<=76.5。商人・屋台・既存の配置）は平らで、
 // 外側に丘とため池がある。全島が同じローカル配置の平行移動（追加島も同じ地形）。
-const PLAZA_LOCAL = { minX: -30, maxX: 30, minZ: 5, maxZ: 42 };
+const ISLAND_SCALE = 3; // 旧ローカル配置→新配置の倍率（保存位置移行にも使う）
+const CENTER_SPREAD = 2.5; // 島中心の展開倍率（旧中心座標→新中心座標）
+const WORLD_VER = 2; // 保存位置・カスタム島定義の配置バージョン（1=島拡大前、2=拡大後）
+const PLAZA_LOCAL = { minX: -90, maxX: 90, minZ: 15, maxZ: 126 };
 // 歩行可能範囲（矩形の和集合）: 各島の桟橋 + 島全体。柵は無く、地形の外側の
-// 砂地の縁（土台 x±33.5 / z3.5..45.5 の少し内側）まで歩けるので、海岸の
+// 砂地の縁（土台 x±100.5 / z10.5..136.5 の少し内側）まで歩けるので、海岸の
 // どこからでも上陸して島を一周できる。地形の縁から砂地へは崖スカートの
 // 急斜面で、滑り降りはできるが登れない場所もある（海岸沿いに回れば入れる）。
-const WALK_LOCAL = { minX: -33, maxX: 33, minZ: 3.8, maxZ: 45.2 };
-const POND_LOCAL = { x: -19, z: 33, rx: 7.5, rz: 5 }; // ため池（島の南西）
+const WALK_LOCAL = { minX: -99, maxX: 99, minZ: 11.4, maxZ: 135.6 };
+const POND_LOCAL = { x: -57, z: 99, rx: 22.5, rz: 15 }; // ため池（島の南西。島拡大に合わせて大きく）
 const POND_WATER_Y = 1.16; // 池の水面の高さ（クライアントと同一）
 const MAX_SLOPE = 0.5; // これより急な斜面は登れない
 let WALK_RECTS = [];
@@ -656,12 +661,16 @@ let WALK_RECTS = [];
 // 海面下 y=-2.8 まで落ちる斜面）に沿って高さを落とし、砂地の上面
 // （y約1.03）より下にはならない。急な崖は登れないが滑り降りられる。
 function terrainHeightLocal(lx, lz) {
-  if (lz < PLAZA_LOCAL.minZ) return 0; // 桟橋と北側の砂地は平ら
-  const cx = Math.max(PLAZA_LOCAL.minX, Math.min(PLAZA_LOCAL.maxX, lx));
-  const cz = Math.max(PLAZA_LOCAL.minZ, Math.min(PLAZA_LOCAL.maxZ, lz));
+  // 島拡大（3倍）に合わせ、旧地形の形を3倍に引き伸ばして評価する。
+  // 高さ自体は変えないので、丘・岩山はなだらかになり登れない壁にはならない。
+  lx /= ISLAND_SCALE;
+  lz /= ISLAND_SCALE;
+  if (lz < 5) return 0; // 桟橋と北側の砂地は平ら（旧PLAZA_LOCAL.minZ）
+  const cx = Math.max(-30, Math.min(30, lx));
+  const cz = Math.max(5, Math.min(42, lz));
   const outside = Math.max(Math.abs(lx - cx), Math.abs(lz - cz));
   if (outside > 0) {
-    const edgeH = terrainHeightLocal(cx, cz);
+    const edgeH = terrainHeightLocal(cx * ISLAND_SCALE, cz * ISLAND_SCALE);
     const t = Math.min(1, outside / 4.6);
     const s = t * t * (3 - 2 * t);
     const skirtY = (1.09 + edgeH) + (-2.8 - (1.09 + edgeH)) * s;
@@ -672,8 +681,8 @@ function terrainHeightLocal(lx, lz) {
     [0, 41, 3.6, 14], [14, 37, 3.2, 10], [-28, 41, 8.0, 5], // 最後は急な岩山
   ];
   let h = 0;
-  for (const [cx, cz, bh, r] of bumps) {
-    const d2 = (lx - cx) ** 2 + (lz - cz) ** 2;
+  for (const [bx, bz, bh, r] of bumps) {
+    const d2 = (lx - bx) ** 2 + (lz - bz) ** 2;
     h += bh * Math.exp(-d2 / (r * r));
   }
   // 平地コアの外へ出るほど丘が効く（商人・屋台まわりは平ら）
@@ -685,9 +694,8 @@ function terrainHeightLocal(lx, lz) {
   // 桟橋との境目（z=5）で段差にならないよう北側はなだらかに落とす
   const tz = Math.max(0, Math.min(1, (lz - 4) / 5));
   h *= tz * tz * (3 - 2 * tz);
-  // ため池の窪みと土手
-  const e = ((lx - POND_LOCAL.x) / POND_LOCAL.rx) ** 2
-    + ((lz - POND_LOCAL.z) / POND_LOCAL.rz) ** 2;
+  // ため池の窪みと土手（旧ため池中心 -19,33 / 半径 7.5,5）
+  const e = ((lx + 19) / 7.5) ** 2 + ((lz - 33) / 5) ** 2;
   {
     const k = Math.max(0, Math.min(1, (2.6 - e) / 2.0));
     const ks = k * k * (3 - 2 * k);
@@ -696,10 +704,17 @@ function terrainHeightLocal(lx, lz) {
   }
   return h;
 }
+// 深海・水中ゾーンは島拡大の対象外（内部レイアウト不変）なので、
+// 地形は旧スケールのまま評価する（見た目の床メッシュと一致させる）
+function terrainHeightForIsland(isl, lx, lz) {
+  return (isl.id === DEEP_ISLAND.id || isl.id === ABYSS_ISLAND.id)
+    ? terrainHeightLocal(lx * ISLAND_SCALE, lz * ISLAND_SCALE)
+    : terrainHeightLocal(lx, lz);
+}
 function terrainHeightAt(x, z) {
   const hit = islandAt(x, z);
   if (!hit) return 0;
-  return terrainHeightLocal(x - hit.island.ox, z - hit.island.oz);
+  return terrainHeightForIsland(hit.island, x - hit.island.ox, z - hit.island.oz);
 }
 // ため池の中か（歩行不可の水面）。島判定は歩行範囲内のみ
 function pondEllipse(x, z) {
@@ -718,22 +733,22 @@ function inPond(x, z) {
 // 木・ベンチ・樽・木箱・ランタン・屋台・岩・看板の柱など。
 // 全島が同じローカル配置なので、リアルタイム追加島にも同じ判定が効く。
 const OBSTACLES_LOCAL = [
-  { x: -12, z: 4.55, r: 0.35 }, { x: 12, z: 4.55, r: 0.35 }, // 桟橋ランプ
-  { x: -7.5, z: 3.9, r: 0.55 }, { x: 6.8, z: 4.0, r: 0.55 }, { x: 13.5, z: 3.8, r: 0.55 }, // 樽
-  { x: -13, z: 8.5, r: 0.6 }, { x: -9, z: 20, r: 0.6 }, { x: 13, z: 19, r: 0.6 },
-  { x: 16, z: 8, r: 0.6 }, { x: -16, z: 16, r: 0.6 }, { x: 8, z: 9, r: 0.6 }, // 木
-  { x: -5, z: 10.5, r: 1.0 }, { x: 5.5, z: 15.8, r: 1.0 }, { x: -12, z: 13.2, r: 1.0 }, // ベンチ
-  { x: -4, z: 6.5, r: 0.85 }, { x: 12, z: 6.8, r: 0.85 }, { x: -14.5, z: 21.5, r: 0.85 }, // 木箱・樽
-  { x: -3, z: 8, r: 0.35 }, { x: 3, z: 18, r: 0.35 }, { x: 10, z: 13.2, r: 0.35 }, // ランタン
-  { x: -11, z: 22.2, r: 2.3 }, { x: 11, z: 22.2, r: 2.3 }, // 屋台
-  { x: 2.8, z: 5.9, r: 0.35 }, // 案内板
-  { x: -3.2, z: 6.2, r: 0.25 }, { x: 3.2, z: 6.2, r: 0.25 }, // 島名看板の柱
-  { x: -17, z: 21, r: 0.75 }, { x: 17.2, z: 15, r: 0.95 },
-  { x: -6, z: 22.8, r: 0.6 }, { x: 15.5, z: 22.5, r: 0.7 }, // 岩
-  { x: 14.8, z: 0.2, r: 0.35 }, // 船着き場の柱
-  { x: -24, z: 10, r: 0.6 }, { x: 24, z: 10.5, r: 0.6 }, { x: 27, z: 20, r: 0.6 },
-  { x: -27.5, z: 24, r: 0.6 }, { x: 21, z: 33, r: 0.6 }, { x: 6, z: 35, r: 0.6 },
-  { x: -8, z: 38, r: 0.6 }, { x: 27, z: 38, r: 0.8 }, // 外側の木・岩
+  { x: -36, z: 13.65, r: 0.35 }, { x: 36, z: 13.65, r: 0.35 }, // 桟橋ランプ
+  { x: -22.5, z: 11.7, r: 0.55 }, { x: 20.4, z: 12, r: 0.55 }, { x: 40.5, z: 11.4, r: 0.55 }, // 樽
+  { x: -39, z: 25.5, r: 0.6 }, { x: -27, z: 60, r: 0.6 }, { x: 39, z: 57, r: 0.6 },
+  { x: 48, z: 24, r: 0.6 }, { x: -48, z: 48, r: 0.6 }, { x: 24, z: 27, r: 0.6 }, // 木
+  { x: -15, z: 31.5, r: 1.0 }, { x: 16.5, z: 47.4, r: 1.0 }, { x: -36, z: 39.6, r: 1.0 }, // ベンチ
+  { x: -12, z: 19.5, r: 0.85 }, { x: 36, z: 20.4, r: 0.85 }, { x: -43.5, z: 64.5, r: 0.85 }, // 木箱・樽
+  { x: -9, z: 24, r: 0.35 }, { x: 9, z: 54, r: 0.35 }, { x: 30, z: 39.6, r: 0.35 }, // ランタン
+  { x: -33, z: 66.6, r: 2.3 }, { x: 33, z: 66.6, r: 2.3 }, // 屋台
+  { x: 8.4, z: 17.7, r: 0.35 }, // 案内板
+  { x: -9.6, z: 18.6, r: 0.25 }, { x: 9.6, z: 18.6, r: 0.25 }, // 島名看板の柱
+  { x: -51, z: 63, r: 0.75 }, { x: 51.6, z: 45, r: 0.95 },
+  { x: -18, z: 68.4, r: 0.6 }, { x: 46.5, z: 67.5, r: 0.7 }, // 岩
+  { x: 44.4, z: 0.6, r: 0.35 }, // 船着き場の柱
+  { x: -72, z: 30, r: 0.6 }, { x: 72, z: 31.5, r: 0.6 }, { x: 81, z: 60, r: 0.6 },
+  { x: -82.5, z: 72, r: 0.6 }, { x: 63, z: 99, r: 0.6 }, { x: 18, z: 105, r: 0.6 },
+  { x: -24, z: 114, r: 0.6 }, { x: 81, z: 114, r: 0.8 }, // 外側の木・岩
 ];
 const PLAYER_RADIUS = 0.38;
 let OBSTACLES = [];
@@ -743,10 +758,11 @@ const BOAT_RADIUS = 1.2;
 let LAND_RECTS = [];
 // 海上の固定障害物（灯台の岩場・無人島）。船はここにも乗り上げられない
 const SEA_OBSTACLES = [
-  { x: -55, z: -85, r: 11 }, // 無人島
-  { x: 62, z: -58, r: 4.5 }, // 灯台の岩場
+  { x: -60, z: -260, r: 11 }, // 無人島（島拡大で旧位置が星屑島と重なるため開けた海へ）
+  { x: 155, z: -145, r: 4.5 }, // 灯台の岩場（旧位置の2.5倍）
 ];
-const SEA_BOUNDS = { minX: -360, maxX: 360, minZ: -420, maxZ: 300 };
+// 通常海域（旧 x±360 / z-420..300 を中心展開と同じ2.5倍に拡張）
+const SEA_BOUNDS = { minX: -900, maxX: 900, minZ: -1050, maxZ: 750 };
 function rebuildWorld() {
   ISLANDS = BUILTIN_ISLANDS.concat(customIslands).map((isl) => ({
     ...isl,
@@ -759,11 +775,11 @@ function rebuildWorld() {
   OBSTACLES = [];
   LAND_RECTS = [];
   for (const isl of ISLANDS) {
-    WALK_RECTS.push({ island: isl.id, pier: true, minX: isl.ox - 15.5, maxX: isl.ox + 15.5, minZ: isl.oz - 0.2, maxZ: isl.oz + 5 });
+    WALK_RECTS.push({ island: isl.id, pier: true, minX: isl.ox - 46.5, maxX: isl.ox + 46.5, minZ: isl.oz - 0.6, maxZ: isl.oz + 15 });
     WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox + WALK_LOCAL.minX, maxX: isl.ox + WALK_LOCAL.maxX, minZ: isl.oz + WALK_LOCAL.minZ, maxZ: isl.oz + WALK_LOCAL.maxZ });
     for (const o of OBSTACLES_LOCAL) OBSTACLES.push({ x: isl.ox + o.x, z: isl.oz + o.z, r: o.r });
-    LAND_RECTS.push({ island: isl.id, minX: isl.ox - 17.2 - BOAT_RADIUS, maxX: isl.ox + 17.2 + BOAT_RADIUS, minZ: isl.oz - 1.4 - BOAT_RADIUS, maxZ: isl.oz + 5.4 + BOAT_RADIUS });
-    LAND_RECTS.push({ island: isl.id, minX: isl.ox - 33.5 - BOAT_RADIUS, maxX: isl.ox + 33.5 + BOAT_RADIUS, minZ: isl.oz + 3.5 - BOAT_RADIUS, maxZ: isl.oz + 45.5 + BOAT_RADIUS });
+    LAND_RECTS.push({ island: isl.id, minX: isl.ox - 51.6 - BOAT_RADIUS, maxX: isl.ox + 51.6 + BOAT_RADIUS, minZ: isl.oz - 4.2 - BOAT_RADIUS, maxZ: isl.oz + 16.2 + BOAT_RADIUS });
+    LAND_RECTS.push({ island: isl.id, minX: isl.ox - 100.5 - BOAT_RADIUS, maxX: isl.ox + 100.5 + BOAT_RADIUS, minZ: isl.oz + 10.5 - BOAT_RADIUS, maxZ: isl.oz + 136.5 + BOAT_RADIUS });
   }
   // 水中ゾーン（島一覧には無いが歩行範囲だけ共有する）
   WALK_RECTS.push({
@@ -778,24 +794,29 @@ function rebuildWorld() {
     minZ: ABYSS_ISLAND.oz - 24, maxZ: ABYSS_ISLAND.oz + 24,
   });
   OBSTACLES.push(
-    { x: 208, z: 398, r: 1.2 }, { x: 232, z: 400, r: 1.3 },
-    { x: 210, z: 414, r: 1.0 }, { x: 230, z: 415, r: 1.0 },
+    { x: ABYSS_ISLAND.ox - 12, z: ABYSS_ISLAND.oz - 2, r: 1.2 },
+    { x: ABYSS_ISLAND.ox + 12, z: ABYSS_ISLAND.oz, r: 1.3 },
+    { x: ABYSS_ISLAND.ox - 10, z: ABYSS_ISLAND.oz + 14, r: 1.0 },
+    { x: ABYSS_ISLAND.ox + 10, z: ABYSS_ISLAND.oz + 15, r: 1.0 },
   );
   OBSTACLES.push(
     { x: DEEP_ALTAR.x, z: DEEP_ALTAR.z, r: 1.7 }, // 祭壇
-    { x: -12, z: 392, r: 1.1 }, { x: 13, z: 394, r: 1.3 },
-    { x: -18, z: 408, r: 1.0 }, { x: 17, z: 410, r: 1.0 },
-    { x: -7, z: 418, r: 0.9 }, { x: 9, z: 419, r: 0.9 },
+    { x: DEEP_ISLAND.ox - 12, z: DEEP_ISLAND.oz - 8, r: 1.1 },
+    { x: DEEP_ISLAND.ox + 13, z: DEEP_ISLAND.oz - 6, r: 1.3 },
+    { x: DEEP_ISLAND.ox - 18, z: DEEP_ISLAND.oz + 8, r: 1.0 },
+    { x: DEEP_ISLAND.ox + 17, z: DEEP_ISLAND.oz + 10, r: 1.0 },
+    { x: DEEP_ISLAND.ox - 7, z: DEEP_ISLAND.oz + 18, r: 0.9 },
+    { x: DEEP_ISLAND.ox + 9, z: DEEP_ISLAND.oz + 19, r: 0.9 },
   );
 }
 rebuildWorld();
-const MAX_MOVE_SPEED = 8.6; // units/sec（走行7.2＋猶予）
+const MAX_MOVE_SPEED = 10.6; // units/sec（走行9.0＋猶予。島拡大に合わせ走りだけ少し速く）
 // 管理者Fly（姿が見えたまま飛ぶ。スペクテーターとは別）
 // 水平速度・上昇速度・最大浮上高さ（地形からの高さ）の上限
-const FLY_MAX_SPEED = 22;
+const FLY_MAX_SPEED = 34;
 const FLY_MAX_RISE = 14;
 const FLY_MAX_Y = 60;
-const FLY_BOUNDS = { minX: -520, maxX: 520, minZ: -420, maxZ: 820 }; // ポータル海域まで（管理者Fly用）
+const FLY_BOUNDS = { minX: -1300, maxX: 1300, minZ: -1050, maxZ: 2050 }; // ポータル海域まで（管理者Fly用）
 function inRect(x, z, r) {
   return x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
 }
@@ -814,9 +835,9 @@ function islandAtPier(x, z) {
 // 和集合の中で最も近い点へクランプ（海や範囲外へ出さない）
 function clampToWalkArea(x, z) {
   // 極端な座標（1e308等）では距離の2乗がInfinityになり最近傍判定が
-  // 壊れるため、ワールド範囲より十分広い±1000へ先にクランプする
-  x = Number.isFinite(x) ? Math.max(-1000, Math.min(1000, x)) : 0;
-  z = Number.isFinite(z) ? Math.max(-1000, Math.min(1000, z)) : 0;
+  // 壊れるため、ワールド範囲より十分広い±3000へ先にクランプする
+  x = Number.isFinite(x) ? Math.max(-3000, Math.min(3000, x)) : 0;
+  z = Number.isFinite(z) ? Math.max(-3000, Math.min(3000, z)) : 0;
   if (inWalkArea(x, z)) return { x, z };
   let best = null;
   for (const r of WALK_RECTS) {
@@ -856,8 +877,8 @@ function terrainGradientAt(x, z) {
   const lx = x - isl.ox, lz = z - isl.oz;
   const e = 0.35;
   return {
-    x: (terrainHeightLocal(lx + e, lz) - terrainHeightLocal(lx - e, lz)) / (2 * e),
-    z: (terrainHeightLocal(lx, lz + e) - terrainHeightLocal(lx, lz - e)) / (2 * e),
+    x: (terrainHeightForIsland(isl, lx + e, lz) - terrainHeightForIsland(isl, lx - e, lz)) / (2 * e),
+    z: (terrainHeightForIsland(isl, lx, lz + e) - terrainHeightForIsland(isl, lx, lz - e)) / (2 * e),
   };
 }
 function walkableSpot(from, pos) {
@@ -867,7 +888,7 @@ function walkableSpot(from, pos) {
   const hit = islandAt(from.x, from.z) || islandAt(pos.x, pos.z);
   const isl = hit && hit.island;
   const heightAt = (pt) => (isl
-    ? terrainHeightLocal(pt.x - isl.ox, pt.z - isl.oz)
+    ? terrainHeightForIsland(isl, pt.x - isl.ox, pt.z - isl.oz)
     : terrainHeightAt(pt.x, pt.z));
   const dist = Math.hypot(pos.x - from.x, pos.z - from.z);
   const rise = heightAt(pos) - heightAt(from);
@@ -989,14 +1010,14 @@ function waterAt(x, z) {
   if (pond) return { kind: 'pond', island: pond.island, y: POND_WATER_Y };
   for (const isl of ISLANDS) {
     const lx = x - isl.ox, lz = z - isl.oz;
-    if (lx >= -17.2 && lx <= 17.2 && lz >= -1.4 && lz <= 5.4) return null; // 桟橋
-    if (lx >= -33.5 && lx <= 33.5 && lz >= 3.5 && lz <= 45.5) return null; // 島の土台
+    if (lx >= -51.6 && lx <= 51.6 && lz >= -4.2 && lz <= 16.2) return null; // 桟橋
+    if (lx >= -100.5 && lx <= 100.5 && lz >= 10.5 && lz <= 136.5) return null; // 島の土台
   }
   if (x < SEA_BOUNDS.minX || x > SEA_BOUNDS.maxX
       || z < SEA_BOUNDS.minZ || z > SEA_BOUNDS.maxZ) {
     // ポータル島の周りの海だけは釣り用に水面として扱う（船は航行不可のまま）
     const nearPortal = ISLANDS.some((isl) => isl.portal
-      && Math.abs(x - isl.ox) <= 55 && z >= isl.oz - 35 && z <= isl.oz + 65);
+      && Math.abs(x - isl.ox) <= 165 && z >= isl.oz - 105 && z <= isl.oz + 195);
     if (!nearPortal) return null;
   }
   if (SEA_OBSTACLES.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)) return null;
@@ -1098,7 +1119,7 @@ function landingPoint(island, bx, bz) {
   return best || disembarkPoint(island);
 }
 const BOAT_MAX_PASSENGERS = 3; // 運転手＋同乗3人まで
-const BOAT_BOARD_DIST = 9; // 同乗できる距離（プレイヤーから船まで。場所は問わない）
+const BOAT_BOARD_DIST = 12; // 同乗できる距離（プレイヤーから船まで。場所は問わない）
 const BOAT_DOCK_DIST = 10; // 下船できる島の海岸（陸地矩形）までの距離。船着き場の一点だけだと
 // 海岸に着いても降りられないため、島の周りどこでも降りられるようにする
 // 同乗者の座席オフセット（船ローカル。船首=-z、運転手は原点）
@@ -1197,16 +1218,16 @@ const SHADOW_LUCK = 15;
 const SHADOW_LURE = 10;
 const SHADOW_RADIUS = 4.5;
 const SHADOW_CANDIDATES = [
-  { x: -14, z: -7, kind: 'sea' }, { x: -7, z: -7.5, kind: 'sea' },
-  { x: 0, z: -8, kind: 'sea' }, { x: 7, z: -7.5, kind: 'sea' },
-  { x: 14, z: -7, kind: 'sea' },
-  { x: 39, z: 10, kind: 'sea' }, { x: 39.5, z: 24, kind: 'sea' },
-  { x: 39, z: 38, kind: 'sea' },
-  { x: -39, z: 10, kind: 'sea' }, { x: -39.5, z: 24, kind: 'sea' },
-  { x: -39, z: 38, kind: 'sea' },
-  { x: -20, z: 51, kind: 'sea' }, { x: 0, z: 51.5, kind: 'sea' },
-  { x: 20, z: 51, kind: 'sea' },
-  { x: -21, z: 31.5, kind: 'pond' }, { x: -16.5, z: 34.5, kind: 'pond' },
+  { x: -42, z: -7, kind: 'sea' }, { x: -21, z: -7.5, kind: 'sea' },
+  { x: 0, z: -8, kind: 'sea' }, { x: 21, z: -7.5, kind: 'sea' },
+  { x: 42, z: -7, kind: 'sea' },
+  { x: 106, z: 30, kind: 'sea' }, { x: 106.5, z: 72, kind: 'sea' },
+  { x: 106, z: 114, kind: 'sea' },
+  { x: -106, z: 30, kind: 'sea' }, { x: -106.5, z: 72, kind: 'sea' },
+  { x: -106, z: 114, kind: 'sea' },
+  { x: -60, z: 143, kind: 'sea' }, { x: 0, z: 143.5, kind: 'sea' },
+  { x: 60, z: 143, kind: 'sea' },
+  { x: -63, z: 94.5, kind: 'pond' }, { x: -49.5, z: 103.5, kind: 'pond' },
 ];
 function shadowSpotAt(island, now = Date.now()) {
   if (!island) return null;
@@ -1345,7 +1366,7 @@ function npcDefs() {
     list.forEach((n, i) => {
       out.push({
         id: `${isl.id}-npc${i}`, islandId: isl.id, name: n.name, role: n.role,
-        color: n.color, hat: n.hat, x: isl.ox + n.x, z: isl.oz + n.z,
+        color: n.color, hat: n.hat, x: isl.ox + n.x * ISLAND_SCALE, z: isl.oz + n.z * ISLAND_SCALE,
         quest: !!n.quest, lines: n.lines,
       });
     });
@@ -1436,16 +1457,13 @@ function validateIslandDef(raw, opts = {}) {
   const ox = Number(raw.ox);
   const oz = Number(raw.oz);
   if (!Number.isFinite(ox) || !Number.isFinite(oz)
-      || Math.abs(ox) > 400 || Math.abs(oz) > 400) {
-    return { error: '島の座標は±400以内で指定してね' };
-  }
-  if (Math.abs(ox) < 74 && oz > 330) {
-    return { error: 'その場所には島を置けないよ' };
+      || Math.abs(ox) > 1000 || oz < -1050 || oz > 750) {
+    return { error: '島の座標は通常海域（x±1000 / z-1050..750）以内で指定してね' };
   }
   for (const isl of ISLANDS) {
     if (isl.id === opts.excludeId) continue;
-    // 島のフットプリント（x±34 / z-3..46）が重ならないこと
-    if (Math.abs(isl.ox - ox) < 74 && Math.abs((isl.oz + 21.5) - (oz + 21.5)) < 55) {
+    // 島のフットプリント（x±100.5 / z-4.2..136.5）が重ならないこと
+    if (Math.abs(isl.ox - ox) < 215 && Math.abs(isl.oz - oz) < 155) {
       return { error: `${isl.name}と近すぎるよ（島同士が重ならない場所にしてね）` };
     }
   }
@@ -1498,6 +1516,7 @@ function validateIslandDef(raw, opts = {}) {
       theme: sanitizeTheme(raw.theme),
       fish,
       pondFish,
+      worldVer: WORLD_VER,
     },
   };
 }
@@ -1659,20 +1678,21 @@ const BAITS = {
   tenkubait:   { name: '雲の綿菓子',       icon: '☁️', price: 320, level: 42, luck: 132, lure: 40, resilience: 48, mutationMult: 2.15, mutationMaxLevel: 44, desc: 'Luck+132・Lure+40・粘り+48・変異の出やすさ×2.15（Lv44までの島）' },
 };
 // 船カタログ: 安い船は遅く、高い船は速い（speed=units/sec）
-// よりみち島→夕凪島は130units: 木約23秒／モーター約12秒／ジェット約8秒
+// 島拡大・島間展開に合わせ速度は旧比1.8倍。よりみち島→夕凪島は325units:
+// 木約32秒／モーター約17秒／ジェット約11秒（航海感を残すため完全相殺はしない）
 const BOATS = {
-  woodboat: { name: '木のボート',       icon: '🛶', price: 500,   level: 1,  speed: 5.6,  color: '#9a6b42', accent: '#f5f0e0', emissive: '#000000', desc: 'のんびり帆走。隣の島まで約23秒' },
-  motor:    { name: 'モーターボート',   icon: '🚤', price: 2000,  level: 1,  speed: 10.5,    color: '#e0503c', accent: '#f5f7f8', emissive: '#000000', desc: 'エンジンでぐんぐん進む。隣の島まで約12秒' },
-  coralcat: { name: '珊瑚カタマラン',   icon: '⛵', price: 4000,  level: 8,  speed: 13.5, color: '#ff8fa3', accent: '#ffffff', emissive: '#000000', desc: '双胴で安定した南国の船（珊瑚島限定）' },
-  jet:      { name: '水色ジェット',     icon: '🛥', price: 6000,  level: 1,  speed: 16.5, color: '#55d6f5', accent: '#0b2b38', emissive: '#1a6b84', desc: '水色に光る高速艇。隣の島まで約8秒' },
-  staryacht:{ name: '星屑ヨット',       icon: '⛵', price: 9000,  level: 6,  speed: 18,   color: '#3a3f7d', accent: '#9fe8ff', emissive: '#2a5a9a', desc: '星屑に光る夜のヨット（星屑島限定）' },
-  lavajet:  { name: '溶岩ジェット',     icon: '🚀', price: 12000, level: 12, speed: 21,   color: '#b83a2f', accent: '#ffd166', emissive: '#7d1a08', desc: '溶岩色の高速艇（火山島限定）' },
-  iceboat:  { name: '氷船',             icon: '🧊', price: 16000, level: 15, speed: 23,   color: '#9fd8f2', accent: '#ffffff', emissive: '#2a6b9a', desc: '氷を割って進む雪原島の船' },
-  raiboat:  { name: '雷艇',             icon: '⚡', price: 24000, level: 22, speed: 26,   color: '#ffd166', accent: '#3a3f7d', emissive: '#8a6b00', desc: '雷のように速い艇（きのこ島・雷島限定）' },
-  ryuboat:  { name: '竜船',             icon: '🐉', price: 40000, level: 30, speed: 30,   color: '#2f8a6b', accent: '#ffd166', emissive: '#0a5e42', desc: '竜の加護を受けた最速の船（竜島限定）' },
-  caveboat: { name: '鍾乳ボート',       icon: '🦇', price: 55000, level: 31, speed: 32,   color: '#2a6b7d', accent: '#63e6be', emissive: '#0a2e3a', desc: '洞窟の結晶をまとう高速ボート（鍾乳島限定）' },
-  tenkuboat:{ name: '天空艇',           icon: '☁️', price: 90000, level: 40, speed: 34.5, color: '#a8e6f5', accent: '#ffffff', emissive: '#2a6b9a', desc: '雲の上を滑るような最速の艇（遺跡島・天空島限定）' },
-  adminboat:{ name: '🪽 運営の船',      icon: '🪽', price: 0,     level: 1,  speed: 36,   color: '#f7f3e8', accent: '#ffd166', emissive: '#6b5f3a', desc: '運営だけが乗れる天使の白い船。左右の大きな羽が羽ばたき、海をいちばん速く渡る' },
+  woodboat: { name: '木のボート',       icon: '🛶', price: 500,   level: 1,  speed: 10.1,  color: '#9a6b42', accent: '#f5f0e0', emissive: '#000000', desc: 'のんびり帆走。隣の島まで約32秒' },
+  motor:    { name: 'モーターボート',   icon: '🚤', price: 2000,  level: 1,  speed: 18.9,    color: '#e0503c', accent: '#f5f7f8', emissive: '#000000', desc: 'エンジンでぐんぐん進む。隣の島まで約17秒' },
+  coralcat: { name: '珊瑚カタマラン',   icon: '⛵', price: 4000,  level: 8,  speed: 24.3, color: '#ff8fa3', accent: '#ffffff', emissive: '#000000', desc: '双胴で安定した南国の船（珊瑚島限定）' },
+  jet:      { name: '水色ジェット',     icon: '🛥', price: 6000,  level: 1,  speed: 29.7, color: '#55d6f5', accent: '#0b2b38', emissive: '#1a6b84', desc: '水色に光る高速艇。隣の島まで約11秒' },
+  staryacht:{ name: '星屑ヨット',       icon: '⛵', price: 9000,  level: 6,  speed: 32.4,   color: '#3a3f7d', accent: '#9fe8ff', emissive: '#2a5a9a', desc: '星屑に光る夜のヨット（星屑島限定）' },
+  lavajet:  { name: '溶岩ジェット',     icon: '🚀', price: 12000, level: 12, speed: 37.8,   color: '#b83a2f', accent: '#ffd166', emissive: '#7d1a08', desc: '溶岩色の高速艇（火山島限定）' },
+  iceboat:  { name: '氷船',             icon: '🧊', price: 16000, level: 15, speed: 41.4,   color: '#9fd8f2', accent: '#ffffff', emissive: '#2a6b9a', desc: '氷を割って進む雪原島の船' },
+  raiboat:  { name: '雷艇',             icon: '⚡', price: 24000, level: 22, speed: 46.8,   color: '#ffd166', accent: '#3a3f7d', emissive: '#8a6b00', desc: '雷のように速い艇（きのこ島・雷島限定）' },
+  ryuboat:  { name: '竜船',             icon: '🐉', price: 40000, level: 30, speed: 54,   color: '#2f8a6b', accent: '#ffd166', emissive: '#0a5e42', desc: '竜の加護を受けた最速の船（竜島限定）' },
+  caveboat: { name: '鍾乳ボート',       icon: '🦇', price: 55000, level: 31, speed: 57.6,   color: '#2a6b7d', accent: '#63e6be', emissive: '#0a2e3a', desc: '洞窟の結晶をまとう高速ボート（鍾乳島限定）' },
+  tenkuboat:{ name: '天空艇',           icon: '☁️', price: 90000, level: 40, speed: 62.1, color: '#a8e6f5', accent: '#ffffff', emissive: '#2a6b9a', desc: '雲の上を滑るような最速の艇（遺跡島・天空島限定）' },
+  adminboat:{ name: '🪽 運営の船',      icon: '🪽', price: 0,     level: 1,  speed: 64.8,   color: '#f7f3e8', accent: '#ffd166', emissive: '#6b5f3a', desc: '運営だけが乗れる天使の白い船。左右の大きな羽が羽ばたき、海をいちばん速く渡る' },
 };
 const CATALOGS = { rods: RODS, baits: BAITS, boats: BOATS };
 // クライアントへ配るカタログ（id付き配列）
@@ -2087,30 +2107,32 @@ function publicGiantEvent() {
 }
 function giantSpotOk(x, z) {
   if (!isSea(x, z)) return false;
-  // 島の近くはなし（島中心から85以上＝海岸から約40以上離れる）。
-  // ポータル島は通常海域の外なので対象外。深海ブイ・海の固定障害物
+  // 島の近くはなし（島の陸地矩形から60以上離れる。島拡大に合わせて
+  // 中心距離ではなく海岸からの距離で判定する）。
+  // ポータル島は通常海域の外なので対象外。深海の渦・海の固定障害物
   // からも離す（隠しの渦の場所はアナウンス等には出さない）。
-  for (const isl of ISLANDS) {
-    if (isl.portal) continue;
-    if (Math.hypot(x - isl.ox, z - isl.oz) < 85) return false;
+  for (const r of LAND_RECTS) {
+    const isl = islandById(r.island);
+    if (!isl || isl.portal) continue;
+    if (rectDist(x, z, r) < 60) return false;
   }
-  if (Math.hypot(x - ABYSS_VORTEX.x, z - ABYSS_VORTEX.z) < 60) return false;
-  if (Math.hypot(x - WHIRLPOOL.x, z - WHIRLPOOL.z) < 80) return false;
-  if (SEA_OBSTACLES.some((o) => Math.hypot(x - o.x, z - o.z) < 30)) return false;
+  if (Math.hypot(x - ABYSS_VORTEX.x, z - ABYSS_VORTEX.z) < 120) return false;
+  if (Math.hypot(x - WHIRLPOOL.x, z - WHIRLPOOL.z) < 160) return false;
+  if (SEA_OBSTACLES.some((o) => Math.hypot(x - o.x, z - o.z) < 45)) return false;
   return true;
 }
 function pickGiantSpot() {
   for (let i = 0; i < 300; i++) {
-    const x = SEA_BOUNDS.minX + 25
-      + Math.random() * (SEA_BOUNDS.maxX - SEA_BOUNDS.minX - 50);
-    const z = SEA_BOUNDS.minZ + 25
-      + Math.random() * (SEA_BOUNDS.maxZ - SEA_BOUNDS.minZ - 50);
+    const x = SEA_BOUNDS.minX + 40
+      + Math.random() * (SEA_BOUNDS.maxX - SEA_BOUNDS.minX - 80);
+    const z = SEA_BOUNDS.minZ + 40
+      + Math.random() * (SEA_BOUNDS.maxZ - SEA_BOUNDS.minZ - 80);
     if (giantSpotOk(x, z)) {
       return { x: Math.round(x), z: Math.round(z) };
     }
   }
-  for (let x = SEA_BOUNDS.minX + 30; x <= SEA_BOUNDS.maxX - 30; x += 10) {
-    for (let z = SEA_BOUNDS.minZ + 30; z <= SEA_BOUNDS.maxZ - 30; z += 10) {
+  for (let x = SEA_BOUNDS.minX + 40; x <= SEA_BOUNDS.maxX - 40; x += 20) {
+    for (let z = SEA_BOUNDS.minZ + 40; z <= SEA_BOUNDS.maxZ - 40; z += 20) {
       if (giantSpotOk(x, z)) return { x, z };
     }
   }
@@ -2840,8 +2862,14 @@ function ensurePositionsTable(cfg) {
     positionsTableReady = tursoExec(cfg,
       `CREATE TABLE IF NOT EXISTS fishing_positions (
          discord_id TEXT PRIMARY KEY,
-         island TEXT, x REAL, z REAL, rot_y REAL, updated_at INTEGER
+         island TEXT, x REAL, z REAL, rot_y REAL, updated_at INTEGER,
+         world_ver INTEGER
        )`, [])
+      // 旧テーブルへ world_ver 列を足す（既にあればエラーになるので握りつぶす。
+      // 島拡大前の保存位置は world_ver が NULL＝旧配置として移行判定する）
+      .then(() => tursoExec(cfg,
+        'ALTER TABLE fishing_positions ADD COLUMN world_ver INTEGER', [])
+        .catch(() => {}))
       .catch((err) => { positionsTableReady = null; throw err; });
   }
   return positionsTableReady;
@@ -2860,6 +2888,7 @@ function savePosition(discordId, pos) {
   if (!kind) return Promise.resolve();
   const record = {
     island: pos.island, x: pos.x, z: pos.z, rotY: pos.rotY || 0, at: Date.now(),
+    worldVer: WORLD_VER,
   };
   let run;
   if (kind === 'memory') {
@@ -2869,12 +2898,15 @@ function savePosition(discordId, pos) {
     run = (async () => {
       await ensurePositionsTable(cfg);
       await tursoExec(cfg,
-        `INSERT INTO fishing_positions (discord_id, island, x, z, rot_y, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?)
+        `INSERT INTO fishing_positions
+           (discord_id, island, x, z, rot_y, updated_at, world_ver)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(discord_id) DO UPDATE SET
            island = excluded.island, x = excluded.x, z = excluded.z,
-           rot_y = excluded.rot_y, updated_at = excluded.updated_at`,
-        [discordId, record.island, record.x, record.z, record.rotY, record.at]);
+           rot_y = excluded.rot_y, updated_at = excluded.updated_at,
+           world_ver = excluded.world_ver`,
+        [discordId, record.island, record.x, record.z, record.rotY,
+          record.at, record.worldVer]);
     })().catch(() => { /* 保存失敗でもゲームは止めない */ });
   }
   pendingPositionSaves.set(discordId, run);
@@ -2897,11 +2929,11 @@ async function loadPosition(discordId) {
     }
     await ensurePositionsTable(cfg);
     const out = await tursoExec(cfg,
-      'SELECT island, x, z, rot_y FROM fishing_positions WHERE discord_id = ?',
+      'SELECT island, x, z, rot_y, world_ver FROM fishing_positions WHERE discord_id = ?',
       [discordId]);
     const r = out.rows[0];
     if (!r) return null;
-    return { island: r[0], x: r[1], z: r[2], rotY: r[3] };
+    return { island: r[0], x: r[1], z: r[2], rotY: r[3], worldVer: r[4] };
   } catch (_) {
     return null; // DB障害時は初期位置で続行
   }
@@ -3020,25 +3052,71 @@ const LEGACY_ISLAND_ORIGINS = {
   sango: { ox: 85, oz: -90 },
   kazan: { ox: -95, oz: 55 },
 };
+// 島拡大（2026-12-18）前の島中心。保存位置（world_ver<2）と
+// カスタム島定義（worldVer<2）の移行に使う。
+const PRE_SCALE_ISLAND_ORIGINS = {
+  home: { ox: 0, oz: 0 }, yunagi: { ox: 130, oz: 0 },
+  hoshikuzu: { ox: -90, oz: -120 }, sango: { ox: 140, oz: -145 },
+  kazan: { ox: -155, oz: 90 }, yuki: { ox: 10, oz: -215 },
+  sakura: { ox: 270, oz: -40 }, kinoko: { ox: 250, oz: 135 },
+  rai: { ox: -40, oz: 215 }, ryu: { ox: -285, oz: -60 },
+  shonyu: { ox: -400, oz: 720 }, sakyu: { ox: -240, oz: 720 },
+  momiji: { ox: -80, oz: 720 }, kyokko: { ox: 80, oz: 720 },
+  iseki: { ox: 240, oz: 720 }, tenku: { ox: 400, oz: 720 },
+};
 function validateSavedPosition(raw) {
   if (!raw || typeof raw !== 'object') return null;
   let x = Number(raw.x);
   let z = Number(raw.z);
   if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
   if (raw.island && !islandById(raw.island)) return null;
-  let hit = islandAt(x, z);
-  if ((!hit || (raw.island && hit.island.id !== raw.island))
-      && raw.island && LEGACY_ISLAND_ORIGINS[raw.island]) {
-    const isl = islandById(raw.island);
-    const old = LEGACY_ISLAND_ORIGINS[raw.island];
-    const lx = x - old.ox;
-    const lz = z - old.oz;
-    // 旧配置の島ローカル範囲内だった場合だけ移行する
-    if (lx >= PLAZA_LOCAL.minX && lx <= PLAZA_LOCAL.maxX && lz >= -0.2 && lz <= PLAZA_LOCAL.maxZ) {
-      x = isl.ox + lx;
-      z = isl.oz + lz;
-      hit = islandAt(x, z);
+  const isl = raw.island ? islandById(raw.island) : null;
+  // 島拡大前の保存位置（world_ver が無い／1以下）は、旧島中心からの
+  // ローカル座標を3倍して新配置へ移行する。深海・水中ゾーンは
+  // 旧座標（深海220,400／水中0,400）からの相対位置のまま新ゾーンへ移す。
+  // DBの旧レコードは world_ver が NULL（列追加前）＝旧配置として移行する。
+  // 一方、現在セッションの復元位置（safePlayerPosition）は worldVer キー
+  // 自体が無く新配置なので移行しない。undefined と null を区別する。
+  const explicitOld = raw.worldVer === null
+    || (raw.worldVer !== undefined && Number(raw.worldVer) < WORLD_VER);
+  const migrateOld = () => {
+    if (!isl) return false;
+    if (isl.id === DEEP_ISLAND.id || isl.id === ABYSS_ISLAND.id) {
+      const old = isl.id === DEEP_ISLAND.id ? { ox: 0, oz: 400 } : { ox: 220, oz: 400 };
+      const lx = x - old.ox, lz = z - old.oz;
+      if (Math.abs(lx) > 34 || Math.abs(lz) > 24) return false;
+      x = isl.ox + lx; z = isl.oz + lz;
+      return true;
     }
+    const old = PRE_SCALE_ISLAND_ORIGINS[isl.id];
+    // カスタム島は中心を2.5倍展開したので、旧中心は新中心÷2.5で逆算できる
+    const oldOx = old ? old.ox : isl.ox / CENTER_SPREAD;
+    const oldOz = old ? old.oz : isl.oz / CENTER_SPREAD;
+    const lx = x - oldOx, lz = z - oldOz;
+    // 旧配置の歩行範囲（桟橋 x±15.5/z-0.2..5、島 x±33/z3.8..45.2）内だけ移行
+    const inOldPier = Math.abs(lx) <= 15.5 && lz >= -0.2 && lz <= 5;
+    const inOldLand = Math.abs(lx) <= 33 && lz >= 3.8 && lz <= 45.2;
+    if (!inOldPier && !inOldLand) return false;
+    x = isl.ox + lx * ISLAND_SCALE;
+    z = isl.oz + lz * ISLAND_SCALE;
+    return true;
+  };
+  let hit = islandAt(x, z);
+  if (explicitOld) {
+    if (!migrateOld()) return null;
+    hit = islandAt(x, z);
+  } else if ((!hit || (isl && hit.island.id !== isl.id)) && isl) {
+    // 版情報が無く新配置でも合わない場合は旧配置として移行を試す
+    // （それ以前の旧々配置 LEGACY_ISLAND_ORIGINS もここで拾う）
+    if (!migrateOld() && LEGACY_ISLAND_ORIGINS[isl.id]) {
+      const old = LEGACY_ISLAND_ORIGINS[isl.id];
+      const lx = x - old.ox, lz = z - old.oz;
+      if (lx >= -30 && lx <= 30 && lz >= -0.2 && lz <= 42) {
+        x = isl.ox + lx * ISLAND_SCALE;
+        z = isl.oz + lz * ISLAND_SCALE;
+      }
+    }
+    hit = islandAt(x, z);
   }
   if (!hit || !hit.island) return null;
   if (raw.island && raw.island !== hit.island.id) return null;
@@ -5215,8 +5293,13 @@ function ensureWorldLoaded() {
       try {
         const loaded = await worldStoreLoad(cfg);
         const islands = [];
-        for (const raw of loaded.islands) {
-          if (BUILTIN_ISLAND_IDS.has(raw && raw.id)) continue;
+        for (const raw0 of loaded.islands) {
+          if (BUILTIN_ISLAND_IDS.has(raw0 && raw0.id)) continue;
+          // 島拡大前のカスタム島は中心を2.5倍展開して新配置へ移行する
+          const raw = (raw0 && Number(raw0.worldVer) >= WORLD_VER)
+            ? raw0
+            : { ...raw0, ox: Number(raw0 && raw0.ox) * CENTER_SPREAD,
+                oz: Number(raw0 && raw0.oz) * CENTER_SPREAD };
           // 重なり判定は読み込み済み分も含めて行うため一時的に差し替える
           const prevCustom = customIslands;
           customIslands = islands;
@@ -6653,14 +6736,14 @@ const server = http.createServer(async (req, res) => {
       const color = COLORS.find((c) => !used.has(c)) || COLORS[Math.floor(Math.random() * COLORS.length)];
       // 保存位置があればそこから。なければ広場の空いている場所
       // （海と桟橋が見える位置、海向き）に立たせる
-      let x = 0, z = 8.5, rotY = 0, spawnIsland = 'home';
+      let x = 0, z = 25.5, rotY = 0, spawnIsland = 'home';
       if (restored) {
         x = restored.x; z = restored.z; rotY = restored.rotY;
         spawnIsland = restored.island;
       } else {
         for (let i = 0; i < 40; i++) {
-          const cx = Math.round((Math.random() * 20 - 10) * 10) / 10;
-          const cz = Math.round((7 + Math.random() * 4) * 10) / 10;
+          const cx = Math.round((Math.random() * 60 - 30) * 10) / 10;
+          const cz = Math.round((21 + Math.random() * 12) * 10) / 10;
           x = cx; z = cz;
           if ([...players.values()].every((q) => Math.hypot(q.x - cx, q.z - cz) > 1.8)) break;
         }
@@ -8049,13 +8132,15 @@ module.exports = {
   BUILTIN_ISLANDS, RARITIES, FISH_MODELS,
   get ISLANDS() { return ISLANDS; },
   get WALK_RECTS() { return WALK_RECTS; },
+  get LAND_RECTS() { return LAND_RECTS; },
   get FISH() { return allFishDefs(); },
   worldDef, validateIslandDef, validateFishDef, ensureWorldLoaded,
   inWalkArea, clampToWalkArea, islandAt, islandAtPier, islandById,
   resolveWalkMove, insideObstacle, isSea, resolveBoatMove, nearestDockIsland, nearestCoastIsland, landingPoint,
   terrainHeightLocal, terrainHeightAt, terrainGradientAt, plazaPoint,
   waterAt, findCastTarget, inPond, POND_LOCAL, PLAZA_LOCAL, WALK_LOCAL,
-  validateSavedPosition, POND_WATER_Y,
+  validateSavedPosition, POND_WATER_Y, ISLAND_SCALE, CENTER_SPREAD, WORLD_VER,
+  SEA_BOUNDS, FLY_BOUNDS, DOCK_LOCAL, BOAT_LOCAL, PORTAL_LOCAL,
   DEEP_ISLAND, WHIRLPOOL, DEEP_ALTAR, inDeepZone,
   STONE_RATE, ENCHANTS, rollEnchant, enchantEffects, sanitizeEnchantRef,
   get OBSTACLES() { return OBSTACLES; },
@@ -8064,7 +8149,7 @@ module.exports = {
   normalizeAngle,
   weatherAt, WEATHERS, npcDefs, ABYSS_ISLAND, ABYSS_VORTEX, ABYSS_FISH,
   islandUnlockProgress, unlockConditionLabel, unlockSummaryText,
-  portalPoint, portalArrivalPoint, isPortalIsland, hasPortal, PORTAL_LOCAL,
+  portalPoint, portalArrivalPoint, isPortalIsland, hasPortal,
   getUnlockState, refreshPlayerUnlocks, ensureIslandUnlocked, islandLockedData,
   statsStore,
   emptyCatchStats, sanitizeCatchStats, MAX_ISLANDS,
