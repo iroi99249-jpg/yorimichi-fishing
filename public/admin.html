@@ -831,6 +831,15 @@ const ISLAND_TERRAIN_FEATURES = {
   iseki: [['mesa', 68, 98, 3.5, 24, 18], ['ridge', -78, 54, 3.5, 12, 28], ['hill', 72, 32, 3, 16, 12], ['hill', 14, 116, 3, 30, 12], ['ridge', 2, 90, 1.9, 24, 10]],
   tenku: [['mesa', 72, 86, 4.5, 22, 20], ['hill', -70, 38, 4, 20, 16], ['ridge', 14, 118, 3.5, 34, 12], ['hill', 72, 30, 3, 16, 12], ['hill', 4, 90, 1.8, 20, 12]],
 };
+// テラス化: なだらかな高さを「平らな段＋急な段差」へ量子化する。
+// Fisch風の段々畑状の地形（平らな段と垂直に近い岩壁）の文法。
+function terraceStep(h, step) {
+  if (h <= 0) return h;
+  const n = Math.floor(h / step);
+  const f = h / step - n;
+  const t = Math.max(0, Math.min(1, (f - 0.62) / 0.38));
+  return (n + t * t * (3 - 2 * t)) * step;
+}
 function islandFeatureHeight(islandId, lx, lz) {
   const list = ISLAND_TERRAIN_FEATURES[islandId];
   if (!list) return 0;
@@ -841,22 +850,28 @@ function islandFeatureHeight(islandId, lx, lz) {
   const pondMaskT = Math.max(0, Math.min(1, (pe - 1.7) / 1.1));
   const pondMask = pondMaskT * pondMaskT * (3 - 2 * pondMaskT);
   let h = 0;
-  for (const [type, fx, fz, fh, rx, rz] of list) {
+  for (const [type, fx, fz, fhRaw, rx, rz] of list) {
+    const fh = fhRaw > 0 ? fhRaw * 1.4 : fhRaw * 1.2; // 高低差を大きく
     const e = Math.sqrt(((lx - fx) / rx) ** 2 + ((lz - fz) / rz) ** 2);
     if (type === 'mesa') {
-      // 台地: 内側は平ら、縁は急な崖。西側だけ斜面（ランプ）で登れる
+      // 台地: 内側は平らな段、縁は垂直に近い岩壁。西側だけ坂道で登れる
+      // （西向きの面ほど縁の遷移を広げて緩やかな坂にする）
+      const west = e > 0.01 ? Math.max(0, -((lx - fx) / rx) / e) : 0;
+      const edgeW = 0.16 + 0.95 * west * west;
       if (e < 1) {
-        const t = Math.max(0, Math.min(1, (1 - e) / 0.45));
+        const t = Math.max(0, Math.min(1, (1 - e) / edgeW));
         h += fh * (t * t * (3 - 2 * t));
       }
-      const gx = (lx - (fx - rx * 0.95)) / (rx * 0.72);
-      const gz = (lz - fz) / (rz * 0.62);
-      h += fh * 0.62 * Math.exp(-(gx * gx + gz * gz));
+      const gx = (lx - (fx - rx * 1.05)) / (rx * 0.9);
+      const gz = (lz - fz) / (rz * 0.8);
+      h += fh * 0.22 * Math.exp(-(gx * gx + gz * gz));
     } else if (type === 'crater') {
-      h += fh * Math.exp(-(((e - 0.82) / 0.3) ** 2));
-      h -= fh * 0.55 * Math.exp(-((e / 0.62) ** 2));
-    } else { // hill / ridge / dip
+      h += terraceStep(fh * Math.exp(-(((e - 0.82) / 0.2) ** 2)), 1.1);
+      h -= fh * 0.55 * Math.exp(-((e / 0.55) ** 2));
+    } else if (type === 'dip') {
       h += fh * Math.exp(-(e * e));
+    } else { // hill / ridge は段々のテラスにする
+      h += terraceStep(fh * Math.exp(-(e * e * 1.12)), 1.1);
     }
   }
   return h * pondMask;
@@ -891,6 +906,7 @@ function terrainHeightLocal(lx, lz, islandId) {
   const dout = Math.hypot(dxo, dzo);
   const t = Math.min(1, dout / 6);
   h *= t * t * (3 - 2 * t);
+  h = terraceStep(h * 1.25, 1.15); // 旧丘も段々のテラス＋高低差増し
   const tz = Math.max(0, Math.min(1, (lz - 4) / 5));
   h *= tz * tz * (3 - 2 * tz);
   const e = ((lx + 19) / 7.5) ** 2 + ((lz - 33) / 5) ** 2;

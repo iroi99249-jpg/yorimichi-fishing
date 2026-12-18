@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PORT = 18765;
@@ -716,6 +717,72 @@ try {
           return s;
         }));
         check('全16島の地形の高さ分布が島ごとに違う', heightPrints.size === 16);
+      }
+      // ---- 村の景観（テラス・建物・はしご・大木・小物）の回帰テスト ----
+      {
+        const villageTable = (src, name) => {
+          const m = src.match(new RegExp(`const ${name} = \\{[\\s\\S]*?\\n\\};`));
+          return m ? m[0] : '';
+        };
+        check('村の様式定義がサーバー・クライアントで一致し建物描画が配信される',
+          villageTable(serverSrc, 'ISLAND_VILLAGE_STYLE') !== ''
+          && villageTable(serverSrc, 'ISLAND_VILLAGE_STYLE')
+            === villageTable(page, 'ISLAND_VILLAGE_STYLE')
+          && page.includes('buildVillage') && page.includes('gableRoofGeo')
+          && page.includes('ladderbtn') && page.includes('nearLadder'));
+        check('全16島に建物8棟・はしご2か所・大木と岩と小物がある',
+          srvMut.ISLANDS.every((i) => srvMut.islandBuildings(i.id).length === 8
+            && srvMut.islandLadders(i.id).length === 2
+            && srvMut.scatterTreeSpots(i.id).length >= 30
+            && srvMut.islandRockSpots(i.id).length >= 24
+            && srvMut.islandPropSpots(i.id).lanterns.length >= 12),
+          JSON.stringify(srvMut.ISLANDS.map((i) => [i.id,
+            srvMut.islandBuildings(i.id).length, srvMut.islandLadders(i.id).length,
+            srvMut.scatterTreeSpots(i.id).length, srvMut.islandRockSpots(i.id).length])));
+        check('建物の中は歩けず、商人の前とポータル前は開いている',
+          srvMut.ISLANDS.every((i) => srvMut.islandBuildings(i.id).every(
+            (b) => srvMut.insideObstacle(i.ox + b.x, i.oz + b.z))
+            && !srvMut.insideObstacle(i.ox - 33, i.oz + 60)
+            && !srvMut.insideObstacle(i.ox + 42, i.oz + 42)));
+        check('はしごの両端が歩行範囲内で高低差がある',
+          srvMut.ISLANDS.every((i) => srvMut.islandLadders(i.id).every((lad) => {
+            const bh = srvMut.terrainHeightLocal(lad.bottom.x, lad.bottom.z, i.id);
+            const th = srvMut.terrainHeightLocal(lad.top.x, lad.top.z, i.id);
+            return srvMut.inWalkArea(i.ox + lad.bottom.x, i.oz + lad.bottom.z)
+              && srvMut.inWalkArea(i.ox + lad.top.x, i.oz + lad.top.z)
+              && Math.abs(th - bh) > 0.8;
+          })));
+        const inBuilding = srvMut.validateSavedPosition(
+          { island: 'home', x: -33, z: 77, rotY: 0, worldVer: 2 });
+        check('建物の中の保存位置が安全な場所へ押し出される',
+          !!inBuilding && !srvMut.insideObstacle(inBuilding.x, inBuilding.z),
+          JSON.stringify(inBuilding));
+        // 初期スポーン範囲（広場 x±30 / z21..33）は村の建物と重なるため、
+        // どの候補からでも安全な場所へ寄せられること（建物内閉じ込め防止）
+        let spawnBad = 0;
+        for (let sx = -30; sx <= 30; sx += 2) {
+          for (let sz = 21; sz <= 33; sz += 2) {
+            const safe = srvMut.findSafeSpotNear(sx, sz);
+            if (!safe || srvMut.insideObstacle(safe.x, safe.z)) spawnBad++;
+          }
+        }
+        check('初期スポーン候補が建物の中でも安全な場所へ寄せられる',
+          spawnBad === 0, `bad=${spawnBad}`);
+        // テラス化: 高さが段状に分布し、平らな段と急な段差が両方ある
+        let flatSamples = 0, steepSamples = 0;
+        for (const isl of srvMut.ISLANDS) {
+          for (let x = -84; x <= 84; x += 4) {
+            for (let z = 21; z <= 120; z += 4) {
+              const g = srvMut.terrainGradientAt(isl.ox + x, isl.oz + z);
+              const mag = Math.hypot(g.x, g.z);
+              if (mag < 0.08) flatSamples++;
+              if (mag > 0.65) steepSamples++;
+            }
+          }
+        }
+        check('テラス地形（平らな段と急な段差が全島に分布）',
+          flatSamples > 2000 && steepSamples > 200,
+          `flat=${flatSamples} steep=${steepSamples}`);
       }
       // 長いCPU検証の間にkeep-alive接続が切れていることがあるため張り直す
       for (let i = 0; i < 5; i++) {
@@ -3090,15 +3157,20 @@ try {
       };
       let slowPos = { x: slowJoin.x, z: slowJoin.z };
       const slowWalk = async (tx, tz) => {
-        for (let i = 0; i < 240; i++) {
+        let stuck = 0;
+        for (let i = 0; i < 320; i++) {
           const dx = tx - slowPos.x, dz = tz - slowPos.z;
           const d = Math.hypot(dx, dz);
           if (d < 0.15) break;
           const step = Math.min(1.7, d);
+          const side = stuck >= 2 ? 1.2 : 0;
           const mv = await slowAct('move', {
-            x: slowPos.x + dx / d * step, z: slowPos.z + dz / d * step,
+            x: slowPos.x + dx / d * step - dz / d * side,
+            z: slowPos.z + dz / d * step + dx / d * side,
             rotY: Math.atan2(-dx, -dz), moving: true,
           });
+          stuck = Math.hypot(mv.data.x - slowPos.x, mv.data.z - slowPos.z) < 0.1
+            ? stuck + 1 : 0;
           slowPos = { x: mv.data.x, z: mv.data.z };
           await sleep(80);
         }
@@ -3228,23 +3300,67 @@ try {
     post('/api/action', { playerId: p.playerId, token: p.token, type, ...extra });
   // 現在位置を追跡しながら少しずつ歩くヘルパー（速度検証に引っかからない歩行）
   const pos = new Map([[a.playerId, { x: a.x, z: a.z }], [b.playerId, { x: b.x, z: b.z }]]);
-  async function walkTo(p, tx, tz) {
-    let stuck = 0;
-    for (let i = 0; i < 320; i++) {
-      const cur = pos.get(p.playerId);
-      const dx = tx - cur.x, dz = tz - cur.z;
-      const d = Math.hypot(dx, dz);
-      if (d < 0.15) break;
-      const step = Math.min(1.7, d); // 速度上限10.6×dt+0.9（dt約0.085）の範囲内
-      const side = stuck >= 2 ? 1.0 : 0; // 障害物で止まったら横へ迂回
-      const res = await act(p, 'move', {
-        x: cur.x + (dx / d) * step - (dz / d) * side,
-        z: cur.z + (dz / d) * step + (dx / d) * side,
-        rotY: Math.atan2(-dx, -dz), moving: true, running: false,
-      });
-      pos.set(p.playerId, { x: res.data.x, z: res.data.z });
-      stuck = Math.hypot(res.data.x - cur.x, res.data.z - cur.z) < 0.1 ? stuck + 1 : 0;
-      await sleep(80);
+  const srvWalk = createRequire(import.meta.url)(path.join(root, 'server.js'));
+  // 村の建物・崖を避けるBFS経路（2units格子）。直線が塞がれても辿り着ける
+  function walkPath(sx, sz, tx, tz) {
+    if (!srvWalk.inWalkArea(sx, sz) || !srvWalk.inWalkArea(tx, tz)) return [[tx, tz]];
+    const key = (x, z) => `${x},${z}`;
+    const start = [Math.round(sx / 2) * 2, Math.round(sz / 2) * 2];
+    const goal = [Math.round(tx / 2) * 2, Math.round(tz / 2) * 2];
+    const blocked = (x, z) => !srvWalk.inWalkArea(x, z)
+      || srvWalk.insideObstacle(x, z) || srvWalk.inPond(x, z);
+    if (blocked(goal[0], goal[1])) return [[tx, tz]];
+    const prev = new Map([[key(...start), null]]);
+    const q = [start];
+    while (q.length) {
+      const [x, z] = q.shift();
+      if (x === goal[0] && z === goal[1]) break;
+      for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2],
+        [2, 2], [2, -2], [-2, 2], [-2, -2]]) {
+        const nx = x + dx, nz = z + dz;
+        if (prev.has(key(nx, nz)) || blocked(nx, nz)) continue;
+        const rise = srvWalk.terrainHeightAt(nx, nz) - srvWalk.terrainHeightAt(x, z);
+        if (rise > 0.5 * Math.hypot(dx, dz) + 0.01) continue;
+        prev.set(key(nx, nz), [x, z]);
+        q.push([nx, nz]);
+      }
+    }
+    if (!prev.has(key(...goal))) return [[tx, tz]];
+    const path = [];
+    let cur = goal;
+    while (cur) { path.push(cur); cur = prev.get(key(...cur)); }
+    path.reverse();
+    const waypoints = path.filter((_, i) => i % 4 === 0);
+    waypoints.push([tx, tz]);
+    return waypoints;
+  }
+  async function walkTo(p, tx, tz, retry = true) {
+    const startPos = pos.get(p.playerId);
+    const waypoints = walkPath(startPos.x, startPos.z, tx, tz);
+    for (const [wx, wz] of waypoints) {
+      let stuck = 0;
+      for (let i = 0; i < 240; i++) {
+        const cur = pos.get(p.playerId);
+        const dx = wx - cur.x, dz = wz - cur.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.2) break;
+        const step = Math.min(1.35, d); // 速度上限10.6×dt+0.9の範囲内
+        const side = stuck >= 2 ? 1.0 : 0; // 障害物で止まったら横へ迂回
+        const res = await act(p, 'move', {
+          x: cur.x + (dx / d) * step - (dz / d) * side,
+          z: cur.z + (dz / d) * step + (dx / d) * side,
+          rotY: Math.atan2(-dx, -dz), moving: true, running: false,
+        });
+        if (!Number.isFinite(res.data.x)) break;
+        pos.set(p.playerId, { x: res.data.x, z: res.data.z });
+        stuck = Math.hypot(res.data.x - cur.x, res.data.z - cur.z) < 0.1 ? stuck + 1 : 0;
+        if (stuck > 9) break;
+        await sleep(45);
+      }
+    }
+    const endPos = pos.get(p.playerId);
+    if (retry && Math.hypot(tx - endPos.x, tz - endPos.z) > 2.5) {
+      return walkTo(p, tx, tz, false);
     }
     await act(p, 'move', { ...pos.get(p.playerId), rotY: 0, moving: false, running: false });
     return pos.get(p.playerId);
@@ -3405,6 +3521,24 @@ try {
     && Math.abs(portalBack.data.z - 42) < 0.01,
     JSON.stringify(portalBack.data));
   pos.set(a.playerId, { x: portalBack.data.x, z: portalBack.data.z });
+  // はしご（崖の段差を登る／降りる。行き先はサーバー定義）
+  await walkTo(a, 74, 98);
+  const ladderUp = await act(a, 'ladder');
+  check('はしごで段の上へ登れる',
+    ladderUp.data.ok === true && ladderUp.data.up === true
+    && Math.hypot(ladderUp.data.x - 74, ladderUp.data.z - 92) < 3.5,
+    JSON.stringify(ladderUp.data));
+  pos.set(a.playerId, { x: ladderUp.data.x, z: ladderUp.data.z });
+  await sleep(900);
+  const ladderDown = await act(a, 'ladder');
+  check('はしごで段の下へ降りられる',
+    ladderDown.data.ok === true && ladderDown.data.up === false
+    && Math.hypot(ladderDown.data.x - 74, ladderDown.data.z - 98) < 3.5,
+    JSON.stringify(ladderDown.data));
+  pos.set(a.playerId, { x: ladderDown.data.x, z: ladderDown.data.z });
+  const ladderFar = await act(a, 'ladder');
+  check('はしごの近くでないと使えない（連続使用も制限）',
+    ladderFar.data.ok !== true, JSON.stringify(ladderFar.data));
   await act(a, 'profile', { level: 4 });
   await walkTo(a, pos.get(a.playerId).x, 4.5);
 
@@ -3567,9 +3701,13 @@ try {
       await sleep(60);
     }
   }
+  // hの歩行中、運転手gが無応答掃除（SSEなし約10秒）で消えないよう
+  // heartbeatを送り続ける（実クライアントは5秒ごとに送る）
+  const gKeepAlive = setInterval(() => { act(g, 'heartbeat').catch(() => {}); }, 2000);
   await walkTo(h, -46, 4.5); // 船着き場（40.5,4.5）から86以上離れた桟橋西端
   await sleep(1100);
   const boardH = await act(h, 'boat_board', { driverId: g.playerId });
+  clearInterval(gKeepAlive);
   check('船着き場から遠くても船の近くなら同乗できる',
     launchG.data.ok === true && gBoat.x < -50
     && Math.hypot(gBoat.x - (-46), gBoat.z - 4.5) <= 12
@@ -4519,21 +4657,24 @@ try {
     // 深海: 船でブイへ→潜る→深海魚を釣る→浮上
     const diveNoBoat = await featAct('dive_abyss');
     check('船なしでは深海へ潜れない', diveNoBoat.status === 409);
-    // 船着き場（桟橋東端）まで歩く
+    // 船着き場（桟橋東端）まで歩く。スポーン位置によっては直線だと
+    // 村の建物に引っかかるため、桟橋中央を経由する
     let walkCur = { x: featJoin.data.x, z: featJoin.data.z };
-    for (let i = 0; i < 200
-        && Math.hypot(40.5 - walkCur.x, 4.5 - walkCur.z) > 0.6; i++) {
-      const dx = 40.5 - walkCur.x, dz = 4.5 - walkCur.z;
-      const d = Math.hypot(dx, dz);
-      const step = Math.min(1.7, d);
-      const mv = await featAct('move', {
-        x: walkCur.x + dx / d * step, z: walkCur.z + dz / d * step,
-        rotY: Math.atan2(-dx, -dz), moving: true,
-      });
-      if (mv.data.ok && Number.isFinite(mv.data.x)) {
-        walkCur = { x: mv.data.x, z: mv.data.z };
+    for (const wp of [{ x: 0, z: 4.5 }, { x: 40.5, z: 4.5 }]) {
+      for (let i = 0; i < 200
+          && Math.hypot(wp.x - walkCur.x, wp.z - walkCur.z) > 0.6; i++) {
+        const dx = wp.x - walkCur.x, dz = wp.z - walkCur.z;
+        const d = Math.hypot(dx, dz);
+        const step = Math.min(1.7, d);
+        const mv = await featAct('move', {
+          x: walkCur.x + dx / d * step, z: walkCur.z + dz / d * step,
+          rotY: Math.atan2(-dx, -dz), moving: true,
+        });
+        if (mv.data.ok && Number.isFinite(mv.data.x)) {
+          walkCur = { x: mv.data.x, z: mv.data.z };
+        }
+        await sleep(80);
       }
-      await sleep(80);
     }
     await sleep(1100);
     const featLaunch = await featAct('boat_launch', { boatId: 'jet' });
@@ -4696,41 +4837,89 @@ try {
     check('巨大魚イベントは同時に複数発生しない（409）', gDup.status === 409);
 
     // 船着き場まで歩いて出船し、巨大魚の場所まで行く
+    // （スポーン位置によっては直線だと村の建物に引っかかるため桟橋中央経由）
     let gWalk = { x: gp.x, z: gp.z };
-    for (let i = 0; i < 240; i++) {
-      const dx = 40.5 - gWalk.x, dz = 4.5 - gWalk.z;
-      const d = Math.hypot(dx, dz);
-      if (d < 0.15) break;
-      const step = Math.min(1.7, d);
-      const res = await gAct('move', {
-        x: gWalk.x + (dx / d) * step, z: gWalk.z + (dz / d) * step,
-        rotY: Math.atan2(-dx, -dz), moving: true, running: false,
-      });
-      gWalk = { x: res.data.x, z: res.data.z };
-      await sleep(80);
+    for (const wp of [{ x: 0, z: 4.5 }, { x: 40.5, z: 4.5 }]) {
+      for (let i = 0; i < 240; i++) {
+        const dx = wp.x - gWalk.x, dz = wp.z - gWalk.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.15) break;
+        const step = Math.min(1.7, d);
+        const res = await gAct('move', {
+          x: gWalk.x + (dx / d) * step, z: gWalk.z + (dz / d) * step,
+          rotY: Math.atan2(-dx, -dz), moving: true, running: false,
+        });
+        gWalk = { x: res.data.x, z: res.data.z };
+        await sleep(80);
+      }
     }
     const gLaunch = await gAct('boat_launch', { boatId: 'jet' });
     let gCur = { x: gLaunch.data.x, z: gLaunch.data.z };
+    // 巨大魚の場所まで島を避ける航路を格子BFSで作る（直線だと島に
+    // 引っかかって進めない出現位置があるため）
+    const gRoute = (() => {
+      const rects = gWorld.islands.filter((i) => !i.portal).flatMap((i) => [
+        { minX: i.ox - 70, maxX: i.ox + 70, minZ: i.oz - 25, maxZ: i.oz + 35 },
+        { minX: i.ox - 120, maxX: i.ox + 120, minZ: i.oz - 10, maxZ: i.oz + 155 },
+      ]);
+      const STEP = 25, X0 = -900, Z0 = -1050, NX = 73, NZ = 73;
+      const blocked = (gx, gz) => {
+        const x = X0 + gx * STEP, z = Z0 + gz * STEP;
+        return rects.some((r) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ);
+      };
+      const toGrid = (x, z) => [
+        Math.max(0, Math.min(NX - 1, Math.round((x - X0) / STEP))),
+        Math.max(0, Math.min(NZ - 1, Math.round((z - Z0) / STEP))),
+      ];
+      const [sx, sz] = toGrid(gCur.x, gCur.z);
+      const [tx, tz] = toGrid(gEv.x, gEv.z);
+      const prev = new Map([[`${sx},${sz}`, null]]);
+      const queue = [[sx, sz]];
+      while (queue.length) {
+        const [cx, cz] = queue.shift();
+        if (cx === tx && cz === tz) break;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+          const nx = cx + dx, nz = cz + dz;
+          if (nx < 0 || nz < 0 || nx >= NX || nz >= NZ) continue;
+          const key = `${nx},${nz}`;
+          if (prev.has(key) || blocked(nx, nz)) continue;
+          prev.set(key, `${cx},${cz}`);
+          queue.push([nx, nz]);
+        }
+      }
+      const pts = [];
+      let key = `${tx},${tz}`;
+      if (!prev.has(key)) return [{ x: gEv.x, z: gEv.z }];
+      while (key) {
+        const [gx, gz] = key.split(',').map(Number);
+        pts.push({ x: X0 + gx * STEP, z: Z0 + gz * STEP });
+        key = prev.get(key);
+      }
+      pts.reverse();
+      return pts.filter((_, i) => i % 2 === 0).concat([{ x: gEv.x, z: gEv.z }]);
+    })();
     let gStuck = 0, gDetour = 0;
-    for (let i = 0; i < 400
-        && Math.hypot(gEv.x - gCur.x, gEv.z - gCur.z) > 2; i++) {
-      const dx = gEv.x - gCur.x, dz = gEv.z - gCur.z;
-      const d = Math.hypot(dx, dz);
-      const step = Math.min(28, d);
-      // 島に引っかかったら横へ迂回する
-      const side = gDetour > 0 ? 1 : 0;
-      if (gDetour > 0) gDetour--;
-      const mv = await gAct('boat_move', {
-        x: gCur.x + dx / d * step - dz / d * step * side,
-        z: gCur.z + dz / d * step + dx / d * step * side,
-        rotY: Math.atan2(-dx, -dz), moving: true,
-      });
-      if (mv.data.dropped) { await sleep(60); i--; continue; }
-      const moved = Math.hypot(mv.data.x - gCur.x, mv.data.z - gCur.z);
-      gCur = { x: mv.data.x, z: mv.data.z };
-      gStuck = moved < 1 ? gStuck + 1 : 0;
-      if (gStuck >= 3) { gDetour = 5; gStuck = 0; }
-      await sleep(60);
+    for (const wp of gRoute) {
+      for (let i = 0; i < 120
+          && Math.hypot(wp.x - gCur.x, wp.z - gCur.z) > 3; i++) {
+        const dx = wp.x - gCur.x, dz = wp.z - gCur.z;
+        const d = Math.hypot(dx, dz);
+        const step = Math.min(28, d);
+        // 島に引っかかったら横へ迂回する
+        const side = gDetour > 0 ? 1 : 0;
+        if (gDetour > 0) gDetour--;
+        const mv = await gAct('boat_move', {
+          x: gCur.x + dx / d * step - dz / d * step * side,
+          z: gCur.z + dz / d * step + dx / d * step * side,
+          rotY: Math.atan2(-dx, -dz), moving: true,
+        });
+        if (mv.data.dropped) { await sleep(60); i--; continue; }
+        const moved = Math.hypot(mv.data.x - gCur.x, mv.data.z - gCur.z);
+        gCur = { x: mv.data.x, z: mv.data.z };
+        gStuck = moved < 1 ? gStuck + 1 : 0;
+        if (gStuck >= 3) { gDetour = 5; gStuck = 0; }
+        await sleep(60);
+      }
     }
     check('船で巨大魚の半径内まで近づける',
       gLaunch.data.ok === true
