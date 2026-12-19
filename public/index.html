@@ -25,6 +25,10 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
   }
   #scene { position: fixed; inset: 0; }
+  /* 低画質ではHUDのぼかし合成を切る（Canvas更新のたびに再合成されるため） */
+  body.quality-low .glass, body.quality-low #hint, body.quality-low #joystick {
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
   #scene canvas { display: block; }
   .glass {
     background: rgba(10, 14, 20, 0.72);
@@ -3285,23 +3289,30 @@ function saveAudioSettings() {
 // 雨粒子数・島の詳細表示距離・海面更新間隔をまとめて切り替える。
 // 手動選択（高/中/低）もでき、その場合は自動調整しない。
 const QUALITY_KEY = 'fishing-quality';
+// maxPixels: 描画ピクセル数の上限（大画面PCでフィルレートが跳ねないように）。
+// coreDist: 島の芯（地形・建物・木）を表示する中心距離。霧の far=460 より
+// 手前で切る（霧でほぼ見えない島まで描いていたのが重さの一因）。
+// shadowEvery: 影マップの更新間隔（フレーム）。太陽はプレイヤー追従で
+// 0.25格子に吸着しているため、隔フレームでも影の泳ぎは目立たない。
 const QUALITY_TIERS = [
-  { name: '高', dpr: 2, shadow: 1024, shadowEvery: 1, rain: 900, lodScale: 1, seaMs: 50 },
-  { name: '中', dpr: 1.5, shadow: 1024, shadowEvery: 1, rain: 650, lodScale: 0.85, seaMs: 70 },
-  { name: '低', dpr: 1.25, shadow: 512, shadowEvery: 2, rain: 400, lodScale: 0.7, seaMs: 100 },
-  { name: '最低', dpr: 1, shadow: 0, shadowEvery: 0, rain: 220, lodScale: 0.55, seaMs: 140 },
+  { name: '高', dpr: 1.75, maxPixels: 3700000, shadow: 1024, shadowEvery: 2, rain: 900, lodScale: 1, coreDist: 400, seaMs: 50 },
+  { name: '中', dpr: 1.5, maxPixels: 2600000, shadow: 1024, shadowEvery: 2, rain: 650, lodScale: 0.85, coreDist: 365, seaMs: 70 },
+  { name: '低', dpr: 1.25, maxPixels: 1700000, shadow: 512, shadowEvery: 3, rain: 400, lodScale: 0.7, coreDist: 330, seaMs: 100 },
+  { name: '最低', dpr: 1, maxPixels: 1100000, shadow: 0, shadowEvery: 0, rain: 220, lodScale: 0.55, coreDist: 295, seaMs: 140 },
 ];
 let qualityMode = 'auto'; // auto | high | mid | low
 try {
   const q = localStorage.getItem(QUALITY_KEY);
   if (['auto', 'high', 'mid', 'low'].includes(q)) qualityMode = q;
 } catch (_) {}
-// スマホ（タッチ＋小さい画面）は「中」から始めて、速ければ自動で上げる
+// スマホ（タッチ＋小さい画面）と大画面PCは「中」から始めて、速ければ自動で上げる
+// （PCは高画質に張り付いたまま重くなる報告があったため）
 let qualityTier = qualityMode === 'high' ? 0
   : qualityMode === 'mid' ? 1
   : qualityMode === 'low' ? 2
-  : (window.matchMedia && window.matchMedia('(pointer: coarse)').matches
-    && Math.min(window.innerWidth, window.innerHeight) <= 540 ? 1 : 0);
+  : ((window.matchMedia && window.matchMedia('(pointer: coarse)').matches
+      && Math.min(window.innerWidth, window.innerHeight) <= 540)
+    || window.innerWidth * window.innerHeight > 2600000 ? 1 : 0);
 let activeRainCount = QUALITY_TIERS[qualityTier].rain;
 function saveQualityMode() {
   try { localStorage.setItem(QUALITY_KEY, qualityMode); } catch (_) {}
@@ -3660,6 +3671,7 @@ let camYaw = 0, camPitch = 0.42, camDist = 15;
 let camFocus = null; // THREE.Vector3（initThree後に初期化）
 let deepGroup = null, abyssGroup = null;
 const lodZones = []; // {group,x,z,show,hide} 距離で丸ごと隠す遠景ゾーン
+const islandPointLights = []; // 村のランタン点光源（低画質では消す）
 
 // ジオメトリ/マテリアルの共有キャッシュ。島16島で同じ形・色を
 // 使い回してGPUメモリと描画準備を減らす。共有物はdisposeObjectで
@@ -3701,11 +3713,21 @@ function sharedBasic(color, opts = {}) {
   return sharedMatCache.get(key);
 }
 
+// 実効ピクセル比: DPR上限と描画ピクセル数上限の小さい方
+function effectivePixelRatio() {
+  const q = QUALITY_TIERS[qualityTier];
+  const area = Math.max(1, window.innerWidth * window.innerHeight);
+  return Math.max(0.5, Math.min(window.devicePixelRatio || 1, q.dpr,
+    Math.sqrt(q.maxPixels / area)));
+}
 // 画質段階を描画へ反映する（解像度・影・雨粒子・LOD距離）
 function applyQualityTier() {
   if (!renderer) return;
   const q = QUALITY_TIERS[qualityTier];
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.dpr));
+  renderer.setPixelRatio(effectivePixelRatio());
+  document.body.classList.toggle('quality-low', qualityTier >= 2);
+  // 低画質では村の点光源を消す（全マテリアルのシェーダー負荷が下がる）
+  for (const light of islandPointLights) light.visible = qualityTier < 2;
   if (camera) onResize();
   const shadowOn = q.shadow > 0;
   if (renderer.shadowMap.enabled !== shadowOn) {
@@ -3720,6 +3742,19 @@ function applyQualityTier() {
     }
   }
   renderer.shadowMap.autoUpdate = q.shadowEvery <= 1;
+  renderer.shadowMap.needsUpdate = true; // 段階変更直後の影を出し直す
+  const shadowType = qualityTier === 0
+    ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  if (renderer.shadowMap.type !== shadowType) {
+    renderer.shadowMap.type = shadowType;
+    if (scene) {
+      scene.traverse((o) => {
+        const mats = Array.isArray(o.material) ? o.material
+          : (o.material ? [o.material] : []);
+        for (const m of mats) m.needsUpdate = true;
+      });
+    }
+  }
   if (sunLight) {
     sunLight.castShadow = shadowOn;
     if (shadowOn && sunLight.shadow.mapSize.x !== q.shadow) {
@@ -3736,8 +3771,8 @@ function applyQualityTier() {
   syncSettingsUi();
 }
 
-// FPS監視: 2秒窓で測り、45未満で1段階下げ、57超が3窓続いたら1段階上げる。
-// 下げた直後は45秒間上げない（段階の往復でちらつかせない）。
+// FPS監視: 1.5秒窓で測り、50未満で1段階（32未満なら2段階）下げ、
+// 57超が3窓続いたら1段階上げる。下げた直後は45秒間上げない。
 const qMon = {
   startAt: 0, lastNow: 0, windowStart: 0, frames: 0,
   cooldownUntil: 0, upgradeBlockedUntil: 0, goodWindows: 0, fps: 0,
@@ -3760,14 +3795,15 @@ function updateQualityMonitor(now) {
   }
   qMon.frames += 1;
   const elapsed = now - qMon.windowStart;
-  if (elapsed < 2000) return;
+  if (elapsed < 1500) return;
   qMon.fps = qMon.frames * 1000 / elapsed;
   qMon.windowStart = now; qMon.frames = 0;
   if (qualityMode !== 'auto' || now - qMon.startAt < 3000
       || now < qMon.cooldownUntil) return;
-  if (qMon.fps < 45 && qualityTier < QUALITY_TIERS.length - 1) {
-    qualityTier += 1;
-    qMon.cooldownUntil = now + 6000;
+  if (qMon.fps < 50 && qualityTier < QUALITY_TIERS.length - 1) {
+    qualityTier = Math.min(QUALITY_TIERS.length - 1,
+      qualityTier + (qMon.fps < 32 ? 2 : 1));
+    qMon.cooldownUntil = now + 4000;
     qMon.upgradeBlockedUntil = now + 45000;
     qMon.goodWindows = 0;
     applyQualityTier();
@@ -3795,9 +3831,11 @@ function updateIslandLod(now, force = false) {
   if (!force && now - lodLastAt < 250) return;
   lodLastAt = now;
   const scale = QUALITY_TIERS[qualityTier].lodScale;
-  // 島が3倍・島間が2.5倍になったため、表示距離も広げる（霧の先まで見える範囲）
-  const detailShow = 230 * scale, detailHide = 270 * scale;
-  const coreShow = 520, coreHide = 580;
+  // 島中心からの距離。detailは隣の島と重ならない範囲、coreは霧（far=460）で
+  // ほぼ見えなくなる手前で切る。以前はcoreが520まで出ていて、霧の向こうの
+  // 島3〜4つ分の地形・建物・木まで毎フレーム描いていた。
+  const detailShow = 215 * scale, detailHide = 250 * scale;
+  const coreShow = QUALITY_TIERS[qualityTier].coreDist, coreHide = coreShow + 45;
   for (const isl of ISLANDS) {
     const entry = islandGroups.get(isl.id);
     if (!entry || !entry.core) continue;
@@ -3818,8 +3856,8 @@ function updateIslandLod(now, force = false) {
   }
   for (const entry of npcGroups) {
     const dist = Math.hypot(entry.npc.x - camFocus.x, entry.npc.z - camFocus.z);
-    if (entry.group.visible && dist > 320) entry.group.visible = false;
-    else if (!entry.group.visible && dist < 300) entry.group.visible = true;
+    if (entry.group.visible && dist > 290) entry.group.visible = false;
+    else if (!entry.group.visible && dist < 260) entry.group.visible = true;
   }
   for (const zone of lodZones) {
     // 深海・水中ゾーンは海底にあるので、中に入っているときだけ表示する。
@@ -3845,9 +3883,9 @@ async function initThree() {
   } catch (_) {
     THREE = await import('https://unpkg.com/three@0.160.0/build/three.module.js');
   }
-  renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,
-    QUALITY_TIERS[qualityTier].dpr));
+  // powerPreference: デュアルGPUのPCで内蔵GPU側に割り当てられないように
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(effectivePixelRatio());
   renderer.shadowMap.enabled = QUALITY_TIERS[qualityTier].shadow > 0;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   $('scene').appendChild(renderer.domElement);
@@ -3918,6 +3956,10 @@ async function initThree() {
     dpr: renderer.getPixelRatio(),
     calls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
+    canvasPixels: renderer.domElement.width * renderer.domElement.height,
+    shadowMapSize: sunLight && sunLight.castShadow
+      ? sunLight.shadow.mapSize.x : 0,
+    geometries: renderer.info.memory.geometries,
     visibleIslands: ISLANDS.filter((i) => {
       const e = islandGroups.get(i.id);
       return e && e.core.visible;
@@ -3935,19 +3977,41 @@ async function initThree() {
 function onResize() {
   if (!renderer) return;
   const w = window.innerWidth, h = window.innerHeight;
+  renderer.setPixelRatio(effectivePixelRatio());
   renderer.setSize(w, h);
   camera.aspect = w / h;
   camera.fov = camera.aspect < 0.8 ? 68 : 55;
   camera.updateProjectionMatrix();
 }
 
+// InstancedMeshに実インスタンス範囲の境界球を持たせて視錐台カリングを
+// 効かせる。frustumCulled=falseのままだと、画面外・影カメラ外の島の
+// インスタンスまで毎フレーム描画コールが飛んでいた。
+function setInstancedBounds(mesh, points, margin = 3) {
+  if (!points.length) return mesh;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity,
+    minZ = Infinity, maxZ = -Infinity;
+  for (const [x, y, z] of points) {
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  }
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, cz = (minZ + maxZ) / 2;
+  const r = Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) / 2 + margin;
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), r);
+  mesh.frustumCulled = true;
+  return mesh;
+}
+
 function buildSea() {
   // 3島と航路を覆う大きな海面
-  const geo = new THREE.PlaneGeometry(2400, 2200, 110, 84);
+  const geo = new THREE.PlaneGeometry(2400, 2200, 72, 56);
   seaBase = geo.attributes.position.array.slice();
+  // 不透明にして深度書き込みを効かせる（半透明の全画面オーバードロー回避）。
+  // 透明度0.94との見た目の差はほぼ無い。
   const mat = new THREE.MeshPhongMaterial({
     color: 0x1b8fb8, shininess: 140, specular: 0xbdf3ff,
-    transparent: true, opacity: 0.94, flatShading: true, side: THREE.DoubleSide,
+    flatShading: true, side: THREE.DoubleSide,
   });
   seaMesh = new THREE.Mesh(geo, mat);
   seaMesh.rotation.x = -Math.PI / 2;
@@ -3955,7 +4019,7 @@ function buildSea() {
   seaMesh.receiveShadow = true;
   scene.add(seaMesh);
   // ポータル海域（南の彼方 z=1800）の海面。波は静的に付けて毎フレーム更新しない
-  const pgeo = new THREE.PlaneGeometry(2800, 760, 90, 26);
+  const pgeo = new THREE.PlaneGeometry(2800, 760, 56, 18);
   const ppos = pgeo.attributes.position;
   for (let i = 0; i < ppos.count; i++) {
     const x = ppos.array[i * 3], y = ppos.array[i * 3 + 1];
@@ -4062,7 +4126,7 @@ function buildPier(isl, tiers) {
       inst.setMatrixAt(i, m4);
     });
     inst.receiveShadow = true; // 板の影は落とさない（シャドウ描画の削減）
-    inst.frustumCulled = false;
+    setInstancedBounds(inst, xs.map((x) => [x, 1.0, 6.0]), 10);
     deck.add(inst);
   }
   {
@@ -4077,8 +4141,7 @@ function buildPier(isl, tiers) {
       m4.makeTranslation(x, 0, z);
       inst.setMatrixAt(i, m4);
     });
-    inst.castShadow = true;
-    inst.frustumCulled = false;
+    setInstancedBounds(inst, piles.map(([x, z]) => [x, 0, z]), 2);
     deck.add(inst);
   }
   // 桟橋の両端も柵なし（どこからでも上陸できる）
@@ -4158,14 +4221,15 @@ function buildPlaza(isl, tiers) {
   // ISLAND_SCALE で割って相殺する。
   const add = (mesh, x, y, z, tierG) => {
     mesh.position.set(x * ISLAND_SCALE, y, z * ISLAND_SCALE);
-    mesh.castShadow = true; mesh.receiveShadow = true;
+    // 影を落とすのはcore（木・屋台等）だけ。小物detailは影マップ描画から外す
+    mesh.castShadow = tierG === coreG; mesh.receiveShadow = true;
     (tierG || detailG).add(mesh);
     return mesh;
   };
   // 島の土台（砂地）と、高低差のある地形メッシュ（丘・ため池の窪み）。
   // 土台だけだと海面から約1しかなく薄い板が浮いて見えるため、
   // 下へ広がる岩の層を重ねて崖の厚みを出す（海面下まで伸ばす）。
-  const matDouble = (c) => sharedLambert(c, 0x000000, { side: THREE.DoubleSide });
+  const matDouble = (c) => sharedLambert(c); // 土台は閉じた箱なので裏面は描かない
   // 土台は地面なので影は落とさない（受けるだけ）
   add(new THREE.Mesh(shareGeo(new THREE.BoxGeometry(201, 1.05, 126)), matDouble(th.sand)), 0, 0.5, 24.5, coreG).castShadow = false;
   add(new THREE.Mesh(shareGeo(new THREE.BoxGeometry(205.8, 1.3, 130.8)), matDouble(th.rock)), 0, -0.4, 24.5, coreG).castShadow = false;
@@ -4173,7 +4237,7 @@ function buildPlaza(isl, tiers) {
     matDouble(new THREE.Color(th.rock).multiplyScalar(0.62))),
     0, -1.7, 24.5, coreG).castShadow = false;
   {
-    const baseGeo = new THREE.PlaneGeometry(180, 111, 116, 72); // テラスの段差を出すため分割を増やす
+    const baseGeo = new THREE.PlaneGeometry(180, 111, 100, 62); // テラスの段差が出る分割（三角形数を抑える）
     baseGeo.rotateX(-Math.PI / 2);
     const basePos = baseGeo.attributes.position;
     for (let i = 0; i < basePos.count; i++) {
@@ -4225,7 +4289,7 @@ function buildPlaza(isl, tiers) {
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     const terrain = new THREE.Mesh(geo,
-      new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
+      new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
     terrain.receiveShadow = true;
     coreG.add(terrain);
     // 地形の外周スカート（側面）: 地形メッシュは殻1枚で、外周（x±90 / z15..126）の
@@ -4438,9 +4502,9 @@ function buildPlaza(isl, tiers) {
   for (const [x, z, ry] of [[-5, 10.5, 0], [5.5, 15.8, Math.PI], [-12, 13.2, Math.PI / 2]]) {
     const bench = new THREE.Group();
     const seat = new THREE.Mesh(shareGeo(new THREE.BoxGeometry(2.0, 0.12, 0.62)), mat(th.pierWood));
-    seat.position.y = 0.55; seat.castShadow = true;
+    seat.position.y = 0.55;
     const back = new THREE.Mesh(shareGeo(new THREE.BoxGeometry(2.0, 0.55, 0.1)), mat(th.pierWood));
-    back.position.set(0, 0.95, 0.3); back.castShadow = true;
+    back.position.set(0, 0.95, 0.3);
     bench.add(seat, back);
     for (const dx of [-0.85, 0.85]) {
       const leg = new THREE.Mesh(shareGeo(new THREE.BoxGeometry(0.12, 0.55, 0.55)), woodDark);
@@ -4533,7 +4597,8 @@ function buildPlaza(isl, tiers) {
         m4.compose(v3.set(x * ISLAND_SCALE, y, z * ISLAND_SCALE), quat.identity(), sc3.set(fs, fs, fs));
         inst.setMatrixAt(i, m4);
       });
-      inst.frustumCulled = false;
+      setInstancedBounds(inst,
+        list.map(([x, y, z]) => [x * ISLAND_SCALE, y, z * ISLAND_SCALE]), 1);
       detailG.add(inst);
     }
     if (stems.length) {
@@ -4545,7 +4610,8 @@ function buildPlaza(isl, tiers) {
         m4.compose(v3.set(x * ISLAND_SCALE, y, z * ISLAND_SCALE), quat, sc3.set(1, fs, 1));
         inst.setMatrixAt(i, m4);
       });
-      inst.frustumCulled = false;
+      setInstancedBounds(inst,
+        stems.map(([x, y, z]) => [x * ISLAND_SCALE, y, z * ISLAND_SCALE]), 1);
       detailG.add(inst);
     }
   }
@@ -4611,7 +4677,7 @@ function buildIslandDecor(isl, tiers) {
     const radius = (mesh.geometry.boundingSphere
       ? mesh.geometry.boundingSphere.radius : 1)
       * Math.max(mesh.scale.x, mesh.scale.y, mesh.scale.z);
-    mesh.castShadow = o.shadow !== false && radius > 0.55;
+    mesh.castShadow = o.shadow !== false && radius > 1.15; // 小さい散らしは影を落とさない
     mesh.receiveShadow = true;
     // 大きいランドマークはcore、小さい散らしはdetail（距離で隠す）
     (o.parent || (radius > 1.15 ? coreG : detailG)).add(mesh);
@@ -4800,7 +4866,7 @@ function buildIslandDecor(isl, tiers) {
         inst.setMatrixAt(idx, m4);
       });
       inst.receiveShadow = true;
-      inst.frustumCulled = false;
+      setInstancedBounds(inst, spots.map(([x, z]) => [x, gyNew(x, z), z]), 2);
       detailG.add(inst);
     };
     scatterInst(new THREE.DodecahedronGeometry(0.55, 0),
@@ -5234,7 +5300,8 @@ function buildVillage(isl, tiers) {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.castShadow = shadow;
     mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
+    setInstancedBounds(mesh, list.map((t) => [t.x, t.y, t.z]),
+      Math.max(...list.map((t) => Math.max(t.sx ?? t.s ?? 1, t.sy ?? t.s ?? 1, t.sz ?? t.s ?? 1))) / 2 + 1);
     (parent || detailG).add(mesh);
     return mesh;
   };
@@ -5281,7 +5348,7 @@ function buildVillage(isl, tiers) {
   inst(new THREE.BoxGeometry(1, 1, 1), M(0xffffff), doors, detailG);
   inst(new THREE.BoxGeometry(1, 1, 1), sharedBasic(0xffffff), windows, detailG);
   inst(new THREE.BoxGeometry(1, 1, 1), M(0xffffff), chimneys, coreG, true);
-  inst(new THREE.BoxGeometry(1, 1, 1), M(0xffffff), awnings, detailG, true);
+  inst(new THREE.BoxGeometry(1, 1, 1), M(0xffffff), awnings, detailG);
   inst(new THREE.BoxGeometry(1, 1, 1), M(0xffffff), steps, detailG);
   // 店と倉庫の看板
   buildings.slice(0, 2).forEach((b, i) => {
@@ -5419,23 +5486,25 @@ function buildVillage(isl, tiers) {
     const glows = props.lanterns.map(([x, z]) => ({
       x, y: gy(x, z) + 3.15, z, s: 0.34, color: style.lamp,
     }));
-    inst(new THREE.CylinderGeometry(0.09, 0.12, 3.0, 7), M(0xffffff), poles, detailG, true);
+    inst(new THREE.CylinderGeometry(0.09, 0.12, 3.0, 7), M(0xffffff), poles, detailG);
     inst(new THREE.SphereGeometry(1, 10, 8), sharedBasic(0xffffff), glows, detailG);
     // 点光源は1島2個まで（detail表示時だけ有効＝近くの島だけ）
     for (const [lx, lz] of [[-20, 52], [14, 50]]) {
       const light = new THREE.PointLight(style.lamp, 14, 34, 1.8);
       light.position.set(lx, gy(lx, lz) + 3.4, lz);
+      light.visible = qualityTier < 2;
+      islandPointLights.push(light);
       detailG.add(light);
     }
     const crateList = props.crates.map(([x, z], i) => ({
       x, y: gy(x, z) + 0.52, z, ry: villageHash01(`${isl.id}:cr:${i}`) * 1.2,
       s: 1.05, color: shade(0xb08355, 0.88 + villageHash01(`${isl.id}:crc:${i}`) * 0.25),
     }));
-    inst(new THREE.BoxGeometry(1, 1, 1), M(0xffffff), crateList, detailG, true);
+    inst(new THREE.BoxGeometry(1, 1, 1), M(0xffffff), crateList, detailG);
     const barrelList = props.barrels.map(([x, z]) => ({
       x, y: gy(x, z) + 0.5, z, s: 1, color: shade(th.pierWood, 0.95),
     }));
-    inst(new THREE.CylinderGeometry(0.46, 0.42, 1.0, 11), M(0xffffff), barrelList, detailG, true);
+    inst(new THREE.CylinderGeometry(0.46, 0.42, 1.0, 11), M(0xffffff), barrelList, detailG);
     // 柵（中央の道と商人への道の脇）
     const posts = [], rails = [];
     const fenceLine = (ax, az, bx, bz) => {
@@ -5487,7 +5556,6 @@ function buildVillage(isl, tiers) {
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(linePos), 3));
       const lines = new THREE.LineSegments(geo,
         new THREE.LineBasicMaterial({ color: 0x2e3440 }));
-      lines.frustumCulled = false;
       detailG.add(lines);
     }
   }
@@ -5633,7 +5701,7 @@ function buildIslandAndLighthouse() {
     isleGroup.add(leaves);
   }
   scene.add(isleGroup);
-  lodZones.push({ group: isleGroup, x: -60, z: -260, show: 520, hide: 580 });
+  lodZones.push({ group: isleGroup, x: -60, z: -260, show: 400, hide: 445 });
   // 灯台（右の岩場）
   const lightGroup = new THREE.Group();
   const rock = new THREE.Mesh(shareGeo(new THREE.DodecahedronGeometry(4.2, 0)),
@@ -5657,7 +5725,7 @@ function buildIslandAndLighthouse() {
   roof.position.set(155, y + 1.6, -145);
   lightGroup.add(roof);
   scene.add(lightGroup);
-  lodZones.push({ group: lightGroup, x: 155, z: -145, show: 520, hide: 580 });
+  lodZones.push({ group: lightGroup, x: 155, z: -145, show: 400, hide: 445 });
 }
 
 // 海の渦（水中への入口。看板は出さない）
@@ -12709,10 +12777,14 @@ function animateFrame() {
     camFocus.set(specPos.x, specPos.y, specPos.z);
   } else {
     // 三人称カメラ（自キャラの後方上空、ドラッグ回転・ズーム、滑らか追従）
-    const focusTarget = joined
-      ? new THREE.Vector3(myPos.x,
-        GROUND_Y + terrainHeightAt(myPos.x, myPos.z) + (flying ? myFlyY : 0) + 1.7, myPos.z)
-      : new THREE.Vector3(0, GROUND_Y + 1.4, 8);
+    if (!animateFrame._focusTarget) animateFrame._focusTarget = new THREE.Vector3();
+    const focusTarget = animateFrame._focusTarget;
+    if (joined) {
+      focusTarget.set(myPos.x,
+        GROUND_Y + terrainHeightAt(myPos.x, myPos.z) + (flying ? myFlyY : 0) + 1.7, myPos.z);
+    } else {
+      focusTarget.set(0, GROUND_Y + 1.4, 8);
+    }
     camFocus.lerp(focusTarget, Math.min(1, dt * (joined ? 7 : 2)));
     const cosP = Math.cos(camPitch);
     camera.position.set(

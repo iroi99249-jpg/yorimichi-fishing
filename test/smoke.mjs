@@ -317,7 +317,8 @@ try {
   check('島LOD（core/detail・ヒステリシス・遠景ゾーン非表示）が配信される',
     page.includes('function updateIslandLod')
     && page.includes('entry.detail.visible') && page.includes('entry.core.visible')
-    && page.includes('detailShow = 230 * scale') && page.includes('coreHide = 580')
+    && page.includes('detailShow = 215 * scale')
+    && page.includes('coreShow = QUALITY_TIERS[qualityTier].coreDist')
     && page.includes('lodZones'));
   check('自動画質（FPS監視・DPR/影/雨粒子の段階切替・手動選択）が配信される',
     page.includes('QUALITY_TIERS') && page.includes('function updateQualityMonitor')
@@ -328,6 +329,15 @@ try {
     page.includes('function sharedLambert') && page.includes('function shareGeo')
     && page.includes('InstancedMesh') && page.includes('userData.shared')
     && page.includes('shadowEvery') && page.includes('window.__fishingPerf'));
+  // 性能回帰: PCで重い報告への対策が外れていないか（数値は上限として検査）
+  check('性能対策（霧の先の島を描かない・ピクセル数上限・影隔フレーム・インスタンスのカリング）',
+    page.includes('coreDist: 400') && page.includes('maxPixels')
+    && page.includes('function effectivePixelRatio')
+    && page.includes('function setInstancedBounds')
+    && page.includes("powerPreference: 'high-performance'")
+    && !page.includes('coreShow = 520')
+    && !page.includes('shadowEvery: 1')
+    && (page.match(/frustumCulled = false/g) || []).length <= 2);
   // オート抽選の統計検証（サーバーのdrawFishを直接呼ぶ）
   {
     const { createRequire } = await import('node:module');
