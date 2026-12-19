@@ -228,6 +228,10 @@ const esc = (s) => String(s == null ? '' : s)
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const hexOr = (v, fb) => (typeof v === 'string' && HEX.test(v)) ? v.toLowerCase() : fb;
+// ルミ版は島が元の大きさ（コイン版の約1/3）。配置座標だけスケールする
+const LUMI_MODE = window.__FISHING_MODE__ === 'lumi';
+const LAYOUT_K = LUMI_MODE ? 1 / 3 : 1;
+const ISLAND_SCALE = LUMI_MODE ? 1 : 3;
 
 let S = null;            // /api/admin/world/state の応答
 let selectedId = null;   // 編集中の島ID（新規は null）
@@ -305,25 +309,28 @@ function overlapWith(ox, oz, excludeId) {
   if (!S) return null;
   for (const isl of S.islands) {
     if (isl.id === excludeId) continue;
-    if (Math.abs(isl.ox - ox) < 215 && Math.abs(isl.oz - oz) < 155) return isl;
+    if (Math.abs(isl.ox - ox) < 215 * LAYOUT_K && Math.abs(isl.oz - oz) < 155 * LAYOUT_K) return isl;
   }
   return null;
 }
 function suggestPosition(excludeId) {
   let best = null;
-  for (let x = -800; x <= 800; x += 10) {
-    for (let z = -950; z <= 650; z += 10) {
+  const rangeX = LUMI_MODE ? 160 : 800;
+  const rangeZMin = LUMI_MODE ? -160 : -950;
+  const rangeZMax = LUMI_MODE ? 190 : 650;
+  for (let x = -rangeX; x <= rangeX; x += 10) {
+    for (let z = rangeZMin; z <= rangeZMax; z += 10) {
       if (overlapWith(x, z, excludeId)) continue;
       let nearest = Infinity;
       for (const isl of S.islands) {
         if (isl.id === excludeId) continue;
         nearest = Math.min(nearest, Math.hypot(isl.ox - x, isl.oz - z));
       }
-      const score = Math.abs(nearest - 350) + Math.hypot(x, z) * 0.05;
+      const score = Math.abs(nearest - (LUMI_MODE ? 120 : 350)) + Math.hypot(x, z) * 0.05;
       if (!best || score < best.score) best = { x, z, score };
     }
   }
-  return best ? { ox: best.x, oz: best.z } : { ox: 0, oz: -400 };
+  return best ? { ox: best.x, oz: best.z } : { ox: 0, oz: LUMI_MODE ? -130 : -400 };
 }
 function defaultShop(level) {
   if (level >= 42) return { rods: ['tenku'], baits: ['aurorabait', 'tenkubait'], boats: ['tenkuboat'] };
@@ -575,8 +582,8 @@ function renderInspector() {
         : ''}
     `)}
     ${comp('Transform（位置）', `
-      ${frow('X座標', `<input type="number" step="any" data-bind="ox" value="${esc(d.ox)}">`, 'x±1000')}
-      ${frow('Z座標', `<input type="number" step="any" data-bind="oz" value="${esc(d.oz)}">`, 'z-1050〜750')}
+      ${frow('X座標', `<input type="number" step="any" data-bind="ox" value="${esc(d.ox)}">`, LUMI_MODE ? 'x±170' : 'x±1000')}
+      ${frow('Z座標', `<input type="number" step="any" data-bind="oz" value="${esc(d.oz)}">`, LUMI_MODE ? 'z-170〜200' : 'z-1050〜750')}
       <div class="actions">
         <button type="button" id="suggestBtn">空き場所を自動提案</button>
         <button type="button" id="showMapBtn">Mapで見る</button>
@@ -807,8 +814,10 @@ $('#inspector').addEventListener('input', (e) => {
 });
 
 // ---- Sceneプレビュー（Three.js・簡易再現） ----
-const ISLAND_SCALE = 3;
-const POND_LOCAL = { x: -57, z: 99, rx: 22.5, rz: 15 };
+const POND_LOCAL = {
+  x: -57 * LAYOUT_K, z: 99 * LAYOUT_K,
+  rx: 22.5 * LAYOUT_K, rz: 15 * LAYOUT_K,
+};
 // ---- 島ごとの地形フィーチャー（崖・丘・クレーター等） ----
 // サーバー・クライアント・管理画面で同一定義。座標は島ローカル（拡大後）。
 // [種別, x, z, 高さ, rx, rz]。mesa=崖のある台地（西側に登れる斜面付き）、
@@ -851,7 +860,10 @@ function islandFeatureHeight(islandId, lx, lz) {
   const pondMaskT = Math.max(0, Math.min(1, (pe - 1.7) / 1.1));
   const pondMask = pondMaskT * pondMaskT * (3 - 2 * pondMaskT);
   let h = 0;
-  for (const [type, fx, fz, fhRaw, rx, rz] of list) {
+  for (const [type, fxRaw, fzRaw, fhRaw, rxRaw, rzRaw] of list) {
+    // 表はコイン版座標のまま持ち、中心と半径だけスケールする（高さ不変）
+    const fx = fxRaw * LAYOUT_K, fz = fzRaw * LAYOUT_K;
+    const rx = rxRaw * LAYOUT_K, rz = rzRaw * LAYOUT_K;
     const fh = fhRaw > 0 ? fhRaw * 1.4 : fhRaw * 1.2; // 高低差を大きく
     const e = Math.sqrt(((lx - fx) / rx) ** 2 + ((lz - fz) / rz) ** 2);
     if (type === 'mesa') {
@@ -920,7 +932,7 @@ function terrainHeightLocal(lx, lz, islandId) {
 let THREE = null, renderer = null, scene3 = null, camera3 = null;
 let previewGroup = null, fishPreview = null, merchantPreview = null;
 let previewTimer = null;
-const orbit = { theta: 0.55, phi: 0.92, dist: 240, tx: 0, ty: 2, tz: 60 };
+const orbit = { theta: 0.55, phi: 0.92, dist: LUMI_MODE ? 95 : 240, tx: 0, ty: 2, tz: LUMI_MODE ? 23 : 60 };
 
 async function initThree() {
   try {
@@ -940,7 +952,7 @@ async function initThree() {
   wrap.appendChild(renderer.domElement);
   scene3 = new THREE.Scene();
   scene3.background = new THREE.Color(0x9fdcf2);
-  scene3.fog = new THREE.Fog(0x9fdcf2, 120, 320);
+  scene3.fog = new THREE.Fog(0x9fdcf2, LUMI_MODE ? 60 : 120, LUMI_MODE ? 200 : 320);
   camera3 = new THREE.PerspectiveCamera(50, 1, 0.1, 1600);
   const sun = new THREE.DirectionalLight(0xfff4dd, 2.4);
   sun.position.set(40, 70, -30);
@@ -953,10 +965,10 @@ async function initThree() {
   sea.position.set(0, 0, 20);
   scene3.add(sea);
   // グリッド（UnityのScene風）
-  const grid = new THREE.GridHelper(240, 48, 0xffffff, 0xffffff);
+  const grid = new THREE.GridHelper(LUMI_MODE ? 90 : 240, LUMI_MODE ? 30 : 48, 0xffffff, 0xffffff);
   grid.material.transparent = true;
   grid.material.opacity = 0.14;
-  grid.position.set(0, 0.06, 20);
+  grid.position.set(0, 0.06, LUMI_MODE ? 20 : 20);
   scene3.add(grid);
   resizeScene();
   if (window.ResizeObserver) new ResizeObserver(resizeScene).observe(wrap);
@@ -1021,15 +1033,15 @@ function buildPreview() {
     return mesh;
   };
   // 土台と崖の層
-  add(new THREE.Mesh(new THREE.BoxGeometry(201, 1.05, 126), mat(th.sand)), 0, 0.5, 24.5);
-  add(new THREE.Mesh(new THREE.BoxGeometry(205.8, 1.3, 130.8), mat(th.rock)), 0, -0.4, 24.5);
-  add(new THREE.Mesh(new THREE.BoxGeometry(211.2, 1.8, 136.2),
+  add(new THREE.Mesh(new THREE.BoxGeometry(201 * LAYOUT_K, 1.05, 126 * LAYOUT_K), mat(th.sand)), 0, 0.5, 24.5);
+  add(new THREE.Mesh(new THREE.BoxGeometry(205.8 * LAYOUT_K, 1.3, 130.8 * LAYOUT_K), mat(th.rock)), 0, -0.4, 24.5);
+  add(new THREE.Mesh(new THREE.BoxGeometry(211.2 * LAYOUT_K, 1.8, 136.2 * LAYOUT_K),
     new THREE.MeshLambertMaterial({
       color: new THREE.Color(hexOr(th.rock, '#9aa5ad')).multiplyScalar(0.62),
     })), 0, -1.7, 24.5);
   // 地形（面ごとの色分け）
   {
-    const geo = new THREE.PlaneGeometry(180, 111, 72, 44);
+    const geo = new THREE.PlaneGeometry(180 * LAYOUT_K, 111 * LAYOUT_K, LUMI_MODE ? 48 : 72, LUMI_MODE ? 30 : 44);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const cGrass = new THREE.Color(hexOr(th.grass, '#69b96b')).lerp(new THREE.Color(0x5da85f), 0.45);
@@ -1041,7 +1053,7 @@ function buildPreview() {
     const colors = new Float32Array(pos.count * 3);
     const tmp = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
-      const lx = pos.getX(i), lz = pos.getZ(i) + 70.5;
+      const lx = pos.getX(i), lz = pos.getZ(i) + 70.5 * LAYOUT_K;
       const h = terrainHeightLocal(lx, lz, d.id);
       pos.setY(i, 1.07 + h);
       const e = ((lx - POND_LOCAL.x) / POND_LOCAL.rx) ** 2
@@ -1049,7 +1061,7 @@ function buildPreview() {
       if (e < 1.15) tmp.copy(cPond);
       else if (e < 1.9) tmp.copy(cSand);
       else if (h > 4.2) tmp.copy(cRock);
-      else if (Math.abs(lx) < 21 && lz < 81) tmp.copy(cPath);
+      else if (Math.abs(lx) < 21 * LAYOUT_K && lz < 81 * LAYOUT_K) tmp.copy(cPath);
       else if (h > 1.6) tmp.copy(cDry);
       else tmp.copy(cGrass);
       colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
@@ -1059,7 +1071,7 @@ function buildPreview() {
     const terrain = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
       vertexColors: true, flatShading: true, side: THREE.DoubleSide,
     }));
-    terrain.position.set(0, 0, 70.5);
+    terrain.position.set(0, 0, 70.5 * LAYOUT_K);
     previewGroup.add(terrain);
   }
   // ため池の水
@@ -1073,15 +1085,36 @@ function buildPreview() {
   // 桟橋
   {
     const wood = mat(th.pierWood), dark = mat(th.pierDark);
-    add(new THREE.Mesh(new THREE.BoxGeometry(27, 0.35, 45), wood), 0, 1.0, -2);
-    for (const x of [-4, 4]) for (const z of [-8, -3, 2]) {
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 2.4, 8), dark), x, 0, z);
-    }
-    for (const x of [-4.2, 4.2]) {
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.4, 8), dark), x, 2.6, -8.5);
-      add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10),
-        new THREE.MeshBasicMaterial({ color: new THREE.Color(hexOr(th.lamp, '#ffe9a8')) })),
-        x, 4.4, -8.5);
+    if (LUMI_MODE) {
+      // 実際のデッキ（x±17 / z-1.2..5.2）に合わせた簡易表示
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(34, 0.35, 6.4), wood);
+      deck.position.set(0, 1.0, 2);
+      previewGroup.add(deck);
+      for (const x of [-16, -8, 0, 8, 16]) for (const z of [-0.6, 4.6]) {
+        const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 2.4, 8), dark);
+        pile.position.set(x, 0, z);
+        previewGroup.add(pile);
+      }
+      for (const x of [-12, 12]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.4, 8), dark);
+        pole.position.set(x, 2.6, 4.55);
+        previewGroup.add(pole);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10),
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(hexOr(th.lamp, '#ffe9a8')) }));
+        lamp.position.set(x, 4.4, 4.55);
+        previewGroup.add(lamp);
+      }
+    } else {
+      add(new THREE.Mesh(new THREE.BoxGeometry(27, 0.35, 45), wood), 0, 1.0, -2);
+      for (const x of [-4, 4]) for (const z of [-8, -3, 2]) {
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 2.4, 8), dark), x, 0, z);
+      }
+      for (const x of [-4.2, 4.2]) {
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.4, 8), dark), x, 2.6, -8.5);
+        add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10),
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(hexOr(th.lamp, '#ffe9a8')) })),
+          x, 4.4, -8.5);
+      }
     }
   }
   // 木・花・岩（決定的な配置）
@@ -1096,7 +1129,7 @@ function buildPreview() {
     add(new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), leafMat), x + 1.0 / ISLAND_SCALE, y + 2.2, z + 0.4 / ISLAND_SCALE);
   });
   const flowers = (Array.isArray(th.flowers) && th.flowers.length) ? th.flowers : ['#ff8fa3'];
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < (LUMI_MODE ? 18 : 36); i++) {
     const x = Math.sin(i * 37.7) * 26, z = 8 + ((i * 13.3) % 32);
     if (Math.abs(x) < 8 && z < 27) continue;
     const y = 1.09 + terrainHeightLocal(x * ISLAND_SCALE, z * ISLAND_SCALE, d.id);
@@ -1109,7 +1142,7 @@ function buildPreview() {
   }
   // 屋台と商人
   const roofs = (Array.isArray(th.stallRoofs) && th.stallRoofs.length) ? th.stallRoofs : ['#55d6f5'];
-  [[-16, 24], [-6, 24]].forEach(([x, z], i) => {
+  (LUMI_MODE ? [[-12.4, 24.6]] : [[-16, 24], [-6, 24]]).forEach(([x, z], i) => {
     add(new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.2, 3), mat('#a9744f')), x, 2.2, z);
     const roof = add(new THREE.Mesh(new THREE.ConeGeometry(3.6, 1.7, 4),
       mat(roofs[i % roofs.length])), x, 4.1, z);
@@ -1131,7 +1164,7 @@ function buildPreview() {
     brim.position.y = 2.0;
     merchantPreview.add(body, head, hat, brim);
     merchantPreview.scale.setScalar(1.35);
-    merchantPreview.position.set(-33, 1.09, 60);
+    merchantPreview.position.set(-33 * LAYOUT_K, 1.09, 60 * LAYOUT_K);
     previewGroup.add(merchantPreview);
   }
   // 選択中の魚モデル
@@ -1141,7 +1174,7 @@ function buildPreview() {
     if (f) {
       fishPreview = buildFishPreview(f);
       fishPreview.scale.setScalar(3.2);
-      fishPreview.position.set(18, 10, 54);
+      fishPreview.position.set(18 * LAYOUT_K, 10, 54 * LAYOUT_K);
       previewGroup.add(fishPreview);
     }
   }
@@ -1247,7 +1280,7 @@ function updateSceneLabel() {
       const [a, b] = [...pointers.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       if (lastPinch > 0) {
-        orbit.dist = Math.max(40, Math.min(520, orbit.dist * lastPinch / dist));
+        orbit.dist = Math.max(LUMI_MODE ? 25 : 40, Math.min(LUMI_MODE ? 220 : 520, orbit.dist * lastPinch / dist));
       }
       lastPinch = dist;
     }
@@ -1257,7 +1290,7 @@ function updateSceneLabel() {
   wrap.addEventListener('pointercancel', release);
   wrap.addEventListener('wheel', (e) => {
     e.preventDefault();
-    orbit.dist = Math.max(40, Math.min(520, orbit.dist * (e.deltaY > 0 ? 1.1 : 0.9)));
+    orbit.dist = Math.max(LUMI_MODE ? 25 : 40, Math.min(LUMI_MODE ? 220 : 520, orbit.dist * (e.deltaY > 0 ? 1.1 : 0.9)));
   }, { passive: false });
 }
 
@@ -1284,12 +1317,13 @@ function drawMap() {
   const W = cv.width, H = cv.height;
   ctx.fillStyle = '#0D2B3A';
   ctx.fillRect(0, 0, W, H);
-  let minX = -500, maxX = 500, minZ = -550, maxZ = 400;
+  let minX = LUMI_MODE ? -170 : -500, maxX = LUMI_MODE ? 170 : 500;
+  let minZ = LUMI_MODE ? -170 : -550, maxZ = LUMI_MODE ? 200 : 400;
   const pts = S.islands.map((i) => [i.ox, i.oz]);
   if (Number.isFinite(draft.ox)) pts.push([draft.ox, draft.oz]);
   for (const [x, z] of pts) {
-    minX = Math.min(minX, x - 150); maxX = Math.max(maxX, x + 150);
-    minZ = Math.min(minZ, z - 150); maxZ = Math.max(maxZ, z + 200);
+    minX = Math.min(minX, x - 150 * LAYOUT_K); maxX = Math.max(maxX, x + 150 * LAYOUT_K);
+    minZ = Math.min(minZ, z - 150 * LAYOUT_K); maxZ = Math.max(maxZ, z + 200 * LAYOUT_K);
   }
   const scale = Math.min(W / (maxX - minX), H / (maxZ - minZ));
   const px = (x) => (x - minX) * scale + (W - (maxX - minX) * scale) / 2;
@@ -1299,13 +1333,14 @@ function drawMap() {
     ctx.strokeStyle = stroke;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(px(ox - 100.5), pz(oz - 4.2), 201 * scale, 140.7 * scale, 8);
+    ctx.roundRect(px(ox - 100.5 * LAYOUT_K), pz(oz - 4.2 * LAYOUT_K),
+      201 * LAYOUT_K * scale, 140.7 * LAYOUT_K * scale, 8);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#EAF6F8';
     ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(label, px(ox), pz(oz + 66));
+    ctx.fillText(label, px(ox), pz(oz + 66 * LAYOUT_K));
   };
   for (const isl of S.islands) {
     if (!isNew && isl.id === draft.id) continue;
@@ -1363,8 +1398,11 @@ function validateDraft(d) {
     errors.push('必要レベルは1〜50で指定してください');
   }
   if (!Number.isFinite(d.ox) || !Number.isFinite(d.oz)
-      || Math.abs(d.ox) > 400 || Math.abs(d.oz) > 400) {
-    errors.push('座標は-400〜400の数値で指定してください');
+      || Math.abs(d.ox) > (LUMI_MODE ? 170 : 400)
+      || d.oz < (LUMI_MODE ? -170 : -400) || d.oz > (LUMI_MODE ? 200 : 400)) {
+    errors.push(LUMI_MODE
+      ? '座標はx±170・z-170〜200の数値で指定してください'
+      : '座標は-400〜400の数値で指定してください');
   } else {
     const hit = overlapWith(d.ox, d.oz, isNew ? null : d.id);
     if (hit) errors.push(`${hit.name}と近すぎます（島同士が重ならない場所にしてください）`);
@@ -1514,7 +1552,7 @@ async function init() {
 }
 $('#newIslandBtn').addEventListener('click', newIsland);
 // ルミ版はよりみち島1島だけ（島・魚の追加はサーバーでも拒否される）
-if (window.__FISHING_MODE__ === 'lumi') {
+if (LUMI_MODE) {
   document.title = 'よりみち釣り 管理画面（ルミ版）';
   const btn = $('#newIslandBtn');
   if (btn) btn.hidden = true;

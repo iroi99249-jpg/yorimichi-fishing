@@ -91,6 +91,144 @@ check('注文対象がルミ価格帯・島外保存位置はhomeへ寄る',
   && econ.savedOutside && econ.savedOutside.island === 'home',
   JSON.stringify(econ));
 
+// ---- 島縮小（約3倍配置の1/3）の回帰テスト ----
+const layout = await new Promise((resolve, reject) => {
+  execFile('node', ['-e', `
+    const s = require('./server.js');
+    const bfs = (from, band) => {
+      const step = 0.5;
+      const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]
+        .map(([a, b]) => [a * step, b * step]);
+      const key = (x, z) => Math.round(x / step) + ',' + Math.round(z / step);
+      const start = [Math.round(from[0] / step) * step,
+        Math.round(from[1] / step) * step];
+      const seen = new Set([key(start[0], start[1])]);
+      const q = [start];
+      let head = 0;
+      const blocked = (x, z) => !s.inWalkArea(x, z)
+        || s.insideObstacle(x, z) || s.inPond(x, z) || (band && !band(x, z));
+      while (head < q.length) {
+        const [x, z] = q[head++];
+        const h = s.terrainHeightLocal(x, z, 'home');
+        for (const [dx, dz] of dirs) {
+          const nx = Math.round((x + dx) * 1000) / 1000;
+          const nz = Math.round((z + dz) * 1000) / 1000;
+          if (seen.has(key(nx, nz)) || blocked(nx, nz)) continue;
+          if (s.terrainHeightLocal(nx, nz, 'home') - h
+            > s.MAX_SLOPE * Math.hypot(dx, dz) + 0.01) continue;
+          seen.add(key(nx, nz));
+          q.push([nx, nz]);
+        }
+      }
+      return (tx, tz) => [...seen].some((k) => {
+        const [gx, gz] = k.split(',').map(Number);
+        return Math.hypot(gx * step - tx, gz * step - tz) <= 1.6;
+      });
+    };
+    const route = bfs([0, 8.5], null);
+    const band = bfs([-31, 5],
+      (x, z) => x <= -27 || x >= 27 || z <= 7.5 || z >= 40.5);
+    const free = (x, z) => s.inWalkArea(x, z)
+      && !s.insideObstacle(x, z) && !s.inPond(x, z);
+    console.log(JSON.stringify({
+      layoutK: s.LAYOUT_K, islandScale: s.ISLAND_SCALE,
+      worldVer: s.WORLD_VER, maxMoveSpeed: s.MAX_MOVE_SPEED,
+      plaza: s.PLAZA_LOCAL, walk: s.WALK_LOCAL, pond: s.POND_LOCAL,
+      merchant: s.MERCHANT_LOCAL, plazaPoint: s.PLAZA_POINT_LOCAL,
+      sea: s.SEA_BOUNDS, fly: s.FLY_BOUNDS,
+      buildings: s.islandBuildings('home')
+        .map((b) => [b.kind, b.x, b.z, b.w, b.d, b.h, b.ry]),
+      ladders: s.islandLadders('home'),
+      ladderEndsFree: s.islandLadders('home').every((lad) =>
+        free(lad.bottom.x, lad.bottom.z) && free(lad.top.x, lad.top.z)),
+      lanterns: s.islandPropSpots('home').lanterns.length,
+      rocks: s.islandRockSpots('home').length,
+      trees: s.scatterTreeSpots('home').length,
+      stallObstacles: s.OBSTACLES_LOCAL.filter((o) => o.r === 2.3).length,
+      spotsFree: [[0, 8.5], [-11, 21], [0, 12], [-19, 39.5],
+        [-27.5, 33], [-13, 37.5], [-25, 28.5]].every(([x, z]) => free(x, z)),
+      npcsFree: s.npcDefs().every((n) => free(n.x, n.z)),
+      route: [[-11, 21], [0, 12], [-19, 39.5], [-27.5, 33],
+        [0, 43.5], [31, 5]].every(([x, z]) => route(x, z)),
+      coastBand: [[-31, 5], [31, 5], [-31, 43.5], [31, 43.5],
+        [0, 43.5], [-31, 24], [31, 24], [0, 5]]
+        .every(([x, z]) => band(x, z)),
+      shadowWater: s.SHADOW_CANDIDATES.every((c) =>
+        (s.waterAt(c.x, c.z) || {}).kind === c.kind),
+      migPlaza: s.validateSavedPosition(
+        { island: 'home', x: 0, z: 36, rotY: 0, worldVer: 2 }),
+      migMerchant: s.validateSavedPosition(
+        { island: 'home', x: -33, z: 63, rotY: 0, worldVer: 2 }),
+      migPier: s.validateSavedPosition(
+        { island: 'home', x: 40.5, z: 4.5, rotY: 0, worldVer: 2 }),
+      keepNoVer: s.validateSavedPosition(
+        { island: 'home', x: 0, z: 12, rotY: 0 }),
+      keepV3: s.validateSavedPosition(
+        { island: 'home', x: 0, z: 12, rotY: 0, worldVer: 3 }),
+      migIntoShop: s.validateSavedPosition(
+        { island: 'home', x: -33, z: 85.5, rotY: 0, worldVer: 2 }),
+      migIntoPond: s.validateSavedPosition(
+        { island: 'home', x: -57, z: 99, rotY: 0, worldVer: 2 }),
+      migOutside: s.validateSavedPosition(
+        { island: 'home', x: 500, z: 500, rotY: 0, worldVer: 2 }),
+    }));
+  `], { cwd: root, env: { ...baseEnv, FISHING_MODE: 'lumi' } },
+  (err, stdout) => (err ? reject(err) : resolve(JSON.parse(stdout))));
+});
+const nearEq = (a, b) => Math.abs(a - b) < 1e-9;
+check('島が1/3サイズ（LAYOUT_K・歩行範囲・ため池・商人・広場・海域）',
+  nearEq(layout.layoutK, 1 / 3) && layout.islandScale === 1
+  && layout.worldVer === 3 && layout.maxMoveSpeed === 8.6
+  && nearEq(layout.plaza.minX, -30) && nearEq(layout.plaza.maxX, 30)
+  && nearEq(layout.plaza.minZ, 5) && nearEq(layout.plaza.maxZ, 42)
+  && nearEq(layout.walk.minX, -33) && nearEq(layout.walk.maxX, 33)
+  && nearEq(layout.walk.minZ, 3.8) && nearEq(layout.walk.maxZ, 45.2)
+  && nearEq(layout.pond.x, -19) && nearEq(layout.pond.z, 33)
+  && nearEq(layout.pond.rx, 7.5) && nearEq(layout.pond.rz, 5)
+  && nearEq(layout.merchant.x, -11) && nearEq(layout.merchant.z, 21)
+  && nearEq(layout.plazaPoint.x, 0) && nearEq(layout.plazaPoint.z, 12)
+  && layout.sea.minX === -170 && layout.sea.maxX === 170
+  && layout.sea.minZ === -170 && layout.sea.maxZ === 200
+  && layout.fly.minX === -170 && layout.fly.maxZ === 200,
+  JSON.stringify(layout));
+check('建物5棟の手配置・はしご2か所・小物の数・屋台障害物なし',
+  JSON.stringify(layout.buildings) === JSON.stringify([
+    ['shop', -4, 29, 12, 8.5, 5.4, 0],
+    ['warehouse', 12, 28, 11.5, 8.5, 4.8, 0],
+    ['house', -23, 17, 9.5, 7.5, 4.6, 0.3],
+    ['house', 22, 12, 9, 7.5, 4.4, -0.3],
+    ['shed', 18, 37, 8.5, 6.5, 3.9, 0.15],
+  ])
+  && layout.ladders.length === 2 && layout.ladderEndsFree === true
+  && layout.lanterns === 8 && layout.rocks === 12 && layout.trees === 14
+  && layout.stallObstacles === 0,
+  JSON.stringify({ buildings: layout.buildings, ladders: layout.ladders,
+    lanterns: layout.lanterns, rocks: layout.rocks, trees: layout.trees }));
+check('スポーン・商人・NPC・ため池岸が障害物外で魚影候補が水面にある',
+  layout.spotsFree === true && layout.npcsFree === true
+  && layout.shadowWater === true, JSON.stringify(layout));
+check('主要動線（スポーン→商人→ため池岸→海岸）と海岸一周がBFSで通る',
+  layout.route === true && layout.coastBand === true,
+  JSON.stringify({ route: layout.route, coastBand: layout.coastBand }));
+check('保存位置移行（worldVer2は1/3・キー無しと3は不変・障害物内は安全寄せ）',
+  layout.migPlaza && layout.migPlaza.x === 0 && layout.migPlaza.z === 12
+  && layout.migMerchant && layout.migMerchant.x === -11
+  && layout.migMerchant.z === 21
+  && layout.migPier && layout.migPier.x === 13.5 && layout.migPier.z === 1.5
+  && layout.keepNoVer && layout.keepNoVer.x === 0
+  && layout.keepNoVer.z === 12
+  && layout.keepV3 && layout.keepV3.x === 0 && layout.keepV3.z === 12
+  && layout.migIntoShop
+  && !(layout.migIntoShop.x === -11 && layout.migIntoShop.z === 28.5)
+  && layout.migIntoPond
+  && !(layout.migIntoPond.x === -19 && layout.migIntoPond.z === 33)
+  && layout.migOutside === null,
+  JSON.stringify({ migPlaza: layout.migPlaza,
+    migMerchant: layout.migMerchant, migPier: layout.migPier,
+    keepNoVer: layout.keepNoVer, keepV3: layout.keepV3,
+    migIntoShop: layout.migIntoShop, migIntoPond: layout.migIntoPond,
+    migOutside: layout.migOutside }));
+
 // ---- 認証ありルミ版サーバー ----
 const PORT = 18791;
 const BASE = `http://127.0.0.1:${PORT}`;

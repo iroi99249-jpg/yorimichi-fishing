@@ -317,8 +317,8 @@ try {
   check('島LOD（core/detail・ヒステリシス・遠景ゾーン非表示）が配信される',
     page.includes('function updateIslandLod')
     && page.includes('entry.detail.visible') && page.includes('entry.core.visible')
-    && page.includes('detailShow = 215 * scale')
-    && page.includes('coreShow = QUALITY_TIERS[qualityTier].coreDist')
+    && page.includes('detailShow = (LUMI_MODE ? 150 : 215) * scale')
+    && page.includes('coreShow = LUMI_MODE ? 270 : QUALITY_TIERS[qualityTier].coreDist')
     && page.includes('lodZones'));
   check('自動画質（FPS監視・DPR/影/雨粒子の段階切替・手動選択）が配信される',
     page.includes('QUALITY_TIERS') && page.includes('function updateQualityMonitor')
@@ -646,17 +646,17 @@ try {
       }
       // クライアントの歩行・地形ロジックを切り出して挙動がサーバーと一致するか
       {
-        const cliStart = page.indexOf('const ISLAND_SCALE = 3;');
+        const cliStart = page.indexOf('const ISLAND_SCALE = LUMI_MODE ? 1 : 3;');
         const cliEnd = page.indexOf('// 船が浮いていられる海上か', cliStart);
         const cliCode = page.slice(cliStart, cliEnd)
           .replace(/applyWorld\(\{ version: 0, islands: FALLBACK_WORLD \}, \{ silent: true \}\);/,
             'rebuildWalkData();');
-        const cli = new Function('ISLANDS', 'DEEP_ISLAND', 'ABYSS_ISLAND', 'ABYSS_PLATFORM',
+        const cli = new Function('LUMI_MODE', 'ISLANDS', 'DEEP_ISLAND', 'ABYSS_ISLAND', 'ABYSS_PLATFORM',
           'DEEP_ALTAR', 'inDeepZone', 'inAbyssZone', 'islandById',
           `${cliCode}\nreturn { terrainHeightLocal, resolveWalkMove, insideObstacle,
             scatterTreeSpots, PLAYER_RADIUS, MAX_SLOPE,
             get obstacles() { return OBSTACLES; } };`)(
-          srvMut.ISLANDS, srvMut.DEEP_ISLAND, srvMut.ABYSS_ISLAND,
+          false, srvMut.ISLANDS, srvMut.DEEP_ISLAND, srvMut.ABYSS_ISLAND,
           { minX: 534, maxX: 566, minZ: 2394, maxZ: 2418 }, srvMut.DEEP_ALTAR,
           (x, z) => x >= -34 && x <= 34 && z >= 2376 && z <= 2424,
           (x, z) => x >= 516 && x <= 584 && z >= 2376 && z <= 2424,
@@ -2612,9 +2612,10 @@ try {
     let clientSpot = null;
     if (candMatch && fnMatch) {
       const makeSpot = new Function(
-        'SHADOW_SLOT_MS', 'SHADOW_RADIUS', 'SHADOW_CANDIDATES',
+        'SHADOW_SLOT_MS', 'SHADOW_RADIUS', 'SHADOW_CANDIDATES', 'LAYOUT_K',
         `${fnMatch[0]}; return shadowSpotAt;`);
-      const spotFn = makeSpot(4 * 60 * 1000, 4.5, eval(candMatch[1]));
+      const spotFn = makeSpot(4 * 60 * 1000, 4.5,
+        eval(candMatch[1]), 1);
       const homeSpot = world4.shadow.spots.find((s) => s.islandId === 'home');
       clientSpot = spotFn(world4.islands.find((i) => i.id === 'home'),
         homeSpot.endsAt - 1);

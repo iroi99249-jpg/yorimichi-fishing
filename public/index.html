@@ -1956,7 +1956,7 @@ function shadowSpotAt(island, now = Date.now()) {
   const cand = SHADOW_CANDIDATES[h % SHADOW_CANDIDATES.length];
   return {
     islandId: island.id,
-    x: island.ox + cand.x, z: island.oz + cand.z,
+    x: island.ox + cand.x * LAYOUT_K, z: island.oz + cand.z * LAYOUT_K,
     y: cand.kind === 'pond' ? 1.16 : 0.12,
     kind: cand.kind, radius: SHADOW_RADIUS,
     endsAt: (slot + 1) * SHADOW_SLOT_MS,
@@ -1975,17 +1975,7 @@ const islandById = (id) => {
       ? ABYSS_ISLAND
       : ISLANDS.find((i) => i.id === id) || ISLANDS[0];
 };
-const MERCHANT_LOCAL = { x: -33, z: 63.0, talkDist: 3.6 };
-const DOCK_LOCAL = { x: 40.5, z: 4.5 }; // 船着き場（桟橋東端）
-const BOAT_LOCAL = { x: 40.5, z: -7.5 }; // 船を出す位置（海上、桟橋東端の沖）
-const DISEMBARK_LOCAL = { x: 40.5, z: 7.5 };
-const merchantPos = (isl) => ({ x: isl.ox + MERCHANT_LOCAL.x, z: isl.oz + MERCHANT_LOCAL.z });
-// ポータル（サーバーと同一配置）: よりみち島広場の東側と各ポータル島
-const PORTAL_LOCAL = { x: 48, z: 42 };
-const portalPos = (isl) => ({ x: isl.ox + PORTAL_LOCAL.x, z: isl.oz + PORTAL_LOCAL.z });
 const hasPortal = (isl) => !LUMI_MODE && !!isl && (isl.id === 'home' || !!isl.portal);
-const dockPos = (isl) => ({ x: isl.ox + DOCK_LOCAL.x, z: isl.oz + DOCK_LOCAL.z });
-const boatPos = (isl) => ({ x: isl.ox + BOAT_LOCAL.x, z: isl.oz + BOAT_LOCAL.z });
 function xpNeed(level) { return Math.round(70 * Math.pow(level, 1.08)); }
 function fmtWeight(kg) {
   if (!Number.isFinite(kg)) return '';
@@ -2032,18 +2022,42 @@ function appraiseBlockReason(f) {
   return idx[0] >= MUTATION_ORDER.length - 1 ? '変異は上限だよ' : null;
 }
 const STAMP_LIST = ['👍','🎣','🎉','😆','👏','🐟','✨','💦'];
-// 地形（丘・ため池）の範囲: x±90 / z15..126（2026-12-18に島を約3倍へ拡大。
+// 地形（丘・ため池）の範囲: コイン版 x±90 / z15..126（2026-12-18に島を約3倍へ拡大。
 // 旧ローカル配置を3倍にスケールし、オブジェクト自体の大きさは不変更）。
+// ルミ版は元の大きさ（x±30 / z5..42）へ戻す。配置座標だけを LAYOUT_K 倍し、
+// 建物・木・商人などのオブジェクト自体の大きさと距離判定は変えない。
 // 中央の平地の外側に丘とため池（南西）がある。
-const ISLAND_SCALE = 3;
-const PLAZA_LOCAL = { minX: -90, maxX: 90, minZ: 15, maxZ: 126 };
+const ISLAND_SCALE = LUMI_MODE ? 1 : 3;
+const LAYOUT_K = LUMI_MODE ? 1 / 3 : 1;
+const PLAZA_LOCAL = {
+  minX: -90 * LAYOUT_K, maxX: 90 * LAYOUT_K,
+  minZ: 15 * LAYOUT_K, maxZ: 126 * LAYOUT_K,
+};
 // 歩行可能範囲（サーバーと同一）: 各島の桟橋 + 島全体。柵は無く、地形の外側の
 // 砂地の縁（土台 x±100.5 / z10.5..136.5 の少し内側）まで歩けるので、海岸の
 // どこからでも上陸して島を一周できる。地形の縁から砂地へは崖スカートの
 // 急斜面で、滑り降りはできるが登れない場所もある（海岸沿いに回れば入れる）。
-const WALK_LOCAL = { minX: -99, maxX: 99, minZ: 11.4, maxZ: 135.6 };
-const POND_LOCAL = { x: -57, z: 99, rx: 22.5, rz: 15 };
+const WALK_LOCAL = {
+  minX: -99 * LAYOUT_K, maxX: 99 * LAYOUT_K,
+  minZ: 11.4 * LAYOUT_K, maxZ: 135.6 * LAYOUT_K,
+};
+const POND_LOCAL = {
+  x: -57 * LAYOUT_K, z: 99 * LAYOUT_K,
+  rx: 22.5 * LAYOUT_K, rz: 15 * LAYOUT_K,
+};
 const POND_WATER_Y = 1.16;
+// 商人・船着き場・ポータル（サーバーと同一配置。座標だけスケールし、
+// 話しかけられる距離などの判定距離は不変更）
+const MERCHANT_LOCAL = { x: -33 * LAYOUT_K, z: 63.0 * LAYOUT_K, talkDist: 3.6 };
+const DOCK_LOCAL = { x: 40.5 * LAYOUT_K, z: 4.5 * LAYOUT_K }; // 船着き場（桟橋東端）
+const BOAT_LOCAL = { x: 40.5 * LAYOUT_K, z: -7.5 * LAYOUT_K }; // 船を出す位置（海上、桟橋東端の沖）
+const DISEMBARK_LOCAL = { x: 40.5 * LAYOUT_K, z: 7.5 * LAYOUT_K };
+const merchantPos = (isl) => ({ x: isl.ox + MERCHANT_LOCAL.x, z: isl.oz + MERCHANT_LOCAL.z });
+// ポータル: よりみち島広場の東側と各ポータル島（ルミ版はポータル自体なし）
+const PORTAL_LOCAL = { x: 48 * LAYOUT_K, z: 42 * LAYOUT_K };
+const portalPos = (isl) => ({ x: isl.ox + PORTAL_LOCAL.x, z: isl.oz + PORTAL_LOCAL.z });
+const dockPos = (isl) => ({ x: isl.ox + DOCK_LOCAL.x, z: isl.oz + DOCK_LOCAL.z });
+const boatPos = (isl) => ({ x: isl.ox + BOAT_LOCAL.x, z: isl.oz + BOAT_LOCAL.z });
 const MAX_SLOPE = 0.5;
 let WALK_RECTS = [];
 // 地形の高さ（GROUND_Yからのオフセット。サーバーと同一ロジック）
@@ -2092,7 +2106,10 @@ function islandFeatureHeight(islandId, lx, lz) {
   const pondMaskT = Math.max(0, Math.min(1, (pe - 1.7) / 1.1));
   const pondMask = pondMaskT * pondMaskT * (3 - 2 * pondMaskT);
   let h = 0;
-  for (const [type, fx, fz, fhRaw, rx, rz] of list) {
+  for (const [type, fxRaw, fzRaw, fhRaw, rxRaw, rzRaw] of list) {
+    // 表はコイン版座標のまま持ち、中心と半径だけスケールする（高さ不変）
+    const fx = fxRaw * LAYOUT_K, fz = fzRaw * LAYOUT_K;
+    const rx = rxRaw * LAYOUT_K, rz = rzRaw * LAYOUT_K;
     const fh = fhRaw > 0 ? fhRaw * 1.4 : fhRaw * 1.2; // 高低差を大きく
     const e = Math.sqrt(((lx - fx) / rx) ** 2 + ((lz - fz) / rz) ** 2);
     if (type === 'mesa') {
@@ -2197,8 +2214,10 @@ function waterAt(x, z) {
   if (pond) return { kind: 'pond', island: pond.island, y: POND_WATER_Y };
   for (const isl of ISLANDS) {
     const lx = x - isl.ox, lz = z - isl.oz;
-    if (lx >= -51.6 && lx <= 51.6 && lz >= -4.2 && lz <= 16.2) return null;
-    if (lx >= -100.5 && lx <= 100.5 && lz >= 10.5 && lz <= 136.5) return null;
+    if (lx >= -51.6 * LAYOUT_K && lx <= 51.6 * LAYOUT_K
+        && lz >= -4.2 * LAYOUT_K && lz <= 16.2 * LAYOUT_K) return null;
+    if (lx >= -100.5 * LAYOUT_K && lx <= 100.5 * LAYOUT_K
+        && lz >= 10.5 * LAYOUT_K && lz <= 136.5 * LAYOUT_K) return null;
   }
   if (x < SEA_BOUNDS.minX || x > SEA_BOUNDS.maxX
       || z < SEA_BOUNDS.minZ || z > SEA_BOUNDS.maxZ) {
@@ -2288,7 +2307,15 @@ function islandBuildings(islandId) {
   if (!ISLAND_VILLAGE_STYLE[islandId]) return [];
   const cacheKey = 'b:' + islandId;
   if (villageLayoutCache[cacheKey]) return villageLayoutCache[cacheKey];
-  const tpl = [
+  // ルミ版は小さい島に合わせて5棟を手配置する（ずらしなし。
+  // 店はため池に被らないよう商人の南東、倉庫は東側、家2棟と物置）
+  const tpl = LUMI_MODE ? [
+    ['shop', -4, 29, 12, 8.5, 5.4, 0],
+    ['warehouse', 12, 28, 11.5, 8.5, 4.8, 0],
+    ['house', -23, 17, 9.5, 7.5, 4.6, 0.3],
+    ['house', 22, 12, 9, 7.5, 4.4, -0.3],
+    ['shed', 18, 37, 8.5, 6.5, 3.9, 0.15],
+  ] : [
     ['shop', -33, 77, 14, 9.5, 5.4, 0],
     ['warehouse', 34, 77, 11.5, 8.5, 4.8, 0],
     ['house', -18, 29, 9.5, 7.5, 4.6, 0.12],
@@ -2299,9 +2326,9 @@ function islandBuildings(islandId) {
     ['shed', 16, 112, 8.5, 6.5, 3.9, 0.2],
   ];
   const result = tpl.map(([kind, x, z, w, d, h, ry], i) => {
-    const jx = i < 2 ? 0 : (villageHash01(`${islandId}:bx:${i}`) - 0.5) * 5;
-    const jz = i < 2 ? 0 : (villageHash01(`${islandId}:bz:${i}`) - 0.5) * 5;
-    const jr = i < 2 ? 0 : (villageHash01(`${islandId}:br:${i}`) - 0.5) * 0.35;
+    const jx = (LUMI_MODE || i < 2) ? 0 : (villageHash01(`${islandId}:bx:${i}`) - 0.5) * 5;
+    const jz = (LUMI_MODE || i < 2) ? 0 : (villageHash01(`${islandId}:bz:${i}`) - 0.5) * 5;
+    const jr = (LUMI_MODE || i < 2) ? 0 : (villageHash01(`${islandId}:br:${i}`) - 0.5) * 0.35;
     return { kind, x: x + jx, z: z + jz, w, d, h, ry: ry + jr };
   });
   villageLayoutCache[cacheKey] = result;
@@ -2342,17 +2369,27 @@ function islandLadders(islandId) {
   const options = [];
   for (const [type, fx, fz, fh, rx, rz] of (ISLAND_TERRAIN_FEATURES[islandId] || [])) {
     if (fh <= 0 || type === 'dip') continue;
-    // 4つの面を試し、崖らしい高低差があり、動線や建物に被らない面を選ぶ
+    // 4つの面を試し、崖らしい高低差があり、動線や建物に被らない面を選ぶ。
+    // 座標全体（オフセット含む）をLAYOUT_K倍する（サーバーと同一）
     for (const [dx, dz, r] of [[1, 0, rx], [-1, 0, rx], [0, 1, rz], [0, -1, rz]]) {
-      const bottom = { x: fx + dx * (r + 1.6), z: fz + dz * (r + 1.6) };
-      const top = { x: fx + dx * Math.max(3, r - 3.6), z: fz + dz * Math.max(3, r - 3.6) };
-      if (Math.abs(bottom.x) > 94 || bottom.z < 16 || bottom.z > 132) continue;
-      if (Math.abs(top.x) > 94 || top.z < 16 || top.z > 132) continue;
-      const pe = ((bottom.x - POND_LOCAL.x) / (POND_LOCAL.rx + 4)) ** 2
-        + ((bottom.z - POND_LOCAL.z) / (POND_LOCAL.rz + 4)) ** 2;
+      const bottom = {
+        x: (fx + dx * (r + 1.6)) * LAYOUT_K, z: (fz + dz * (r + 1.6)) * LAYOUT_K,
+      };
+      const top = {
+        x: (fx + dx * Math.max(3, r - 3.6)) * LAYOUT_K,
+        z: (fz + dz * Math.max(3, r - 3.6)) * LAYOUT_K,
+      };
+      if (Math.abs(bottom.x) > 94 * LAYOUT_K || bottom.z < 16 * LAYOUT_K
+        || bottom.z > 132 * LAYOUT_K) continue;
+      if (Math.abs(top.x) > 94 * LAYOUT_K || top.z < 16 * LAYOUT_K
+        || top.z > 132 * LAYOUT_K) continue;
+      const pe = ((bottom.x - POND_LOCAL.x) / (POND_LOCAL.rx + 4 * LAYOUT_K)) ** 2
+        + ((bottom.z - POND_LOCAL.z) / (POND_LOCAL.rz + 4 * LAYOUT_K)) ** 2;
       if (pe < 1) continue;
-      if (Math.hypot(bottom.x + 33, bottom.z - 63) < 11) continue; // 商人
-      if (Math.hypot(bottom.x - 48, bottom.z - 42) < 10) continue; // ポータル
+      if (Math.hypot(bottom.x - MERCHANT_LOCAL.x, bottom.z - MERCHANT_LOCAL.z)
+        < 11 * LAYOUT_K) continue; // 商人
+      if (Math.hypot(bottom.x - PORTAL_LOCAL.x, bottom.z - PORTAL_LOCAL.z)
+        < 10 * LAYOUT_K) continue; // ポータル
       if (buildings.some((b) => Math.hypot(bottom.x - b.x, bottom.z - b.z)
         < Math.max(b.w, b.d) / 2 + 3.5
         || Math.hypot(top.x - b.x, top.z - b.z) < Math.max(b.w, b.d) / 2 + 3.5)) continue;
@@ -2377,14 +2414,19 @@ function islandPropSpots(islandId) {
   if (!ISLAND_VILLAGE_STYLE[islandId]) return { lanterns: [], crates: [], barrels: [] };
   const cacheKey = 'p:' + islandId;
   if (villageLayoutCache[cacheKey]) return villageLayoutCache[cacheKey];
-  const lanterns = [
+  const lanternTpl = [
     [-7, 24], [7, 40], [-7, 56], [7, 66], [-20, 48], [-46, 54],
     [14, 54], [34, 48], [-40, 84], [30, 18], [50, 18], [-14, 70],
     [22, 70], [-58, 44], [58, 52], [0, 96],
-  ].map(([x, z], i) => [
-    x + (villageHash01(`${islandId}:lx:${i}`) - 0.5) * 2,
-    z + (villageHash01(`${islandId}:lz:${i}`) - 0.5) * 2,
-  ]);
+  ];
+  // ルミ版は8個。4番(-20,48)は縮小するとNPCみなと(-6,16)と重なるため
+  // 除き、代わりに9番(30,18)を使う（添字は元の表のまま。サーバーと同一）
+  const lanterns = lanternTpl
+    .map(([x, z], i) => [
+      x * LAYOUT_K + (villageHash01(`${islandId}:lx:${i}`) - 0.5) * 2,
+      z * LAYOUT_K + (villageHash01(`${islandId}:lz:${i}`) - 0.5) * 2,
+    ])
+    .filter((_, i) => !LUMI_MODE || [0, 1, 2, 3, 5, 6, 7, 9].includes(i));
   const crates = [];
   const barrels = [];
   islandBuildings(islandId).forEach((b, i) => {
@@ -2410,21 +2452,36 @@ function islandRockSpots(islandId) {
   };
   const buildings = islandBuildings(islandId);
   const spots = [];
-  for (let i = 0; i < 500 && spots.length < 30; i++) {
-    const x = -94 + villageHash01(`${islandId}:rkx:${i}`) * 188;
-    const z = 17 + villageHash01(`${islandId}:rkz:${i}`) * 116;
+  // ルミ版は12個。境界と除外中心はLAYOUT_K倍、動線距離のしきい値は約半分
+  const exclK = LUMI_MODE ? 0.5 : 1;
+  const rockGoal = LUMI_MODE ? 12 : 30;
+  for (let i = 0; i < (LUMI_MODE ? 2000 : 500) && spots.length < rockGoal; i++) {
+    const x = -94 * LAYOUT_K + villageHash01(`${islandId}:rkx:${i}`) * 188 * LAYOUT_K;
+    const z = 17 * LAYOUT_K + villageHash01(`${islandId}:rkz:${i}`) * 116 * LAYOUT_K;
     const pe = ((x - POND_LOCAL.x) / (POND_LOCAL.rx + 5)) ** 2
       + ((z - POND_LOCAL.z) / (POND_LOCAL.rz + 5)) ** 2;
     if (pe < 1) continue;
-    if (Math.hypot(x + 33, z - 63) < 12) continue;
-    if (Math.hypot(x - 48, z - 42) < 10) continue;
-    if (Math.hypot(x, z - 42) < 13) continue;
-    if (segDist(x, z, 40.5, 12, -33, 63) < 6) continue;
-    if (segDist(x, z, -33, 63, -34, 88) < 6) continue;
-    if (segDist(x, z, -33, 63, 48, 42) < 6) continue;
-    if (segDist(x, z, 0, 20, 0, 66) < 5.5) continue;
+    if (Math.hypot(x - MERCHANT_LOCAL.x, z - MERCHANT_LOCAL.z) < 12 * exclK) continue;
+    if (Math.hypot(x - PORTAL_LOCAL.x, z - PORTAL_LOCAL.z) < 10 * exclK) continue;
+    if (Math.hypot(x, z - 42 * LAYOUT_K) < 13 * exclK) continue;
+    if (segDist(x, z, 40.5 * LAYOUT_K, 12 * LAYOUT_K,
+      MERCHANT_LOCAL.x, MERCHANT_LOCAL.z) < 6 * exclK) continue;
+    if (segDist(x, z, MERCHANT_LOCAL.x, MERCHANT_LOCAL.z,
+      -34 * LAYOUT_K, 88 * LAYOUT_K) < 6 * exclK) continue;
+    if (segDist(x, z, MERCHANT_LOCAL.x, MERCHANT_LOCAL.z,
+      PORTAL_LOCAL.x, PORTAL_LOCAL.z) < 6 * exclK) continue;
+    if (segDist(x, z, 0, 20 * LAYOUT_K, 0, 66 * LAYOUT_K) < 5.5 * exclK) continue;
     if (buildings.some((b) => Math.hypot(x - b.x, z - b.z) < Math.max(b.w, b.d) / 2 + 4.5)) continue;
-    if (spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 9)) continue;
+    if (LUMI_MODE) {
+      // 岩は大きさ不変のため、海岸の砂地帯に置くと一周が塞がる。
+      // はしご両端・NPC・スポーンにも重ねない
+      if (Math.abs(x) > 29 || z > 41.5 || z < 7) continue;
+      if (Math.hypot(x - 8, z - 12) < 3 || Math.hypot(x + 6, z - 16) < 3) continue;
+      if (Math.hypot(x, z - 8.5) < 3) continue;
+      if (islandLadders(islandId).some((lad) => [lad.bottom, lad.top]
+        .some((pt) => Math.hypot(x - pt.x, z - pt.z) < 4))) continue;
+    }
+    if (spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < (LUMI_MODE ? 5 : 9))) continue;
     const s = 0.9 + villageHash01(`${islandId}:rks:${i}`) * 1.9;
     spots.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10, Math.round(s * 100) / 100]);
   }
@@ -2461,26 +2518,44 @@ function scatterTreeSpots(islandId) {
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
     return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
   };
+  // ルミ版は14本。境界と除外中心はLAYOUT_K倍、距離しきい値は約半分
+  const exclK = LUMI_MODE ? 0.5 : 1;
   const clear = (x, z) => {
-    if (Math.abs(x) > 90 || z < 20 || z > 128) return false;
+    if (Math.abs(x) > 90 * LAYOUT_K || z < 20 * LAYOUT_K
+      || z > 128 * LAYOUT_K) return false;
     const pe = ((x - POND_LOCAL.x) / (POND_LOCAL.rx + 7)) ** 2
       + ((z - POND_LOCAL.z) / (POND_LOCAL.rz + 7)) ** 2;
     if (pe < 1) return false;
-    if (Math.hypot(x + 33, z - 63) < 13) return false; // 商人
-    if (Math.hypot(x - 48, z - 42) < 11) return false; // ポータル
-    if (Math.hypot(x, z - 42) < 15) return false; // NPC・広場
-    if (segDist(x, z, 40.5, 12, -33, 63) < 7) return false; // 船着き場→商人
-    if (segDist(x, z, -33, 63, -34, 88) < 7) return false; // 商人→ため池
-    if (segDist(x, z, -33, 63, 48, 42) < 7) return false; // 商人→ポータル
-    if (segDist(x, z, 0, 20, 0, 66) < 6) return false; // 中央の道
+    if (Math.hypot(x - MERCHANT_LOCAL.x, z - MERCHANT_LOCAL.z)
+      < 13 * exclK) return false; // 商人
+    if (Math.hypot(x - PORTAL_LOCAL.x, z - PORTAL_LOCAL.z)
+      < 11 * exclK) return false; // ポータル
+    if (Math.hypot(x, z - 42 * LAYOUT_K) < 15 * exclK) return false; // NPC・広場
+    if (segDist(x, z, 40.5 * LAYOUT_K, 12 * LAYOUT_K,
+      MERCHANT_LOCAL.x, MERCHANT_LOCAL.z) < 7 * exclK) return false; // 船着き場→商人
+    if (segDist(x, z, MERCHANT_LOCAL.x, MERCHANT_LOCAL.z,
+      -34 * LAYOUT_K, 88 * LAYOUT_K) < 7 * exclK) return false; // 商人→ため池
+    if (segDist(x, z, MERCHANT_LOCAL.x, MERCHANT_LOCAL.z,
+      PORTAL_LOCAL.x, PORTAL_LOCAL.z) < 7 * exclK) return false; // 商人→ポータル
+    if (segDist(x, z, 0, 20 * LAYOUT_K, 0, 66 * LAYOUT_K)
+      < 6 * exclK) return false; // 中央の道
+    if (LUMI_MODE) {
+      // NPC(8,12)/(-6,16)とはしご両端に重ねない
+      if (Math.hypot(x - 8, z - 12) < 2.5
+        || Math.hypot(x + 6, z - 16) < 2.5) return false;
+      if (islandLadders(islandId).some((lad) => [lad.bottom, lad.top]
+        .some((pt) => Math.hypot(x - pt.x, z - pt.z) < 2.5))) return false;
+    }
     return true;
   };
   const spots = [];
-  for (let i = 0; i < 900 && spots.length < 36; i++) {
-    const x = -90 + rnd() * 180;
-    const z = 20 + rnd() * 108;
+  const treeGoal = LUMI_MODE ? 14 : 36;
+  for (let i = 0; i < 900 && spots.length < treeGoal; i++) {
+    const x = -90 * LAYOUT_K + rnd() * 180 * LAYOUT_K;
+    const z = 20 * LAYOUT_K + rnd() * 108 * LAYOUT_K;
     if (!clear(x, z)) continue;
-    if (spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 6.5)) continue;
+    if (spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z)
+      < (LUMI_MODE ? 4.5 : 6.5))) continue;
     if (islandBuildings(islandId).some((b) => Math.hypot(x - b.x, z - b.z) < Math.max(b.w, b.d) / 2 + 4)) continue;
     const e = 1.2;
     const gx = (terrainHeightLocal(x + e, z, islandId)
@@ -2493,6 +2568,8 @@ function scatterTreeSpots(islandId) {
   villageLayoutCache[cacheKey] = spots;
   return spots;
 }
+// 表はコイン版座標で持ち、位置だけスケールする（半径は不変）。
+// 屋台（r=2.3）はルミ版では商人と重なるため障害物から外す。
 const OBSTACLES_LOCAL = [
   { x: -36, z: 13.65, r: 0.35 }, { x: 36, z: 13.65, r: 0.35 }, // 桟橋ランプ
   { x: -22.5, z: 11.7, r: 0.55 }, { x: 20.4, z: 12, r: 0.55 }, { x: 40.5, z: 11.4, r: 0.55 }, // 樽
@@ -2510,7 +2587,8 @@ const OBSTACLES_LOCAL = [
   { x: -72, z: 30, r: 0.6 }, { x: 72, z: 31.5, r: 0.6 }, { x: 81, z: 60, r: 0.6 },
   { x: -82.5, z: 72, r: 0.6 }, { x: 63, z: 99, r: 0.6 }, { x: 18, z: 105, r: 0.6 },
   { x: -24, z: 114, r: 0.6 }, { x: 81, z: 114, r: 0.8 }, // 外側の木・岩
-];
+].map((o) => ({ x: o.x * LAYOUT_K, z: o.z * LAYOUT_K, r: o.r }))
+  .filter((o) => !LUMI_MODE || o.r !== 2.3);
 const PLAYER_RADIUS = 0.38;
 // 船が乗り上げられない陸地（サーバーと同一。見た目＋船体半径の余白）
 const BOAT_RADIUS = 1.2;
@@ -2519,7 +2597,9 @@ const SEA_OBSTACLES = [
   { x: -60, z: -260, r: 11 }, // 無人島（サーバーと同一）
   { x: 155, z: -145, r: 4.5 }, // 灯台の岩場
 ];
-const SEA_BOUNDS = { minX: -900, maxX: 900, minZ: -1050, maxZ: 750 };
+const SEA_BOUNDS = LUMI_MODE
+  ? { minX: -170, maxX: 170, minZ: -170, maxZ: 200 }
+  : { minX: -900, maxX: 900, minZ: -1050, maxZ: 750 };
 const BOAT_MAX_PASSENGERS = 3;
 const BOAT_BOARD_DIST = 12;
 const BOAT_DOCK_DIST = 10; // 下船できる島の海岸までの距離（サーバーと同一）
@@ -2535,11 +2615,11 @@ function rebuildWalkData() {
   OBSTACLES = [];
   LAND_RECTS = [];
   for (const isl of ISLANDS) {
-    WALK_RECTS.push({ island: isl.id, pier: true, minX: isl.ox - 46.5, maxX: isl.ox + 46.5, minZ: isl.oz - 0.6, maxZ: isl.oz + 15 });
+    WALK_RECTS.push({ island: isl.id, pier: true, minX: isl.ox - 46.5 * LAYOUT_K, maxX: isl.ox + 46.5 * LAYOUT_K, minZ: isl.oz - 0.6 * LAYOUT_K, maxZ: isl.oz + 15 * LAYOUT_K });
     WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox + WALK_LOCAL.minX, maxX: isl.ox + WALK_LOCAL.maxX, minZ: isl.oz + WALK_LOCAL.minZ, maxZ: isl.oz + WALK_LOCAL.maxZ });
     for (const o of OBSTACLES_LOCAL) OBSTACLES.push({ x: isl.ox + o.x, z: isl.oz + o.z, r: o.r });
     for (const [, px, pz, pr] of (ISLAND_FEATURE_PROPS[isl.id] || [])) {
-      if (pr > 0) OBSTACLES.push({ x: isl.ox + px, z: isl.oz + pz, r: pr });
+      if (pr > 0) OBSTACLES.push({ x: isl.ox + px * LAYOUT_K, z: isl.oz + pz * LAYOUT_K, r: pr });
     }
     for (const [tx, tz] of scatterTreeSpots(isl.id)) {
       OBSTACLES.push({ x: isl.ox + tx, z: isl.oz + tz, r: 0.55 });
@@ -2547,8 +2627,8 @@ function rebuildWalkData() {
     for (const o of villageObstacleCircles(isl.id)) {
       OBSTACLES.push({ x: isl.ox + o.x, z: isl.oz + o.z, r: o.r });
     }
-    LAND_RECTS.push({ island: isl.id, minX: isl.ox - 51.6 - BOAT_RADIUS, maxX: isl.ox + 51.6 + BOAT_RADIUS, minZ: isl.oz - 4.2 - BOAT_RADIUS, maxZ: isl.oz + 16.2 + BOAT_RADIUS });
-    LAND_RECTS.push({ island: isl.id, minX: isl.ox - 100.5 - BOAT_RADIUS, maxX: isl.ox + 100.5 + BOAT_RADIUS, minZ: isl.oz + 10.5 - BOAT_RADIUS, maxZ: isl.oz + 136.5 + BOAT_RADIUS });
+    LAND_RECTS.push({ island: isl.id, minX: isl.ox - 51.6 * LAYOUT_K - BOAT_RADIUS, maxX: isl.ox + 51.6 * LAYOUT_K + BOAT_RADIUS, minZ: isl.oz - 4.2 * LAYOUT_K - BOAT_RADIUS, maxZ: isl.oz + 16.2 * LAYOUT_K + BOAT_RADIUS });
+    LAND_RECTS.push({ island: isl.id, minX: isl.ox - 100.5 * LAYOUT_K - BOAT_RADIUS, maxX: isl.ox + 100.5 * LAYOUT_K + BOAT_RADIUS, minZ: isl.oz + 10.5 * LAYOUT_K - BOAT_RADIUS, maxZ: isl.oz + 136.5 * LAYOUT_K + BOAT_RADIUS });
   }
   // 水中ゾーン（島一覧には無いが歩行範囲だけ共有する。サーバーと同一。
   // ルミ版は無効）
@@ -2595,7 +2675,7 @@ function currentIsland() {
   // 海上（船の上）は一番近い島を返す
   let best = ISLANDS[0], bestD = Infinity;
   for (const isl of ISLANDS) {
-    const d = Math.hypot(myPos.x - isl.ox, myPos.z - (isl.oz + 33));
+    const d = Math.hypot(myPos.x - isl.ox, myPos.z - (isl.oz + 33 * LAYOUT_K));
     if (d < bestD) { bestD = d; best = isl; }
   }
   return best;
@@ -3929,12 +4009,15 @@ function updateIslandLod(now, force = false) {
   // 島中心からの距離。detailは隣の島と重ならない範囲、coreは霧（far=460）で
   // ほぼ見えなくなる手前で切る。以前はcoreが520まで出ていて、霧の向こうの
   // 島3〜4つ分の地形・建物・木まで毎フレーム描いていた。
-  const detailShow = 215 * scale, detailHide = 250 * scale;
-  const coreShow = QUALITY_TIERS[qualityTier].coreDist, coreHide = coreShow + 45;
+  // ルミ版は1島だけなので、詳細は島の全域＋沖少しまで、芯は霧の手前で切る
+  const detailShow = (LUMI_MODE ? 150 : 215) * scale;
+  const detailHide = (LUMI_MODE ? 180 : 250) * scale;
+  const coreShow = LUMI_MODE ? 270 : QUALITY_TIERS[qualityTier].coreDist;
+  const coreHide = coreShow + 45;
   for (const isl of ISLANDS) {
     const entry = islandGroups.get(isl.id);
     if (!entry || !entry.core) continue;
-    const dist = Math.hypot(isl.ox - camFocus.x, isl.oz + 66 - camFocus.z);
+    const dist = Math.hypot(isl.ox - camFocus.x, isl.oz + 66 * LAYOUT_K - camFocus.z);
     if (!entry.lodInit) {
       entry.detail.visible = dist < detailShow;
       entry.core.visible = dist < coreShow;
@@ -3993,7 +4076,7 @@ async function initThree() {
   });
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fdcf2);
-  scene.fog = new THREE.Fog(0x9fdcf2, 90, 460); // 島拡大・島間展開に合わせて遠くまで見えるように
+  scene.fog = new THREE.Fog(0x9fdcf2, LUMI_MODE ? 70 : 90, LUMI_MODE ? 320 : 460); // ルミ版は小さい海に合わせて近め
   camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1600);
   clock = new THREE.Clock();
 
@@ -4034,12 +4117,13 @@ async function initThree() {
     }));
     scene.add(starPoints);
   }
-  camFocus = new THREE.Vector3(0, 2.2, 25.5);
+  camFocus = new THREE.Vector3(0, 2.2, LUMI_MODE ? 8.5 : 25.5);
 
   buildSea();
   threeReady = true;
   for (const isl of ISLANDS) buildIslandGroup(isl);
-  buildIslandAndLighthouse(); buildClouds();
+  if (!LUMI_MODE) buildIslandAndLighthouse(); // ルミ版は船がなく遠景の無人島・灯台は出さない
+  buildClouds();
   if (!LUMI_MODE) {
     buildWhirlpool(); buildDeepZone();
     buildAbyssVortex(); buildAbyssZone();
@@ -4179,9 +4263,9 @@ function updateShadowSpots(t, deepHere, abyssHere) {
     const near = (deepHere || abyssHere) ? [] : ISLANDS
       .map((isl) => ({
         isl,
-        dist: Math.hypot(isl.ox - camFocus.x, isl.oz + 66 - camFocus.z),
+        dist: Math.hypot(isl.ox - camFocus.x, isl.oz + 66 * LAYOUT_K - camFocus.z),
       }))
-      .filter((x) => x.dist < 330)
+      .filter((x) => x.dist < (LUMI_MODE ? 240 : 330))
       .sort((a, b) => a.dist - b.dist)
       .slice(0, maxGroups);
     shadowGroups.forEach((group, i) => {
@@ -4208,10 +4292,11 @@ function buildPier(isl, tiers) {
   const wood = sharedLambert(th.pierWood);
   const woodDark = sharedLambert(th.pierDark);
   const deck = new THREE.Group();
-  // デッキの板（x -51..51 / z -3.6..15.6、上面y=1.09。島拡大で3倍）。
-  // 板約99枚・杭50本はInstancedMeshにまとめて描画コールを減らす。
+  // デッキの板（コイン版 x -51..51 / z -3.6..15.6、上面y=1.09）。
+  // 配置とデッキの広がりだけスケールし、板の幅・間隔は不変
+  // （ルミ版は板約33枚）。InstancedMeshにまとめて描画コールを減らす。
   const plankXs = { wood: [], dark: [] };
-  for (let x = -49.5; x <= 49.5; x += 1.02) {
+  for (let x = -49.5 * LAYOUT_K; x <= 49.5 * LAYOUT_K; x += 1.02) {
     plankXs[Math.random() < 0.5 ? 'wood' : 'dark'].push(x);
   }
   const m4 = new THREE.Matrix4();
@@ -4219,19 +4304,19 @@ function buildPier(isl, tiers) {
     const xs = plankXs[key];
     if (!xs.length) continue;
     const inst = new THREE.InstancedMesh(
-      shareGeo(new THREE.BoxGeometry(0.94, 0.18, 19.2)), mat, xs.length);
+      shareGeo(new THREE.BoxGeometry(0.94, 0.18, 19.2 * LAYOUT_K)), mat, xs.length);
     xs.forEach((x, i) => {
-      m4.makeTranslation(x, 1.0, 6.0);
+      m4.makeTranslation(x, 1.0, 6.0 * LAYOUT_K);
       inst.setMatrixAt(i, m4);
     });
     inst.receiveShadow = true; // 板の影は落とさない（シャドウ描画の削減）
-    setInstancedBounds(inst, xs.map((x) => [x, 1.0, 6.0]), 10);
+    setInstancedBounds(inst, xs.map((x) => [x, 1.0, 6.0 * LAYOUT_K]), 10);
     deck.add(inst);
   }
   {
     const piles = [];
-    for (let x = -48; x <= 48; x += 4) {
-      for (const z of [-1.8, 13.8]) piles.push([x, z]);
+    for (let x = -48 * LAYOUT_K; x <= 48 * LAYOUT_K; x += 4) {
+      for (const z of [-1.8 * LAYOUT_K, 13.8 * LAYOUT_K]) piles.push([x, z]);
     }
     const inst = new THREE.InstancedMesh(
       shareGeo(new THREE.CylinderGeometry(0.17, 0.19, 2.6, 8)),
@@ -4245,20 +4330,21 @@ function buildPier(isl, tiers) {
   }
   // 桟橋の両端も柵なし（どこからでも上陸できる）
   // ランプ（障害物と位置を合わせる）
-  for (const x of [-36, 36]) {
+  for (const x of [-36 * LAYOUT_K, 36 * LAYOUT_K]) {
     const pole = new THREE.Mesh(
       shareGeo(new THREE.CylinderGeometry(0.06, 0.06, 3.2, 8)), woodDark);
-    pole.position.set(x, 2.6, 13.65);
+    pole.position.set(x, 2.6, 13.65 * LAYOUT_K);
     deck.add(pole);
     const lamp = new THREE.Mesh(
       shareGeo(new THREE.SphereGeometry(0.22, 12, 10)),
       sharedBasic(th.lamp)
     );
-    lamp.position.set(x, 4.25, 13.65);
+    lamp.position.set(x, 4.25, 13.65 * LAYOUT_K);
     deck.add(lamp);
   }
   // 樽（障害物と位置を合わせる）
-  for (const [x, z] of [[-22.5, 11.7], [20.4, 12.0], [40.5, 11.4]]) {
+  for (const [x, z] of [[-22.5, 11.7], [20.4, 12.0], [40.5, 11.4]]
+    .map(([bx, bz]) => [bx * LAYOUT_K, bz * LAYOUT_K])) {
     const barrel = new THREE.Mesh(
       shareGeo(new THREE.CylinderGeometry(0.42, 0.38, 0.85, 12)), wood);
     barrel.position.set(x, 1.52, z);
@@ -4271,7 +4357,8 @@ function buildPier(isl, tiers) {
     deck.add(hoop);
   }
   // 船着き場（桟橋東端）: 柱・ロープ・看板・浮き
-  for (const [x, z] of [[44.4, 0.6], [46.8, -4.8], [46.8, 7.8]]) {
+  for (const [x, z] of [[44.4, 0.6], [46.8, -4.8], [46.8, 7.8]]
+    .map(([bx, bz]) => [bx * LAYOUT_K, bz * LAYOUT_K])) {
     const post = new THREE.Mesh(
       shareGeo(new THREE.CylinderGeometry(0.14, 0.16, 2.8, 8)), woodDark);
     post.position.set(x, 0.9, z);
@@ -4279,7 +4366,7 @@ function buildPier(isl, tiers) {
     deck.add(post);
   }
   const dockSign = textSprite('⛵ 船着き場', { size: 52, color: '#ffffff', bg: 'rgba(10,14,20,0.6)', worldH: 0.55 });
-  dockSign.position.set(42.6, 2.9, 0.6);
+  dockSign.position.set(42.6 * LAYOUT_K, 2.9, 0.6 * LAYOUT_K);
   deck.add(dockSign);
   const buoy = new THREE.Mesh(shareGeo(new THREE.SphereGeometry(0.32, 12, 10)),
     sharedLambert(0xe0503c));
@@ -4289,8 +4376,8 @@ function buildPier(isl, tiers) {
   tiers.detail.add(deck);
   // 遠景（詳細を隠したとき）用の桟橋の芯: 板1枚だけ残して形を保つ
   const slab = new THREE.Mesh(
-    shareGeo(new THREE.BoxGeometry(103.5, 0.55, 19.8)), woodDark);
-  slab.position.set(isl.ox, 0.82, isl.oz + 6.0);
+    shareGeo(new THREE.BoxGeometry(103.5 * LAYOUT_K, 0.55, 19.8 * LAYOUT_K)), woodDark);
+  slab.position.set(isl.ox, 0.82, isl.oz + 6.0 * LAYOUT_K);
   slab.receiveShadow = true;
   tiers.core.add(slab);
 }
@@ -4330,18 +4417,20 @@ function buildPlaza(isl, tiers) {
   // 下へ広がる岩の層を重ねて崖の厚みを出す（海面下まで伸ばす）。
   const matDouble = (c) => sharedLambert(c); // 土台は閉じた箱なので裏面は描かない
   // 土台は地面なので影は落とさない（受けるだけ）
-  add(new THREE.Mesh(shareGeo(new THREE.BoxGeometry(201, 1.05, 126)), matDouble(th.sand)), 0, 0.5, 24.5, coreG).castShadow = false;
-  add(new THREE.Mesh(shareGeo(new THREE.BoxGeometry(205.8, 1.3, 130.8)), matDouble(th.rock)), 0, -0.4, 24.5, coreG).castShadow = false;
-  add(new THREE.Mesh(shareGeo(new THREE.BoxGeometry(211.2, 1.8, 136.2)),
+  add(new THREE.Mesh(shareGeo(new THREE.BoxGeometry(201 * LAYOUT_K, 1.05, 126 * LAYOUT_K)), matDouble(th.sand)), 0, 0.5, 24.5, coreG).castShadow = false;
+  add(new THREE.Mesh(shareGeo(new THREE.BoxGeometry(205.8 * LAYOUT_K, 1.3, 130.8 * LAYOUT_K)), matDouble(th.rock)), 0, -0.4, 24.5, coreG).castShadow = false;
+  add(new THREE.Mesh(shareGeo(new THREE.BoxGeometry(211.2 * LAYOUT_K, 1.8, 136.2 * LAYOUT_K)),
     matDouble(new THREE.Color(th.rock).multiplyScalar(0.62))),
     0, -1.7, 24.5, coreG).castShadow = false;
   {
-    const baseGeo = new THREE.PlaneGeometry(180, 111, 100, 62); // テラスの段差が出る分割（三角形数を抑える）
+    // 地形は PLAZA_LOCAL の広がり。ルミ版は分割を減らして三角形数を抑える
+    const baseGeo = new THREE.PlaneGeometry(180 * LAYOUT_K, 111 * LAYOUT_K,
+      LUMI_MODE ? 64 : 100, LUMI_MODE ? 40 : 62);
     baseGeo.rotateX(-Math.PI / 2);
     const basePos = baseGeo.attributes.position;
     for (let i = 0; i < basePos.count; i++) {
       const lx = basePos.getX(i);
-      const lz = basePos.getZ(i) + 70.5;
+      const lz = basePos.getZ(i) + 70.5 * LAYOUT_K;
       basePos.setY(i, GROUND_Y - 0.02 + terrainHeightLocal(lx, lz, isl.id));
       basePos.setZ(i, lz);
     }
@@ -4364,9 +4453,9 @@ function buildPlaza(isl, tiers) {
       const e = ((lx - POND_LOCAL.x) / POND_LOCAL.rx) ** 2
         + ((lz - POND_LOCAL.z) / POND_LOCAL.rz) ** 2;
       tmp.copy(h > 2.6 ? cGrassDry : cGrass); // 高い草地は少し乾いた色
-      if (Math.abs(lx) < 6.6 && lz < 78) tmp.copy(cPath);
-      else if (Math.abs(lz - 39.6) < 4.5 && Math.abs(lx) < 57) tmp.copy(cPath);
-      if (Math.abs(lx) > 87 || lz > 123) tmp.copy(cSand); // 縁は砂地
+      if (Math.abs(lx) < 6.6 * LAYOUT_K && lz < 78 * LAYOUT_K) tmp.copy(cPath);
+      else if (Math.abs(lz - 39.6 * LAYOUT_K) < 4.5 * LAYOUT_K && Math.abs(lx) < 57 * LAYOUT_K) tmp.copy(cPath);
+      if (Math.abs(lx) > 87 * LAYOUT_K || lz > 123 * LAYOUT_K) tmp.copy(cSand); // 縁は砂地
       if (e < 1.6) tmp.copy(cSand); // 池の岸は砂地
       if (e < 1.05) tmp.copy(cPondBed); // 池底は湿った濃色（水面の下）
       // 崖面（急斜面）は岩肌、台地の上など平らな高所は草のまま
@@ -4399,19 +4488,19 @@ function buildPlaza(isl, tiers) {
     // 内側に収まるので、船の当たり判定の範囲へはみ出さない。見た目のみで
     // 歩行判定・高さ関数には影響しない。
     const edgePts = [];
-    for (let i = 0; i <= 72; i++) edgePts.push([-90 + 180 * i / 72, 15]); // 北（桟橋側）
-    for (let j = 1; j <= 44; j++) edgePts.push([90, 15 + 111 * j / 44]); // 東
-    for (let i = 1; i <= 72; i++) edgePts.push([90 - 180 * i / 72, 126]); // 南
-    for (let j = 1; j < 44; j++) edgePts.push([-90, 126 - 111 * j / 44]); // 西
+    for (let i = 0; i <= 72; i++) edgePts.push([(-90 + 180 * i / 72) * LAYOUT_K, 15 * LAYOUT_K]); // 北（桟橋側）
+    for (let j = 1; j <= 44; j++) edgePts.push([90 * LAYOUT_K, (15 + 111 * j / 44) * LAYOUT_K]); // 東
+    for (let i = 1; i <= 72; i++) edgePts.push([(90 - 180 * i / 72) * LAYOUT_K, 126 * LAYOUT_K]); // 南
+    for (let j = 1; j < 44; j++) edgePts.push([-90 * LAYOUT_K, (126 - 111 * j / 44) * LAYOUT_K]); // 西
     // 上端（地形の縁）から下端（土台の下）までの輪。yは滑らかに落として
     // 丘の斜面がそのまま海岸の崖へつながる形にする。
     const skirtRings = [0, 0.38, 0.72, 1];
     const skirtPt = (lx, lz, t) => {
       const topY = GROUND_Y - 0.02 + terrainHeightLocal(lx, lz, isl.id);
       const bx = lx * (103.8 / 90);
-      const bz = lz >= 70.5
-        ? 70.5 + (lz - 70.5) * (69.3 / 55.5) // 南端 z126 → 139.8
-        : 70.5 + (lz - 70.5) * (60.3 / 55.5); // 北端 z15 → 10.2（桟橋・船へ出さない）
+      const bz = lz >= 70.5 * LAYOUT_K
+        ? 70.5 * LAYOUT_K + (lz - 70.5 * LAYOUT_K) * (69.3 / 55.5) // 南端 → 土台の下
+        : 70.5 * LAYOUT_K + (lz - 70.5 * LAYOUT_K) * (60.3 / 55.5); // 北端（桟橋・船へ出さない）
       const s = t * t * (3 - 2 * t);
       return [lx + (bx - lx) * t, topY + (-2.8 - topY) * s, lz + (bz - lz) * t];
     };
@@ -4476,8 +4565,9 @@ function buildPlaza(isl, tiers) {
     rim.position.set(POND_LOCAL.x, POND_WATER_Y + 0.015, POND_LOCAL.z);
     rim.renderOrder = 3;
     coreG.add(rim);
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * Math.PI * 2 + 0.2;
+    const pondRimCount = LUMI_MODE ? 14 : 22;
+    for (let i = 0; i < pondRimCount; i++) {
+      const a = (i / pondRimCount) * Math.PI * 2 + 0.2;
       const x = POND_LOCAL.x + Math.cos(a) * POND_LOCAL.rx * 1.08;
       const z = POND_LOCAL.z + Math.sin(a) * POND_LOCAL.rz * 1.12;
       if (i % 2 === 0) {
@@ -4579,7 +4669,7 @@ function buildPlaza(isl, tiers) {
   }
   // 外側の木・岩（丘の上など。障害物と位置を合わせ、地形の高さに沿わせる）
   for (const [x, z] of [[-24, 10], [24, 10.5], [27, 20], [-27.5, 24], [21, 33], [6, 35], [-8, 38],
-    [-18, 30], [18, 26], [-12, 36], [12, 40], [0, 32], [-27, 34], [27, 8]]) {
+    ...(LUMI_MODE ? [] : [[-18, 30], [18, 26], [-12, 36], [12, 40], [0, 32], [-27, 34], [27, 8]])]) {
     // 島が広くなった分、外側の木を増やして密度の低下を抑える（総数は約1.6倍）
     const y = GROUND_Y + terrainHeightLocal(x * ISLAND_SCALE, z * ISLAND_SCALE, isl.id);
     add(new THREE.Mesh(shareGeo(new THREE.CylinderGeometry(0.3, 0.46, 3.4, 8)), trunkMat), x, y + 1.65, z, coreG);
@@ -4631,7 +4721,7 @@ function buildPlaza(isl, tiers) {
     g.add(lamp);
   }
   // 屋台（釣り具・たい焼き）
-  const stall = (x, z, roofColor, label) => {
+  const stall = (x, z, roofColor, label, scale = 1) => {
     const s = new THREE.Group();
     const wall = new THREE.Mesh(shareGeo(new THREE.BoxGeometry(4.2, 2.3, 2.6)), mat(0xf3e3c2));
     wall.position.y = 1.15; wall.castShadow = true; wall.receiveShadow = true;
@@ -4650,10 +4740,18 @@ function buildPlaza(isl, tiers) {
     sign.position.set(0, 2.55, -1.45);
     s.add(sign);
     s.position.set(x * ISLAND_SCALE, GROUND_Y, z * ISLAND_SCALE);
+    s.scale.setScalar(scale);
     coreG.add(s);
   };
-  stall(-11, 22.2, th.stallRoofs[0], th.stallLabels[0]);
-  stall(11, 22.2, th.stallRoofs[1], th.stallLabels[1]);
+  if (LUMI_MODE) {
+    // 商人の屋台は商人の後ろ南側、店の西壁との間に、東の屋台は倉庫の前に
+    // 小さく収める。商人・NPC・スポーンの動線は塞がない（障害物なし）
+    stall(-12.4, 24.6, th.stallRoofs[0], th.stallLabels[0], 0.85);
+    stall(12, 24.4, th.stallRoofs[1], th.stallLabels[1], 0.8);
+  } else {
+    stall(-11, 22.2, th.stallRoofs[0], th.stallLabels[0]);
+    stall(11, 22.2, th.stallRoofs[1], th.stallLabels[1]);
+  }
   // 案内板
   add(new THREE.Mesh(shareGeo(new THREE.CylinderGeometry(0.07, 0.07, 1.7, 8)), woodDark), 2.8, 1.95, 5.9);
   const board = add(new THREE.Mesh(shareGeo(new THREE.BoxGeometry(1.5, 0.55, 0.08)), mat(th.pierWood)), 2.8, 2.6, 5.9);
@@ -4667,7 +4765,7 @@ function buildPlaza(isl, tiers) {
   {
     const byColor = new Map();
     const stems = [];
-    for (let i = 0; i < 110; i++) {
+    for (let i = 0; i < (LUMI_MODE ? 44 : 110); i++) {
       // 群生する感じに、数か所の中心の周りに寄せて置く（決定的配置）
       const cx = -24 + hash01(`${isl.id}:fcx:${i % 9}`) * 48;
       const cz = 8 + hash01(`${isl.id}:fcz:${i % 9}`) * 30;
@@ -4730,10 +4828,10 @@ function buildPlaza(isl, tiers) {
   coreG.add(islandSign);
   // 星屑島は木や岩がほんのり光る
   if (th.glow) {
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < (LUMI_MODE ? 12 : 26); i++) {
       const orb = new THREE.Mesh(new THREE.SphereGeometry(0.09 + Math.random() * 0.07, 8, 6),
         sharedBasic(i % 2 ? 0x9fe8ff : 0xb197fc));
-      orb.position.set(-87 + Math.random() * 174, 1.5 + Math.random() * 3.4, 18 + Math.random() * 105);
+      orb.position.set((-87 + Math.random() * 174) * LAYOUT_K, 1.5 + Math.random() * 3.4, (18 + Math.random() * 105) * LAYOUT_K);
       g.add(orb);
     }
   }
@@ -4873,7 +4971,8 @@ function buildIslandDecor(isl, tiers) {
     const th = isl.theme;
     const rockM = M(th.rock);
     const gyNew = (x, z) => GROUND_Y + terrainHeightLocal(x, z, isl.id);
-    for (const [kind, px, pz, , ph] of (ISLAND_FEATURE_PROPS[isl.id] || [])) {
+    for (const [kind, pxRaw, pzRaw, , ph] of (ISLAND_FEATURE_PROPS[isl.id] || [])) {
+      const px = pxRaw * LAYOUT_K, pz = pzRaw * LAYOUT_K;
       const y = gyNew(px, pz);
       const ox = px / ISLAND_SCALE, oz = pz / ISLAND_SCALE;
       if (kind === 'spire') {
@@ -4932,22 +5031,22 @@ function buildIslandDecor(isl, tiers) {
       return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
     };
     const scatterClear = (x, z) => {
-      if (Math.abs(x) > 94 || z < 17 || z > 132) return false;
+      if (Math.abs(x) > 94 * LAYOUT_K || z < 17 * LAYOUT_K || z > 132 * LAYOUT_K) return false;
       const pe = ((x - POND_LOCAL.x) / (POND_LOCAL.rx + 3)) ** 2
         + ((z - POND_LOCAL.z) / (POND_LOCAL.rz + 3)) ** 2;
       if (pe < 1) return false;
-      if (Math.hypot(x + 33, z - 63) < 9) return false;
-      if (Math.hypot(x - 48, z - 42) < 8) return false;
-      if (segDist(x, z, 40.5, 12, -33, 63) < 4.5) return false;
-      if (segDist(x, z, -33, 63, 48, 42) < 4.5) return false;
-      if (segDist(x, z, 0, 20, 0, 66) < 4) return false;
+      if (Math.hypot(x + 33 * LAYOUT_K, z - 63 * LAYOUT_K) < 9) return false;
+      if (Math.hypot(x - 48 * LAYOUT_K, z - 42 * LAYOUT_K) < 8) return false;
+      if (segDist(x, z, 40.5 * LAYOUT_K, 12 * LAYOUT_K, -33 * LAYOUT_K, 63 * LAYOUT_K) < 4.5) return false;
+      if (segDist(x, z, -33 * LAYOUT_K, 63 * LAYOUT_K, 48 * LAYOUT_K, 42 * LAYOUT_K) < 4.5) return false;
+      if (segDist(x, z, 0, 20 * LAYOUT_K, 0, 66 * LAYOUT_K) < 4) return false;
       return true;
     };
     const scatterInst = (geo, material, count, yOff, sMin, sMax, seedKey) => {
       const spots = [];
       for (let i = 0; i < count * 4 && spots.length < count; i++) {
-        const x = -94 + hash01(`${isl.id}:${seedKey}x:${i}`) * 188;
-        const z = 17 + hash01(`${isl.id}:${seedKey}z:${i}`) * 115;
+        const x = (-94 + hash01(`${isl.id}:${seedKey}x:${i}`) * 188) * LAYOUT_K;
+        const z = (17 + hash01(`${isl.id}:${seedKey}z:${i}`) * 115) * LAYOUT_K;
         if (!scatterClear(x, z)) continue;
         spots.push([x, z, i]);
       }
@@ -4969,18 +5068,20 @@ function buildIslandDecor(isl, tiers) {
       detailG.add(inst);
     };
     scatterInst(new THREE.DodecahedronGeometry(0.55, 0),
-      M(th.rock), 46, 0.18, 0.6, 1.7, 'srock');
+      M(th.rock), LUMI_MODE ? 16 : 46, 0.18, 0.6, 1.7, 'srock');
     scatterInst(new THREE.SphereGeometry(0.62, 9, 7),
-      M(th.leaves[1] || th.leaves[0], th.leafEmissive), 52, 0.34, 0.7, 1.6, 'sbush');
+      M(th.leaves[1] || th.leaves[0], th.leafEmissive), LUMI_MODE ? 18 : 52, 0.34, 0.7, 1.6, 'sbush');
     scatterInst(new THREE.ConeGeometry(0.34, 0.85, 6),
-      M(th.grass), 90, 0.36, 0.7, 1.5, 'stuft');
+      M(th.grass), LUMI_MODE ? 32 : 90, 0.36, 0.7, 1.5, 'stuft');
   }
   switch (isl.id) {
     case 'home': { // 木造の家々と花畑
       house(24, 30, 0xf3e3c2, 0xb3543f, -0.5);
-      house(-25, 12, 0xf7ecd4, 0x2f7d6b, 0.6);
-      house(26, 15, 0xf3e3c2, 0x55a8d8, -0.9);
-      for (const [x, z] of edgeSpots(10)) { // 丸い茂み
+      if (!LUMI_MODE) {
+        house(-25, 12, 0xf7ecd4, 0x2f7d6b, 0.6);
+        house(26, 15, 0xf3e3c2, 0x55a8d8, -0.9);
+      }
+      for (const [x, z] of edgeSpots(LUMI_MODE ? 5 : 10)) { // 丸い茂み
         add(new THREE.SphereGeometry(0.55 + rnd() * 0.4, 10, 8),
           M([0x4e9e57, 0x5da85f, 0x74c476][Math.floor(rnd() * 3)]), x, gy(x, z) + 0.45, z);
       }
@@ -5559,13 +5660,13 @@ function buildVillage(isl, tiers) {
     inst(new THREE.DodecahedronGeometry(1, 0), M(0xffffff), rocks, coreG, true);
     // 海岸の大きなシルエット（岩・氷の尖塔）。歩行範囲の外側の海際
     const spires = [];
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < (LUMI_MODE ? 9 : 18); i++) {
       const side = i % 3;
       const t = villageHash01(`${isl.id}:sp:${i}`);
       let x, z;
-      if (side === 0) { x = -104 - t * 8; z = 8 + villageHash01(`${isl.id}:spz:${i}`) * 132; }
-      else if (side === 1) { x = 104 + t * 8; z = 8 + villageHash01(`${isl.id}:spz:${i}`) * 132; }
-      else { x = -96 + villageHash01(`${isl.id}:spx:${i}`) * 192; z = 142 + t * 8; }
+      if (side === 0) { x = (-104 - t * 8) * LAYOUT_K; z = (8 + villageHash01(`${isl.id}:spz:${i}`) * 132) * LAYOUT_K; }
+      else if (side === 1) { x = (104 + t * 8) * LAYOUT_K; z = (8 + villageHash01(`${isl.id}:spz:${i}`) * 132) * LAYOUT_K; }
+      else { x = (-96 + villageHash01(`${isl.id}:spx:${i}`) * 192) * LAYOUT_K; z = (142 + t * 8) * LAYOUT_K; }
       const h = 6 + villageHash01(`${isl.id}:sph:${i}`) * 11;
       spires.push({
         x, y: h / 2 - 2.2, z, ry: t * 3, rz: (t - 0.5) * 0.22,
@@ -5588,8 +5689,8 @@ function buildVillage(isl, tiers) {
     inst(new THREE.CylinderGeometry(0.09, 0.12, 3.0, 7), M(0xffffff), poles, detailG);
     inst(new THREE.SphereGeometry(1, 10, 8), sharedBasic(0xffffff), glows, detailG);
     // 点光源は1島2個まで（detail表示時だけ有効＝近くの島だけ）
-    for (const [lx, lz] of [[-20, 52], [14, 50]]) {
-      const light = new THREE.PointLight(style.lamp, 14, 34, 1.8);
+    for (const [lx, lz] of [[-20 * LAYOUT_K, 52 * LAYOUT_K], [14 * LAYOUT_K, 50 * LAYOUT_K]]) {
+      const light = new THREE.PointLight(style.lamp, 14, LUMI_MODE ? 22 : 34, 1.8);
       light.position.set(lx, gy(lx, lz) + 3.4, lz);
       light.visible = qualityTier < 2;
       islandPointLights.push(light);
@@ -5621,10 +5722,10 @@ function buildVillage(isl, tiers) {
         });
       }
     };
-    fenceLine(-8.5, 22, -8.5, 62);
-    fenceLine(8.5, 22, 8.5, 62);
-    fenceLine(-12, 44, -26, 56);
-    fenceLine(16, 46, 38, 40);
+    fenceLine(-8.5 * LAYOUT_K, 22 * LAYOUT_K, -8.5 * LAYOUT_K, 62 * LAYOUT_K);
+    fenceLine(8.5 * LAYOUT_K, 22 * LAYOUT_K, 8.5 * LAYOUT_K, 62 * LAYOUT_K);
+    fenceLine(-12 * LAYOUT_K, 44 * LAYOUT_K, -26 * LAYOUT_K, 56 * LAYOUT_K);
+    fenceLine(16 * LAYOUT_K, 46 * LAYOUT_K, 38 * LAYOUT_K, 40 * LAYOUT_K);
     inst(new THREE.BoxGeometry(1, 1, 1), M(0xffffff), posts, detailG);
     inst(new THREE.BoxGeometry(1, 1, 1), M(0xffffff), rails, detailG);
     // 電飾（ランタン柱の間に垂らす小さな明かり）
@@ -5641,7 +5742,7 @@ function buildVillage(isl, tiers) {
         const t = i / 10;
         const x = a[0] + (b[0] - a[0]) * t;
         const z = a[1] + (b[1] - a[1]) * t;
-        const y = ay + (by - ay) * t - Math.sin(t * Math.PI) * 1.1;
+        const y = ay + (by - ay) * t - Math.sin(t * Math.PI) * (LUMI_MODE ? 0.55 : 1.1);
         if (i > 0 && i < 10) {
           bulbs.push({ x, y: y - 0.22, z, s: 0.15, color: bulbCols[(ai + i) % bulbCols.length] });
         }
@@ -5761,7 +5862,7 @@ function buildIslandGroup(isl) {
   let lockSprite = null;
   if (isl.unlock) {
     lockSprite = textSprite('🔒', { size: 72, worldH: 2.6 });
-    lockSprite.position.set(isl.ox, GROUND_Y + 14, isl.oz + 66);
+    lockSprite.position.set(isl.ox, GROUND_Y + 14, isl.oz + 66 * LAYOUT_K);
     lockSprite.visible = isIslandLockedConfirmed(isl);
     root.add(lockSprite);
   }
@@ -7219,7 +7320,7 @@ let myState = 'idle'; // idle | waiting | bite | reeling
 let myBoat = null; // 自分が操縦中の船 {boatId, x, z, rotY, speed, passengers:[id]}
 let myRiding = null; // 同乗中 {driverId, boatId}
 const onBoat = () => !!(myBoat || myRiding);
-let myPos = { x: 0, z: 25.5 };
+let myPos = { x: 0, z: LUMI_MODE ? 8.5 : 25.5 };
 let myRotY = 0, myTargetRotY = 0;
 let myMoving = false, myRunning = false;
 let myHolding = null; // 手に持っているもの {fish}（バッグの魚への参照）または {stone:true}
@@ -8956,7 +9057,7 @@ function mapBounds() {
     minX = Math.min(minX, pt.x); maxX = Math.max(maxX, pt.x);
     minZ = Math.min(minZ, pt.z); maxZ = Math.max(maxZ, pt.z);
   }
-  const padX = 150, padZ = 150;
+  const padX = LUMI_MODE ? 60 : 150, padZ = LUMI_MODE ? 60 : 150;
   return {
     minX: minX - padX, maxX: maxX + padX,
     minZ: minZ - padZ, maxZ: maxZ + padZ,
@@ -12069,7 +12170,7 @@ function updateDayNight(deepHere, abyssHere) {
     daySunOffset = { x: 18, y: 30, z: 14 };
     return;
   }
-  scene.fog.near = 65; scene.fog.far = 210;
+  scene.fog.near = LUMI_MODE ? 70 : 65; scene.fog.far = LUMI_MODE ? 320 : 210;
   // キーフレーム間を補間
   let i = 0;
   while (i < DAY_KEYS.length - 2 && phase > DAY_KEYS[i + 1][0]) i++;
@@ -12324,13 +12425,18 @@ function animateFrame() {
     dx /= dl; dz /= dl;
     if (flying) {
       // 管理者Fly：歩行範囲・障害物を無視して飛べる（サーバーでも上限検証）
-      const speed = (wantRun ? 30 : 18) * Math.max(0.35, inputMag);
-      myPos = {
+      const speed = (LUMI_MODE
+        ? (wantRun ? 16 : 10)
+        : (wantRun ? 30 : 18)) * Math.max(0.35, inputMag);
+      myPos = LUMI_MODE ? {
+        x: Math.max(SEA_BOUNDS.minX, Math.min(SEA_BOUNDS.maxX, myPos.x + dx * speed * dt)),
+        z: Math.max(SEA_BOUNDS.minZ, Math.min(SEA_BOUNDS.maxZ, myPos.z + dz * speed * dt)),
+      } : {
         x: Math.max(-1300, Math.min(1300, myPos.x + dx * speed * dt)),
         z: Math.max(-1050, Math.min(2050, myPos.z + dz * speed * dt)),
       };
     } else {
-      const speed = (wantRun ? 9.0 : 4.2) * Math.max(0.35, inputMag); // 島拡大に合わせ走りだけ少し速く
+      const speed = (wantRun ? (LUMI_MODE ? 7.2 : 9.0) : 4.2) * Math.max(0.35, inputMag); // ルミ版は小さい島に合わせ走りを落とす
       const desired = {
         x: myPos.x + dx * speed * dt,
         z: myPos.z + dz * speed * dt,
@@ -12753,7 +12859,7 @@ function animateFrame() {
   // 遠い島のものは更新を省く（霧で見えない距離）
   const animDist = 260 * QUALITY_TIERS[qualityTier].lodScale + 80;
   for (const a of islandAnim) {
-    if (camFocus && Math.hypot(a.ox - camFocus.x, a.oz + 66 - camFocus.z) > animDist) continue;
+    if (camFocus && Math.hypot(a.ox - camFocus.x, a.oz + 66 * LAYOUT_K - camFocus.z) > animDist) continue;
     if (a.kind === 'portal') {
       a.obj.rotation.z -= dt * 0.9;
       if (a.disc) a.disc.material.opacity = 0.38 + Math.sin(t * 2.4 + a.phase) * 0.12;
