@@ -3208,6 +3208,13 @@ async function fetchWithTimeout(url, options, timeoutMs) {
 function coinsNow() {
   return (account.user && wallet) ? wallet.balance : save.coins;
 }
+function coinsText() {
+  // Huge balances arrive capped with E-notation display text.
+  if (account.user && wallet && wallet.balanceText) {
+    return wallet.balanceText.replace(/コイン$/, '');
+  }
+  return coinsNow().toLocaleString();
+}
 function bagNow() {
   return (account.user && wallet) ? wallet.bag : save.bag;
 }
@@ -8868,7 +8875,7 @@ function updateChips() {
   $('lvchip').firstChild.textContent = `レベル ${save.level}`;
   $('xpfill').style.width = Math.min(100, save.xp / xpNeed(save.level) * 100) + '%';
   $('xptext').textContent = `${save.xp}/${xpNeed(save.level)} あと${Math.max(0, xpNeed(save.level) - save.xp)}`;
-  $('coinchip').textContent = `🪙 ${coinsNow().toLocaleString()}`;
+  $('coinchip').textContent = `🪙 ${coinsText()}`;
   $('bagbtn').textContent = `🎒 ${bagNow().length}/${BAG_MAX}`;
   // ホットバーと目標トラッカー
    $('hotrodname').textContent = (ROD_SHORT[save.rodId] || rodById(save.rodId).name)
@@ -10820,7 +10827,7 @@ function mkEl(tag, cls, text) {
 function renderStats(el) {
   el.innerHTML = '';
   el.append(
-    mkEl('span', 'stat', `🪙 ${coinsNow().toLocaleString()} コイン`),
+    mkEl('span', 'stat', `🪙 ${coinsText()} コイン`),
     mkEl('span', 'stat', `⭐ Lv${save.level}`),
     mkEl('span', 'stat', `🎒 バッグ ${bagNow().length}/${BAG_MAX}`),
   );

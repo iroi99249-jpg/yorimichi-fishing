@@ -3995,6 +3995,7 @@ const memoryStore = {
       }
       if (u.name) w.name = u.name;
       w.confirmed_balance = u.balance;
+      w.balance_text = u.balanceText || null;
       w.last_sync_at = now;
       w.updated_at = now;
     }
@@ -4016,6 +4017,10 @@ function ensureWalletTables(cfg) {
            confirmed_balance INTEGER, migrated_at INTEGER,
            last_sync_at INTEGER, updated_at INTEGER
          )`, []);
+      try {
+        await tursoExec(cfg,
+          'ALTER TABLE fishing_wallets ADD COLUMN balance_text TEXT', []);
+      } catch (_) { /* column already exists */ }
       await tursoExec(cfg,
         `CREATE TABLE IF NOT EXISTS fishing_ledger (
            tx_id TEXT PRIMARY KEY, discord_id TEXT, delta INTEGER,
@@ -4045,11 +4050,12 @@ function tursoStore(cfg) {
         [user.id, user.name, Date.now()]);
       const out = await exec(
         `SELECT discord_id, name, confirmed_balance, migrated_at,
-                last_sync_at, updated_at
+                last_sync_at, updated_at, balance_text
          FROM fishing_wallets WHERE discord_id = ?`, [user.id]);
       const r = out.rows[0];
       return {
         discord_id: r[0], name: r[1], confirmed_balance: r[2],
+        balance_text: r[6] || null,
         migrated_at: r[3], last_sync_at: r[4], updated_at: r[5],
       };
     },
@@ -4163,14 +4169,17 @@ function tursoStore(cfg) {
       for (const u of users) {
         await exec(
           `INSERT INTO fishing_wallets
-             (discord_id, name, confirmed_balance, last_sync_at, updated_at)
-           VALUES (?, ?, ?, ?, ?)
+             (discord_id, name, confirmed_balance, last_sync_at,
+              updated_at, balance_text)
+           VALUES (?, ?, ?, ?, ?, ?)
            ON CONFLICT(discord_id) DO UPDATE SET
              name = COALESCE(excluded.name, fishing_wallets.name),
              confirmed_balance = excluded.confirmed_balance,
+             balance_text = excluded.balance_text,
              last_sync_at = excluded.last_sync_at,
              updated_at = excluded.updated_at`,
-          [u.id, u.name || null, u.balance, now, now]);
+          [u.id, u.name || null, u.balance, now, now,
+           u.balanceText || null]);
       }
       for (const txId of ackTxIds) {
         await exec(
@@ -4226,6 +4235,7 @@ async function walletView(store, user) {
   return {
     ok: true,
     balance: (confirmed || 0) + pendingDelta,
+    balanceText: w.balance_text || null,
     confirmedBalance: confirmed,
     pendingDelta,
     bag: bag.map(publicBagFish),
@@ -7270,6 +7280,7 @@ const server = http.createServer(async (req, res) => {
                 id: String(u.id),
                 name: sanitizeText(u.name, 32) || null,
                 balance: Math.max(0, Math.floor(Number(u.balance))),
+                balanceText: sanitizeText(u.balanceText, 40) || null,
               }));
             const ackTxIds = (Array.isArray(body.ackTxIds) ? body.ackTxIds : [])
               .slice(0, 1000)
