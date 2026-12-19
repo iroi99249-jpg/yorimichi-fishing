@@ -57,14 +57,18 @@ const econ = await new Promise((resolve, reject) => {
       mode: s.FISHING_MODE, islands: s.ISLANDS.length,
       seaEV: s.poolExpectedValue(home.fish),
       pondEV: s.poolExpectedValue(home.pondFish),
-      secretMax: s.lumiFishPrice(35, 1, 30),
+      secretMax: s.lumiFishPrice(90, 1, 30),
       commonMin: s.lumiFishPrice(1, 0, 1),
-      appraiseFee: [s.appraiseFee(1), s.appraiseFee(35)],
+      appraiseFee: [s.appraiseFee(2), s.appraiseFee(90)],
       dexAll: s.rewardDefs(st).find((r) => r.id === 'dex:all').coins,
       dexHome: s.rewardDefs(st).find((r) => r.id === 'dex:home').coins,
       orders: s.dailyOrders().map((o) => o.value),
       table: s.tableName('fishing_wallets'),
       stoneRate: s.STONE_RATE,
+      epicMid: s.lumiFishPrice(9, 0.5, 1),
+      seaCasts: [[0, 0, Math.PI], [32, 24, Math.PI / 2],
+        [0, 44, 0], [-32, 24, -Math.PI / 2]]
+        .map(([x, z, r]) => (s.findCastTarget(x, z, r, 60) || {}).kind),
       savedOutside: s.validateSavedPosition(
         { island: 'yunagi', x: 325, z: 30, rotY: 0 }),
     }));
@@ -75,21 +79,27 @@ check('ルミ版で島1つ・テーブル接頭辞・石レート0',
   econ.mode === 'lumi' && econ.islands === 1
   && econ.table === 'lumi_fishing_wallets' && econ.stoneRate === 0,
   JSON.stringify(econ));
-check('魚価格期待値が想定範囲（海1.2〜1.6・池1.3〜1.8ルミ/匹）',
-  econ.seaEV > 1.2 && econ.seaEV < 1.6
-  && econ.pondEV > 1.3 && econ.pondEV < 1.8,
+check('魚価格期待値が想定範囲（海3.4〜4.2・池4.0〜5.0ルミ/匹）',
+  econ.seaEV > 3.4 && econ.seaEV < 4.2
+  && econ.pondEV > 4.0 && econ.pondEV < 5.0,
   `sea=${econ.seaEV} pond=${econ.pondEV}`);
-check('コモン最低1ルミ・シークレット二重変異でも経済が壊れない',
-  econ.commonMin === 1 && econ.secretMax > 35 && econ.secretMax <= 400,
+check('エピック中サイズ9ルミ・シークレット二重変異でも経済が壊れない',
+  econ.commonMin === 1 && econ.epicMid === 9
+  && econ.secretMax > 90 && econ.secretMax <= 1100,
   JSON.stringify(econ));
 check('鑑定料・図鑑報酬がルミ規模',
-  econ.appraiseFee[0] === 1 && econ.appraiseFee[1] === 2
-  && econ.dexAll === 150 && econ.dexHome >= 5 && econ.dexHome <= 15,
+  econ.appraiseFee[0] === 1 && econ.appraiseFee[1] === 5
+  && econ.dexAll === 400 && econ.dexHome >= 10 && econ.dexHome <= 30,
   JSON.stringify(econ));
 check('注文対象がルミ価格帯・島外保存位置はhomeへ寄る',
-  econ.orders.length === 3 && econ.orders.every((v) => v <= 8)
+  econ.orders.length === 3 && econ.orders.every((v) => v <= 24)
   && econ.savedOutside && econ.savedOutside.island === 'home',
   JSON.stringify(econ));
+
+check('海岸4方向で海へキャストできる（向きが逆でも全方向探索）',
+  econ.seaCasts.length === 4
+  && econ.seaCasts.every((k) => k === 'sea'),
+  JSON.stringify(econ.seaCasts));
 
 // ---- 島縮小（約3倍配置の1/3）の回帰テスト ----
 const layout = await new Promise((resolve, reject) => {
@@ -267,16 +277,16 @@ try {
     world.catalog.boats.length === 0
     && world.catalog.rods.map((r) => r.id).join(',')
       === 'wood,bamboo,carbon,yunagi,sky,coral'
-    && world.catalog.rods.find((r) => r.id === 'coral').price === 1400
+    && world.catalog.rods.find((r) => r.id === 'coral').price === 2800
     && world.catalog.baits.length === 5
-    && world.catalog.baits.find((b) => b.id === 'worm').price === 2
+    && world.catalog.baits.find((b) => b.id === 'worm').price === 4
     && home.shop.boats.length === 0,
     JSON.stringify(world.catalog.rods.map((r) => [r.id, r.price])));
   check('魚は海17種＋ため池6種・ルミ価格',
     home.fish.length === 17 && home.pondFish.length === 6
-    && home.fish.find((f) => f.name === 'アジ').value === 1
-    && home.fish.find((f) => f.name === '伝説のクマ魚').value === 35
-    && home.pondFish.find((f) => f.name === '錦鯉').value === 10,
+    && home.fish.find((f) => f.name === 'アジ').value === 2
+    && home.fish.find((f) => f.name === '伝説のクマ魚').value === 90
+    && home.pondFish.find((f) => f.name === '錦鯉').value === 32,
     JSON.stringify(home.fish.map((f) => [f.name, f.value])));
   check('NPCセリフに深海・船の案内がない',
     Array.isArray(world.npcs) && world.npcs.length === 2
@@ -421,21 +431,21 @@ try {
   check('同期残高がルミ額で表示される',
     wallet0.data.balance === 5000, JSON.stringify(wallet0.data));
 
-  // 購入: 餌20個パック2ルミ・竿1400ルミ・船は買えない
+  // 購入: 餌20個パック4ルミ・竿2800ルミ・船は買えない
   const buyBait = await wFetch('/api/wallet/buy', {
     method: 'POST',
     body: JSON.stringify({ kind: 'bait', itemId: 'worm', packs: 1, txId: 'lumi:buy-bait' }),
   });
-  check('餌20個パックが2ルミで買える',
-    buyBait.status === 200 && buyBait.data.spent === 2
-    && buyBait.data.balance === 4998,
+  check('餌20個パックが4ルミで買える',
+    buyBait.status === 200 && buyBait.data.spent === 4
+    && buyBait.data.balance === 4996,
     JSON.stringify(buyBait.data));
   const buyRod = await wFetch('/api/wallet/buy', {
     method: 'POST',
     body: JSON.stringify({ kind: 'rod', itemId: 'coral', txId: 'lumi:buy-rod' }),
   });
-  check('珊瑚の竿が1400ルミで買える',
-    buyRod.status === 200 && buyRod.data.spent === 1400,
+  check('珊瑚の竿が2800ルミで買える',
+    buyRod.status === 200 && buyRod.data.spent === 2800,
     JSON.stringify(buyRod.data));
   const buyBoat = await wFetch('/api/wallet/buy', {
     method: 'POST',
@@ -475,7 +485,7 @@ try {
   const reel = await act('reel_result', { success: true });
   check('釣果がルミ価格でバッグに入り石は出ない',
     reel.data.caught === true && reel.data.fish.bagged === true
-    && reel.data.fish.price >= 1 && reel.data.fish.price <= 400
+    && reel.data.fish.price >= 1 && reel.data.fish.price <= 1100
     && reel.data.fish.enchantStone === false,
     JSON.stringify(reel.data.fish));
   const sell = await wFetch('/api/wallet/sell', {
@@ -491,9 +501,9 @@ try {
     headers: syncHeaders,
   })).json();
   check('台帳に購入・売却がルミ額で積まれる',
-    pending.entries.some((e) => e.kind === 'buy' && e.delta === -2
+    pending.entries.some((e) => e.kind === 'buy' && e.delta === -4
       && String(e.detail).includes('×20'))
-    && pending.entries.some((e) => e.kind === 'buy' && e.delta === -1400)
+    && pending.entries.some((e) => e.kind === 'buy' && e.delta === -2800)
     && pending.entries.some((e) => e.kind === 'sell'
       && e.delta === reel.data.fish.price),
     JSON.stringify(pending.entries));
@@ -503,13 +513,13 @@ try {
     method: 'POST', body: JSON.stringify({ giver: '商人まる' }),
   });
   check('クエスト報酬がルミ規模・文言もルミ',
-    quest.status === 200 && quest.data.quest.rewardCoins <= 60
+    quest.status === 200 && quest.data.quest.rewardCoins <= 150
     && !JSON.stringify(quest.data.quest).includes('コイン'),
     JSON.stringify(quest.data.quest));
   const progress = await wFetch('/api/progress');
   check('進捗・注文・報酬がルミ規模',
     progress.status === 200
-    && progress.data.rewards.every((r) => r.coins <= 500)
+    && progress.data.rewards.every((r) => r.coins <= 1000)
     && progress.data.orders.length === 3,
     JSON.stringify(progress.data.rewards && progress.data.rewards.slice(0, 3)));
 

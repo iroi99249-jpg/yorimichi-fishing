@@ -1818,14 +1818,14 @@ let BAITS = [
 const baitById = (id) => BAITS.find((b) => b.id === id) || null;
 if (LUMI_MODE) {
   // フォールバックカタログもルミ版品揃え・価格へ（サーバーが正本）
-  const lumiRodPrice = { bamboo: 80, carbon: 250, yunagi: 450, sky: 800, coral: 1400 };
+  const lumiRodPrice = { bamboo: 150, carbon: 500, yunagi: 900, sky: 1600, coral: 2800 };
   RODS = RODS.filter((r) => LUMI_ROD_IDS.includes(r.id));
   for (const r of RODS) {
     if (lumiRodPrice[r.id] !== undefined) r.price = lumiRodPrice[r.id];
   }
   const lumiBait = {
-    worm: { price: 2 }, shrimp: { price: 2 }, ami: { price: 4 },
-    squid: { price: 6 }, coralshrimp: { price: 8, level: 6 },
+    worm: { price: 4 }, shrimp: { price: 4 }, ami: { price: 8 },
+    squid: { price: 12 }, coralshrimp: { price: 16, level: 6 },
   };
   BAITS = BAITS.filter((b) => LUMI_BAIT_IDS.includes(b.id));
   for (const b of BAITS) {
@@ -2236,7 +2236,13 @@ function findCastTarget(px, pz, rotY, power) {
   for (let d = intended; d >= 2.2; d -= 0.75) dists.push(d);
   dists.push(intended + 0.75);
   let best = null;
-  for (const offDeg of [0, 10, -10, 20, -20, 35, -35, 55, -55, 80, -80]) {
+  // ルミ版は全方向から最寄りの水面を探す（サーバーと同一。向きが海と
+  // 逆でも海岸でキャストできる）。コイン版は前方±80度のみ。
+  const offDegs = LUMI_MODE
+    ? [0, 10, -10, 20, -20, 35, -35, 55, -55, 80, -80,
+      100, -100, 125, -125, 150, -150, 180]
+    : [0, 10, -10, 20, -20, 35, -35, 55, -55, 80, -80];
+  for (const offDeg of offDegs) {
     const a = rotY + offDeg * Math.PI / 180;
     const dx = -Math.sin(a), dz = -Math.cos(a);
     for (const d of dists) {

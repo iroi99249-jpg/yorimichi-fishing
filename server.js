@@ -601,17 +601,17 @@ const MAX_FISH_PER_ISLAND = 40;
 // ルミ版の魚価格（基本価格・整数ルミ）と品揃え。売却額は makeFish の
 // ルミ式（サイズ係数0.85〜1.15×変異の緩和係数）で決まる。
 // 期待値（Luck0・変異込み・厳密計算は lumiFishPriceEV）:
-// 海 約1.43ルミ/匹、ため池 約1.60ルミ/匹。コモン／アンコモンは
-// 売却1ルミが基本で、レア2〜3、エピック4〜5、レジェンダリー8、
-// ミシック15、シークレット35（変異なし・中サイズで約35ルミ）。
-// 時給目安: 40〜50匹/時で序盤 約57〜71ルミ/時、上位装備（Luck80＋
-// サンゴエビ）でも50匹/時で約87−餌代約20＝約67ルミ/時。
+// 海 約3.8ルミ/匹、ため池 約4.5ルミ/匹。コモン2、アンコモン3、
+// レア6〜8、エピック9〜12、レジェンダリー24、ミシック32〜40、
+// シークレット90（変異なし・中サイズで約90ルミ）。
+// 時給目安: 40〜50匹/時で序盤 約150〜225ルミ/時（デイリー100ルミより
+// 稼げるが、新世界経済を一夜で壊さない範囲）。
 const LUMI_FISH_VALUES = {
-  '長靴': 1, 'コハダ': 1, 'イワシ': 1, 'アジ': 1, 'サバ': 1, 'サンマ': 1,
-  'イカ': 1, 'カニ': 1, 'フグ': 2, 'スズキ': 2, 'タイ': 2, 'ヒラメ': 3,
-  'タコ': 4, 'ブリ': 5, 'マグロ': 8, '金の魚': 15, '伝説のクマ魚': 35,
-  'フナ': 1, 'コイ': 1, 'ナマズ': 2, 'ブラックバス': 2, 'ライギョ': 3,
-  '錦鯉': 10,
+  '長靴': 2, 'コハダ': 2, 'イワシ': 2, 'アジ': 2, 'サバ': 3, 'サンマ': 3,
+  'イカ': 3, 'カニ': 3, 'フグ': 6, 'スズキ': 7, 'タイ': 7, 'ヒラメ': 8,
+  'タコ': 10, 'ブリ': 12, 'マグロ': 24, '金の魚': 40, '伝説のクマ魚': 90,
+  'フナ': 2, 'コイ': 3, 'ナマズ': 6, 'ブラックバス': 7, 'ライギョ': 9,
+  '錦鯉': 32,
 };
 const LUMI_ROD_IDS = ['wood', 'bamboo', 'carbon', 'yunagi', 'sky', 'coral'];
 const LUMI_BAIT_IDS = ['worm', 'shrimp', 'ami', 'squid', 'coralshrimp'];
@@ -1554,7 +1554,14 @@ function findCastTarget(px, pz, rotY, power) {
   for (let d = intended; d >= 2.2; d -= 0.75) dists.push(d);
   dists.push(intended + 0.75);
   let best = null;
-  for (const offDeg of [0, 10, -10, 20, -20, 35, -35, 55, -55, 80, -80]) {
+  // ルミ版は島が小さく海岸が近い反面、向きが海と逆だとボタンが有効に
+  // ならず「海で釣れない」と感じるため、全方向から最寄りの水面を探す。
+  // コイン版は従来通り前方±80度だけ（挙動不変）。
+  const offDegs = LUMI_MODE
+    ? [0, 10, -10, 20, -20, 35, -35, 55, -55, 80, -80,
+      100, -100, 125, -125, 150, -150, 180]
+    : [0, 10, -10, 20, -20, 35, -35, 55, -55, 80, -80];
+  for (const offDeg of offDegs) {
     const a = rotY + offDeg * Math.PI / 180;
     const dx = -Math.sin(a), dz = -Math.cos(a);
     for (const d of dists) {
@@ -2235,11 +2242,11 @@ const CATALOGS = { rods: RODS, baits: BAITS, boats: BOATS };
 // 船・管理者限定竿はカタログ自体から外す（購入も装備も不可）。
 const BAIT_PACK_SIZE = LUMI_MODE ? 20 : 5;
 if (LUMI_MODE) {
-  const lumiRodPrice = { bamboo: 80, carbon: 250, yunagi: 450, sky: 800, coral: 1400 };
+  const lumiRodPrice = { bamboo: 150, carbon: 500, yunagi: 900, sky: 1600, coral: 2800 };
   for (const [id, price] of Object.entries(lumiRodPrice)) RODS[id].price = price;
   const lumiBait = {
-    worm: { price: 2 }, shrimp: { price: 2 }, ami: { price: 4 },
-    squid: { price: 6 }, coralshrimp: { price: 8, level: 6 },
+    worm: { price: 4 }, shrimp: { price: 4 }, ami: { price: 8 },
+    squid: { price: 12 }, coralshrimp: { price: 16, level: 6 },
   };
   for (const [id, o] of Object.entries(lumiBait)) {
     BAITS[id].price = o.price;
@@ -2468,7 +2475,7 @@ function makeFish(def, variant, size) {
 
 // 魚の強さ（リール戦の難しさと最低所要時間）。価格とサイズで決まる。
 function fishPower(fish) {
-  const p = Math.min(3, fish.price / (LUMI_MODE ? 12 : 250)) + Math.min(1, fish.size / 120);
+  const p = Math.min(3, fish.price / (LUMI_MODE ? 30 : 250)) + Math.min(1, fish.size / 120);
   return Math.round(p * 100) / 100; // 0〜4程度
 }
 function minReelMs(fish) {
@@ -4682,12 +4689,12 @@ function generateQuest(user, giver, island, level) {
       type, target_tier: 2, need,
       title: `レア以上を${need}匹`,
       desc: questDesc('rarity', need),
-      reward_coins: LUMI_MODE ? Math.round(12 * scale) : Math.round(220 * scale),
+      reward_coins: LUMI_MODE ? Math.round(30 * scale) : Math.round(220 * scale),
       reward_xp: Math.round(45 * scale),
     };
   } else if (type === 'sell') {
     const need = LUMI_MODE
-      ? Math.round((20 + Math.random() * 30) * scale)
+      ? Math.round((50 + Math.random() * 75) * scale)
       : Math.round((300 + Math.random() * 500) * scale / 10) * 10;
     q = {
       type, need,
@@ -4704,7 +4711,7 @@ function generateQuest(user, giver, island, level) {
       type: 'count', need,
       title: `魚を${need}匹釣る`,
       desc: questDesc('count', need),
-      reward_coins: LUMI_MODE ? Math.round(10 * scale) : Math.round(150 * scale),
+      reward_coins: LUMI_MODE ? Math.round(25 * scale) : Math.round(150 * scale),
       reward_xp: Math.round(40 * scale),
     };
   }
@@ -5104,20 +5111,20 @@ function poolExpectedValue(pool) {
   return LUMI_MODE ? sum / tw : sum / tw * 1.4198;
 }
 const ACHIEVEMENTS = LUMI_MODE ? [
-  // ルミ版実績（合計1,685ルミの一回限り。図鑑報酬237ルミと合わせても約1,922ルミ）
-  ...[[10, 5], [50, 15], [100, 30], [300, 80], [1000, 200], [3000, 500]]
+  // ルミ版実績（合計3,370ルミの一回限り）
+  ...[[10, 10], [50, 30], [100, 60], [300, 160], [1000, 400], [3000, 1000]]
     .map(([need, coins]) => ({
       metric: 'totalCatches', need, coins, icon: '🎣', label: `累計${need}匹`,
     })),
-  ...[[1, 5], [10, 20], [50, 60], [200, 200]]
+  ...[[1, 10], [10, 40], [50, 120], [200, 400]]
     .map(([need, coins]) => ({
       metric: 'mutantCatches', need, coins, icon: '✨', label: `変異魚${need}匹`,
     })),
-  ...[[5, 20], [10, 50], [15, 120], [21, 300]]
+  ...[[5, 40], [10, 100], [15, 240], [21, 600]]
     .map(([need, coins]) => ({
       metric: 'mutantSpecies', need, coins, icon: '🌈', label: `変異${need}種`,
     })),
-  ...[[50, 5], [100, 15], [200, 60]]
+  ...[[50, 10], [100, 30], [200, 120]]
     .map(([need, coins]) => ({
       metric: 'maxSizeCm', need, coins, icon: '📏', label: `最大${need}cm`,
     })),
@@ -5164,9 +5171,9 @@ function rewardDefs(st) {
     totalSpecies += names.length;
     const found = names.filter((n) => (st.species || {})[n] > 0).length;
     // 島コンプ報酬はその島の期待値の約5匹分（一回限り）。
-    // ルミ版は期待値約1.6ルミ/匹なので約10ルミ
+    // ルミ版は期待値約3.8ルミ/匹なので約19ルミ
     const coins = LUMI_MODE
-      ? Math.max(5, Math.round(poolExpectedValue(d.seaPool) * 5))
+      ? Math.max(10, Math.round(poolExpectedValue(d.seaPool) * 5))
       : Math.max(100, Math.round(poolExpectedValue(d.seaPool) * 5 / 10) * 10);
     defs.push({
       id: `dex:${d.id}`, kind: 'dex', icon: d.icon,
@@ -5177,7 +5184,7 @@ function rewardDefs(st) {
   }
   const dexFound = Object.keys(st.species || {}).length;
   for (const [need, coins] of (LUMI_MODE
-    ? [[10, 20], [20, 60]]
+    ? [[10, 50], [20, 150]]
     : [[25, 500], [50, 1000], [100, 2500], [150, 5000], [200, 10000]])) {
     if (need >= totalSpecies) continue;
     defs.push({
@@ -5189,7 +5196,7 @@ function rewardDefs(st) {
   defs.push({
     id: 'dex:all', kind: 'dex', icon: '👑',
     label: '全図鑑コンプリート', current: dexFound, need: totalSpecies,
-    coins: LUMI_MODE ? 150 : 30000, xp: LUMI_MODE ? 200 : 500,
+    coins: LUMI_MODE ? 400 : 30000, xp: LUMI_MODE ? 200 : 500,
   });
   for (const a of ACHIEVEMENTS) {
     defs.push({
@@ -5241,9 +5248,9 @@ function dailyOrders(now = Date.now()) {
     eligible.push(f);
   }
   const bands = LUMI_MODE ? [
-    { min: 0, max: 2, label: '手軽な注文' },
-    { min: 2, max: 4, label: 'こだわり注文' },
-    { min: 4, max: 1201, label: '高級注文' },
+    { min: 0, max: 4, label: '手軽な注文' },
+    { min: 4, max: 9, label: 'こだわり注文' },
+    { min: 9, max: 1201, label: '高級注文' },
   ] : [
     { min: 0, max: 100, label: '手軽な注文' },
     { min: 100, max: 400, label: 'こだわり注文' },
@@ -5267,7 +5274,7 @@ function dailyOrders(now = Date.now()) {
 }
 function orderReward(price, value) {
   const p = Math.max(0, Math.floor(Number(price)) || 0);
-  const cap = Math.round((Number(value) || 0) * 2.2) + (LUMI_MODE ? 3 : 200);
+  const cap = Math.round((Number(value) || 0) * 2.2) + (LUMI_MODE ? 8 : 200);
   return Math.max(p, Math.min(Math.round(p * 1.35), cap));
 }
 // 進捗ビュー（純粋組み立て。ランキングは別途付ける）
