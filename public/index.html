@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <script>
+window.__FISHING_MODE__ = '__FISHING_MODE_VALUE__';
 // iOS Safariのページ拡大を最速で止める（本体JSの読み込み前から有効にする）
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) {
   document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
@@ -14,6 +15,12 @@ document.addEventListener('touchmove', (e) => {
 document.addEventListener('dblclick', (e) => e.preventDefault());
 </script>
 <title>よりみち釣り桟橋</title>
+<style>
+  /* ルミ版では船・ポータル・深海・祭壇・オート等のUIを出さない */
+  body.lumi #boatbtn, body.lumi #deepbtn, body.lumi #portalbtn,
+  body.lumi #altarbtn, body.lumi #autobtn, body.lumi #compassgiant,
+  body.lumi [data-tab="boats"], body.lumi .lumi-hide { display: none !important; }
+</style>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -1170,8 +1177,8 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 
 <div class="overlay" id="joinoverlay">
   <div class="panel glass">
-    <h1>🎣 よりみち釣り桟橋</h1>
-    <p>みんなと同じ桟橋で釣りができるWebゲーム。<br>Discordでログインして入ってね。<br>Discordの株価ボード「🎮遊ぶ」→「🎣 釣り」や `/3d釣り` のリンクからも入れるよ。</p>
+    <h1 id="jointitle">🎣 よりみち釣り桟橋</h1>
+    <p id="joinintro">みんなと同じ桟橋で釣りができるWebゲーム。<br>Discordでログインして入ってね。<br>Discordの株価ボード「🎮遊ぶ」→「🎣 釣り」や `/3d釣り` のリンクからも入れるよ。</p>
     <input id="nameinput" maxlength="32" placeholder="ログイン状態を確認中…" autocomplete="off" readonly>
     <div id="joinerror"></div>
     <div id="authbox">
@@ -1181,7 +1188,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
     </div>
     <button class="bigbtn" id="joinbtn" disabled>桟橋へ行く</button>
     <p class="sub" id="loaderror"></p>
-    <p class="sub">PC：WASD・矢印キーで移動（Shift長押しで走る／短く押すとシフトロック切替）、右ドラッグ・左ドラッグで視点、ホイールでズーム<br>
+    <p class="sub" id="joinsub">PC：WASD・矢印キーで移動（Shift長押しで走る／短く押すとシフトロック切替）、右ドラッグ・左ドラッグで視点、ホイールでズーム<br>
     スマホ：左下スティックで移動、右側ドラッグで視点<br>
     釣りは水がある場所ならどこでも（海・ため池）。水に向かって長押しでパワーを溜めて投げ、Shakeでアタリを早め、リールバーで魚を追う。池では淡水魚が釣れるよ。<br>釣った魚は広場の商人に売って、竿や餌を買おう。船を買えば別の島へも行けるよ（島ごとに釣れるレベルが違う）</p>
   </div>
@@ -1310,7 +1317,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 </div>
 
 <div class="overlay hidden" id="helpoverlay">
-  <div class="panel glass">
+  <div class="panel glass" id="helppanel">
     <h2>遊び方</h2>
     <p>1. 水辺（海・ため池）で水に向かってボタン／Spaceを<b>長押し</b>してパワーを溜め、離して投げる（遠投でレア魚率アップ）<br>
     2. 待っている間に現れる<b>Shake!</b>ボタンを押すとアタリが早まる（SpaceでもOK）。押さないと結構待つから、しっかり押そう<br>
@@ -1463,7 +1470,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
       <button class="shopbtn" id="admincoinsbtn">反映する</button>
     </div>
     <p class="adminnote">コインは台帳経由でDiscordコインへ同期されるよ。マイナスで減らすこともできる。</p>
-    <div class="sectiontitle">✨ エンチャント石<span class="note" id="adminstonesnow"></span></div>
+    <div class="sectiontitle lumi-hide">✨ エンチャント石<span class="note" id="adminstonesnow"></span></div>
     <div class="adminrow">
       <label for="adminstones">個数</label>
       <input class="admininput adminnum" id="adminstones" type="number" min="1" max="999" step="1" value="1">
@@ -1486,13 +1493,13 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
       <select class="admininput" id="admintpplayer" aria-label="TP先のプレイヤー"></select>
       <button class="shopbtn" id="admintpplayerbtn">TPする</button>
     </div>
-    <div class="sectiontitle">🐋 巨大魚イベント<span class="note">海のどこかに巨大魚が現れて10分間だけ船の上から釣れる（1人だけ）。自動でも2〜4時間に1回くらい起こる</span></div>
+    <div class="sectiontitle lumi-hide">🐋 巨大魚イベント<span class="note">海のどこかに巨大魚が現れて10分間だけ船の上から釣れる（1人だけ）。自動でも2〜4時間に1回くらい起こる</span></div>
     <div class="adminrow">
       <span class="adminnote" id="admingiantnow">開催中：なし</span>
       <button class="shopbtn" id="admingiantstartbtn">🐋 発生させる</button>
       <button class="shopbtn" id="admingiantendbtn">終了させる</button>
     </div>
-    <div class="sectiontitle">🤖 オート釣り付与<span class="note">付与した人だけオート釣りが使える。レア以上の魚はほぼ出ず、バッグ満杯で止まる。剥奪すると実行中でも止まる</span></div>
+    <div class="sectiontitle lumi-hide">🤖 オート釣り付与<span class="note">付与した人だけオート釣りが使える。レア以上の魚はほぼ出ず、バッグ満杯で止まる。剥奪すると実行中でも止まる</span></div>
     <div class="adminrow">
       <label for="adminautoplayer">対象</label>
       <select class="admininput" id="adminautoplayer" aria-label="オート釣り付与の対象"></select>
@@ -1507,6 +1514,11 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 <script>
 'use strict';
 const $ = (id) => document.getElementById(id);
+// ルミ版モード（Discord新世界専用サーバー）。サーバーが配信時に注入する。
+// よりみち島1島だけ・船／ポータル／深海／巨大魚／エンチャント／
+// オート釣りなし・金額はルミ表記（サーバー側でも置換済み）。
+const LUMI_MODE = window.__FISHING_MODE__ === 'lumi';
+const BAIT_PACK_SIZE = LUMI_MODE ? 20 : 5;
 // ---- ワールド定義（島・魚。サーバーが正本でデータ駆動） ----
 // 起動時に GET /api/world で取得し、プレイ中の追加・削除はSSEの
 // worldイベントで受け取って、その場で島を出現・消去する（再読み込み不要）。
@@ -1531,6 +1543,31 @@ const FALLBACK_SHOP = {
   iseki: { rods: ['momiji'], baits: ['aurorabait'], boats: ['caveboat', 'tenkuboat'] },
   tenku: { rods: ['tenku'], baits: ['aurorabait', 'tenkubait'], boats: ['tenkuboat'] },
 };
+const LUMI_ROD_IDS = ['wood', 'bamboo', 'carbon', 'yunagi', 'sky', 'coral'];
+const LUMI_BAIT_IDS = ['worm', 'shrimp', 'ami', 'squid', 'coralshrimp'];
+if (LUMI_MODE) {
+  FALLBACK_SHOP.home = {
+    rods: LUMI_ROD_IDS.slice(), baits: LUMI_BAIT_IDS.slice(), boats: [],
+  };
+  // フォールバック定義の魚価格もルミ規模へ（サーバー定義が正本）
+  const lumiValues = {
+    '長靴': 1, 'コハダ': 1, 'イワシ': 1, 'アジ': 1, 'サバ': 1, 'サンマ': 1,
+    'イカ': 1, 'カニ': 1, 'フグ': 2, 'スズキ': 2, 'タイ': 2, 'ヒラメ': 3,
+    'タコ': 4, 'ブリ': 5, 'マグロ': 8, '金の魚': 15, '伝説のクマ魚': 35,
+    'フナ': 1, 'コイ': 1, 'ナマズ': 2, 'ブラックバス': 2, 'ライギョ': 3,
+    '錦鯉': 10,
+  };
+  const homeDef = FALLBACK_WORLD.find((i) => i.id === 'home');
+  if (homeDef) {
+    homeDef.desc = '新世界の釣り場。海とため池で釣ってルミを稼ごう';
+    homeDef.shop = {
+      rods: LUMI_ROD_IDS.slice(), baits: LUMI_BAIT_IDS.slice(), boats: [],
+    };
+    for (const f of (homeDef.fish || []).concat(homeDef.pondFish || [])) {
+      if (lumiValues[f.name] !== undefined) f.value = lumiValues[f.name];
+    }
+  }
+}
 let ISLANDS = [];
 let worldVersion = 0;
 const FISH_DEFS = new Map(); // 魚名 -> 定義（色・モデル・レアリティ）
@@ -1606,7 +1643,11 @@ function applyWorld(world, opts = {}) {
   }
   const prevById = new Map(ISLANDS.map((i) => [i.id, i]));
   const prevFishNames = new Set(FISH_DEFS.keys());
-  const next = world.islands.map(normalizeIslandDef);
+  // ルミ版はよりみち島だけ（万一他島が来ても表示しない）
+  const sourceIslands = LUMI_MODE
+    ? world.islands.filter((i) => i && i.id === 'home')
+    : world.islands;
+  const next = sourceIslands.map(normalizeIslandDef);
   ISLANDS = next;
   worldVersion = world.version || worldVersion;
   FISH_DEFS.clear();
@@ -1614,7 +1655,7 @@ function applyWorld(world, opts = {}) {
     for (const f of isl.fish) FISH_DEFS.set(f.name, f);
     for (const f of (isl.pondFish || [])) FISH_DEFS.set(f.name, f);
   }
-  for (const f of ABYSS_FISH) FISH_DEFS.set(f.name, f);
+  if (!LUMI_MODE) for (const f of ABYSS_FISH) FISH_DEFS.set(f.name, f);
   rebuildWalkData();
   if (threeReady) {
     const nextIds = new Set(next.map((i) => i.id));
@@ -1775,6 +1816,28 @@ let BAITS = [
   { id: 'tenkubait',   icon: '☁️', name: '雲の綿菓子',       price: 320, level: 42, luck: 132, lure: 40, resilience: 48, mutationMult: 2.15, mutationMaxLevel: 44, desc: 'Luck+132・Lure+40・粘り+48・変異の出やすさ×2.15（Lv44までの島）' },
 ];
 const baitById = (id) => BAITS.find((b) => b.id === id) || null;
+if (LUMI_MODE) {
+  // フォールバックカタログもルミ版品揃え・価格へ（サーバーが正本）
+  const lumiRodPrice = { bamboo: 80, carbon: 250, yunagi: 450, sky: 800, coral: 1400 };
+  RODS = RODS.filter((r) => LUMI_ROD_IDS.includes(r.id));
+  for (const r of RODS) {
+    if (lumiRodPrice[r.id] !== undefined) r.price = lumiRodPrice[r.id];
+  }
+  const lumiBait = {
+    worm: { price: 2 }, shrimp: { price: 2 }, ami: { price: 4 },
+    squid: { price: 6 }, coralshrimp: { price: 8, level: 6 },
+  };
+  BAITS = BAITS.filter((b) => LUMI_BAIT_IDS.includes(b.id));
+  for (const b of BAITS) {
+    const o = lumiBait[b.id];
+    if (!o) continue;
+    b.price = o.price;
+    if (o.level !== undefined) b.level = o.level;
+    b.mutationMaxLevel = 99;
+    b.desc = b.desc.replace(/（Lv\d+までの島）/, '');
+  }
+  BOATS = [];
+}
 // サーバーカタログを適用（色は数値化）。壊れた定義ではフォールバック維持
 function applyCatalog(catalog) {
   const list = (v) => (Array.isArray(v) && v.length
@@ -1783,6 +1846,7 @@ function applyCatalog(catalog) {
   const boats = list(catalog.boats);
   const baits = list(catalog.baits);
   if (rods) RODS = rods.map((r) => ({ ...r, color: hexNum(r.color, 0x5b4632), emissive: hexNum(r.emissive, 0) }));
+  if (LUMI_MODE && Array.isArray(catalog.boats)) BOATS = [];
   if (boats) BOATS = boats.map((b) => ({
     ...b, color: hexNum(b.color, 0x9a6b42), accent: hexNum(b.accent, 0xf5f0e0),
     emissive: hexNum(b.emissive, 0),
@@ -1901,11 +1965,16 @@ function shadowSpotAt(island, now = Date.now()) {
 const DEEP_ALTAR = { x: 0, z: 2400 };
 const inDeepZone = (x, z) => x >= DEEP_ISLAND.ox - 34 && x <= DEEP_ISLAND.ox + 34
   && z >= DEEP_ISLAND.oz - 24 && z <= DEEP_ISLAND.oz + 24;
-const islandById = (id) => (id === DEEP_ISLAND.id
-  ? DEEP_ISLAND
-  : id === ABYSS_ISLAND.id
-    ? ABYSS_ISLAND
-    : ISLANDS.find((i) => i.id === id) || ISLANDS[0]);
+const islandById = (id) => {
+  if (LUMI_MODE && (id === DEEP_ISLAND.id || id === ABYSS_ISLAND.id)) {
+    return ISLANDS[0];
+  }
+  return id === DEEP_ISLAND.id
+    ? DEEP_ISLAND
+    : id === ABYSS_ISLAND.id
+      ? ABYSS_ISLAND
+      : ISLANDS.find((i) => i.id === id) || ISLANDS[0];
+};
 const MERCHANT_LOCAL = { x: -33, z: 63.0, talkDist: 3.6 };
 const DOCK_LOCAL = { x: 40.5, z: 4.5 }; // 船着き場（桟橋東端）
 const BOAT_LOCAL = { x: 40.5, z: -7.5 }; // 船を出す位置（海上、桟橋東端の沖）
@@ -1914,7 +1983,7 @@ const merchantPos = (isl) => ({ x: isl.ox + MERCHANT_LOCAL.x, z: isl.oz + MERCHA
 // ポータル（サーバーと同一配置）: よりみち島広場の東側と各ポータル島
 const PORTAL_LOCAL = { x: 48, z: 42 };
 const portalPos = (isl) => ({ x: isl.ox + PORTAL_LOCAL.x, z: isl.oz + PORTAL_LOCAL.z });
-const hasPortal = (isl) => !!isl && (isl.id === 'home' || !!isl.portal);
+const hasPortal = (isl) => !LUMI_MODE && !!isl && (isl.id === 'home' || !!isl.portal);
 const dockPos = (isl) => ({ x: isl.ox + DOCK_LOCAL.x, z: isl.oz + DOCK_LOCAL.z });
 const boatPos = (isl) => ({ x: isl.ox + BOAT_LOCAL.x, z: isl.oz + BOAT_LOCAL.z });
 function xpNeed(level) { return Math.round(70 * Math.pow(level, 1.08)); }
@@ -2481,25 +2550,26 @@ function rebuildWalkData() {
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 51.6 - BOAT_RADIUS, maxX: isl.ox + 51.6 + BOAT_RADIUS, minZ: isl.oz - 4.2 - BOAT_RADIUS, maxZ: isl.oz + 16.2 + BOAT_RADIUS });
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 100.5 - BOAT_RADIUS, maxX: isl.ox + 100.5 + BOAT_RADIUS, minZ: isl.oz + 10.5 - BOAT_RADIUS, maxZ: isl.oz + 136.5 + BOAT_RADIUS });
   }
-  // 水中ゾーン（島一覧には無いが歩行範囲だけ共有する。サーバーと同一）
-  WALK_RECTS.push({
+  // 水中ゾーン（島一覧には無いが歩行範囲だけ共有する。サーバーと同一。
+  // ルミ版は無効）
+  if (!(typeof LUMI_MODE !== 'undefined' && LUMI_MODE)) WALK_RECTS.push({
     island: DEEP_ISLAND.id, pier: false,
     minX: DEEP_ISLAND.ox - 34, maxX: DEEP_ISLAND.ox + 34,
     minZ: DEEP_ISLAND.oz - 24, maxZ: DEEP_ISLAND.oz + 24,
   });
-  // 深海エリア（公開。サーバーと同一）
-  WALK_RECTS.push({
+  // 深海エリア（公開。サーバーと同一。ルミ版は無効）
+  if (!(typeof LUMI_MODE !== 'undefined' && LUMI_MODE)) WALK_RECTS.push({
     island: ABYSS_ISLAND.id, pier: false,
     minX: ABYSS_ISLAND.ox - 34, maxX: ABYSS_ISLAND.ox + 34,
     minZ: ABYSS_ISLAND.oz - 24, maxZ: ABYSS_ISLAND.oz + 24,
   });
-  OBSTACLES.push(
+  if (!(typeof LUMI_MODE !== 'undefined' && LUMI_MODE)) OBSTACLES.push(
     { x: ABYSS_ISLAND.ox - 12, z: ABYSS_ISLAND.oz - 2, r: 1.2 },
     { x: ABYSS_ISLAND.ox + 12, z: ABYSS_ISLAND.oz, r: 1.3 },
     { x: ABYSS_ISLAND.ox - 10, z: ABYSS_ISLAND.oz + 14, r: 1.0 },
     { x: ABYSS_ISLAND.ox + 10, z: ABYSS_ISLAND.oz + 15, r: 1.0 },
   );
-  OBSTACLES.push(
+  if (!(typeof LUMI_MODE !== 'undefined' && LUMI_MODE)) OBSTACLES.push(
     { x: DEEP_ALTAR.x, z: DEEP_ALTAR.z, r: 1.7 },
     { x: DEEP_ISLAND.ox - 12, z: DEEP_ISLAND.oz - 8, r: 1.1 },
     { x: DEEP_ISLAND.ox + 13, z: DEEP_ISLAND.oz - 6, r: 1.3 },
@@ -2768,7 +2838,7 @@ const store = {
 };
 // セーブv2: コイン/XP/レベル/竿/餌/船/バッグ/図鑑。旧セーブ（コイン合計・図鑑）から移行
 // updatedAt はアカウント保存（Discordログイン）の同期判定用。旧セーブは0扱い
-const SAVE_KEY = 'fishing-save-v2';
+const SAVE_KEY = LUMI_MODE ? 'fishing-save-lumi-v1' : 'fishing-save-v2';
 function defaultSave() {
   return {
     version: 2, coins: 0, xp: 0, level: 1, count: 0,
@@ -2786,6 +2856,15 @@ function normalizeSave(raw) {
   d.baitStock = Object.assign(Object.fromEntries(BAITS.map((b) => [b.id, 0])),
     (d.baitStock && typeof d.baitStock === 'object') ? d.baitStock : {});
   if (!Array.isArray(d.ownedRods) || !d.ownedRods.includes('wood')) d.ownedRods = ['wood'];
+  if (LUMI_MODE) {
+    // ルミ版では管理者竿など品揃え外の竿・船・エンチャントを持ち込まない
+    d.ownedRods = d.ownedRods.filter((id) => LUMI_ROD_IDS.includes(id));
+    if (!d.ownedRods.includes('wood')) d.ownedRods.unshift('wood');
+    d.ownedBoats = [];
+    d.boatId = null;
+    d.stones = 0;
+    d.enchants = {};
+  }
   if (!d.ownedRods.includes(d.rodId)) d.rodId = 'wood';
   // 船（Phase 2で追加。旧セーブには無いので空で補完）
   if (!Array.isArray(d.ownedBoats)) d.ownedBoats = [];
@@ -2830,8 +2909,9 @@ function loadSave() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) return normalizeSave(JSON.parse(raw));
   } catch (_) {}
-  // 旧セーブから移行（コインと図鑑を引き継ぐ）
+  // 旧セーブから移行（コインと図鑑を引き継ぐ）。ルミ版は移行しない
   const d = defaultSave();
+  if (LUMI_MODE) return normalizeSave(d);
   d.coins = Number(localStorage.getItem('fishing-coins') || 0) || 0;
   d.count = Number(localStorage.getItem('fishing-count') || 0) || 0;
   try { d.book = JSON.parse(localStorage.getItem('fishing-book') || '{}') || {}; } catch (_) {}
@@ -2874,6 +2954,7 @@ const ENCHANT_RARITY_COLORS = {
  };
 const enchantById = (id) => ENCHANTS.find((e) => e.id === id) || null;
 function enchantOf(rodId) {
+if (LUMI_MODE) return null;
 const raw = save.enchants[rodId];
 if (!raw ||!enchantById(raw.id)) return null;
 return { id: raw.id, tier: Math.max(1, Math.min(3, Math.floor(raw.tier) || 1)) };
@@ -3153,8 +3234,12 @@ async function walletTrade(pathname, body) {
 setInterval(() => { if (account.user) refreshWallet(); }, 20000);
 
 function canJoin() {
-  return account.checked && !account.checkFailed
-    && (!account.configured || !!account.user);
+  if (!(account.checked && !account.checkFailed
+    && (!account.configured || !!account.user))) return false;
+  // ルミ版は新世界メンバー確認済み（w2）セッションだけ入室できる
+  if (LUMI_MODE && account.configured
+      && !(account.user && account.user.w2 === true)) return false;
+  return true;
 }
 function updateJoinGate() {
   $('joinbtn').disabled = !(joinReady && canJoin() && !joining);
@@ -3189,6 +3274,12 @@ function renderAuthBox() {
     loginBtn.style.display = 'none';
     nameInput.value = '';
     nameInput.placeholder = 'ログイン状態を確認中…';
+  } else if (account.user && LUMI_MODE && account.user.w2 !== true) {
+    $('authstatus').textContent = '新世界のメンバー専用だよ。Discordの#新世界のボタンから入ってね';
+    loginBtn.style.display = 'none';
+    $('logoutbtn').classList.remove('hidden');
+    nameInput.value = account.user.name;
+    nameInput.placeholder = '';
   } else if (account.user) {
     $('authstatus').textContent = `Discordログイン中：${account.user.name}（セーブは自動で保存されるよ）`;
     loginBtn.style.display = 'none';
@@ -3196,7 +3287,9 @@ function renderAuthBox() {
     nameInput.value = account.user.name;
     nameInput.placeholder = '';
   } else {
-    $('authstatus').textContent = '遊ぶにはDiscordログインが必要だよ。名前はDiscordの表示名になるよ';
+    $('authstatus').textContent = LUMI_MODE
+      ? '新世界のメンバー専用だよ。Discordの#新世界のボタンから入ってね'
+      : '遊ぶにはDiscordログインが必要だよ。名前はDiscordの表示名になるよ';
     loginBtn.textContent = 'Discordでログイン';
     loginBtn.style.display = '';
     nameInput.value = '';
@@ -3945,8 +4038,11 @@ async function initThree() {
   threeReady = true;
   for (const isl of ISLANDS) buildIslandGroup(isl);
   buildIslandAndLighthouse(); buildClouds();
-  buildWhirlpool(); buildDeepZone();
-  buildAbyssVortex(); buildAbyssZone(); buildNpcs(); buildRain();
+  if (!LUMI_MODE) {
+    buildWhirlpool(); buildDeepZone();
+    buildAbyssVortex(); buildAbyssZone();
+  }
+  buildNpcs(); buildRain();
   buildShadowSpots();
   applyQualityTier();
   updateIslandLod(performance.now(), true);
@@ -4018,6 +4114,7 @@ function buildSea() {
   seaMesh.position.set(0, 0, -150);
   seaMesh.receiveShadow = true;
   scene.add(seaMesh);
+  if (LUMI_MODE) return; // ルミ版はポータル海域なし
   // ポータル海域（南の彼方 z=1800）の海面。波は静的に付けて毎フレーム更新しない
   const pgeo = new THREE.PlaneGeometry(2800, 760, 56, 18);
   const ppos = pgeo.attributes.position;
@@ -7218,6 +7315,7 @@ function removeGiantVisual() {
   giantAnim = null;
 }
 function setGiantEvent(ev, announceText) {
+  if (LUMI_MODE) ev = null; // ルミ版は巨大魚イベントなし
   const prevId = giantEvent && giantEvent.id;
   giantEvent = ev || null;
   if (!giantEvent) {
@@ -7642,7 +7740,8 @@ async function join(name) {
   }
   me = data;
   // 管理者限定竿・船：管理者で入室したら自動で所有済みにする
-  if (data.isAdmin) {
+  // （ルミ版では出さない）
+  if (data.isAdmin && !LUMI_MODE) {
     let granted = false;
     if (!save.ownedRods.includes('admin')) { save.ownedRods.push('admin'); granted = true; }
     if (!save.ownedBoats.includes('adminboat')) { save.ownedBoats.push('adminboat'); granted = true; }
@@ -8246,13 +8345,14 @@ const BANG_TIER_COLORS = ['#ffffff', '#8CE99A', '#55D6F5', '#B197FC',
   '#FFD166', '#FF6B81', '#ffffff']; // シークレット(6)は虹色アニメーション
 function setAutoGranted(granted) {
   const was = autoGranted;
-  autoGranted = granted === true;
+  autoGranted = !LUMI_MODE && granted === true;
   if (!autoGranted && autoFishing) stopAutoFishing();
   if (was !== autoGranted) syncAutoBtn();
 }
 function syncAutoBtn() {
   const btn = $('autobtn');
   if (!btn) return;
+  if (LUMI_MODE) { btn.classList.remove('show'); return; }
   // 船上では巨大魚の近くでもオート不可（巨大魚は手動キャストのみ）
   const show = autoGranted && joined && !spectator && !flying && !onBoat()
     && (autoFishing || (myState === 'idle' && !charging && canCastHere()));
@@ -8269,6 +8369,7 @@ function stopAutoFishing() {
   updateActionBtn();
 }
 function startAutoFishing() {
+  if (LUMI_MODE) return;
   if (!autoGranted) { setHint('オート釣りは運営の付与が必要だよ'); return; }
   if (bagNow().length >= BAG_MAX) {
     setHint(`🎒 バッグが満杯（${BAG_MAX}/${BAG_MAX}）だよ。先に商人に売ろう`);
@@ -8845,7 +8946,7 @@ async function refreshUnlocks() {
 function mapBounds() {
   // ポータル島は船で行けない彼方にあるので地図の範囲に入れない
   const pts = ISLANDS.filter((i) => !i.portal).map((i) => ({ x: i.ox, z: i.oz }));
-  pts.push({ x: ABYSS_VORTEX.x, z: ABYSS_VORTEX.z });
+  if (!LUMI_MODE) pts.push({ x: ABYSS_VORTEX.x, z: ABYSS_VORTEX.z });
   if (giantEvent) pts.push({ x: giantEvent.x, z: giantEvent.z });
   if (joined && !currentIsland().portal) pts.push({ x: myPos.x, z: myPos.z });
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -8899,7 +9000,8 @@ function renderWorldMap() {
     });
     map.appendChild(btn);
   }
-  const buoy = mkEl('button', 'mapisland');
+  const buoy = LUMI_MODE ? null : mkEl('button', 'mapisland');
+  if (buoy) {
   buoy.style.left = px(ABYSS_VORTEX.x);
   buoy.style.top = pz(ABYSS_VORTEX.z);
   buoy.title = `深海（Lv${ABYSS_ISLAND.requiredLevel}〜）`;
@@ -8917,6 +9019,7 @@ function renderWorldMap() {
     buoy.classList.add('sel');
   });
   map.appendChild(buoy);
+  }
   if (giantEvent) {
     const gm = mkEl('button', 'mapisland');
     gm.style.left = px(giantEvent.x);
@@ -8939,7 +9042,7 @@ function renderWorldMap() {
     });
     map.appendChild(gm);
   }
-  {
+  if (!LUMI_MODE) {
     // よりみち島広場のポータル位置（ポータル島への入口）
     const home = ISLANDS.find((i) => i.id === 'home');
     if (home) {
@@ -9073,6 +9176,7 @@ async function useLadder() {
   setHint(data.up ? '🪜 はしごを登った！' : '🪜 はしごを降りた！');
 }
 function openPortal() {
+  if (LUMI_MODE) return; // ルミ版では無効
   if (!nearPortalIsland()) return;
   stopAutoFishing();
   $('portaloverlay').classList.remove('hidden');
@@ -9204,7 +9308,7 @@ function updateCompass(now) {
   // 船の上では各島の船着き場の方角にアイコンを出す（行き先の目印）
   const box = $('compassislands');
   if (!box) return;
-  if (!onBoat()) {
+  if (LUMI_MODE || !onBoat()) {
     if (box.children.length) box.innerHTML = '';
     return;
   }
@@ -10025,7 +10129,7 @@ function renderBook() {
     const pool = isl.fish.concat(isl.pondFish || []);
     return { isl, found: pool.filter((f) => book[f.name]).length, total: pool.length };
   });
-  islandStats.push({
+  if (!LUMI_MODE) islandStats.push({
     isl: ABYSS_ISLAND,
     found: ABYSS_FISH.filter((f) => book[f.name]).length,
     total: ABYSS_FISH.length,
@@ -10183,6 +10287,7 @@ function tryTalk() {
 
 // ---- 船（自分で操縦＋同乗） ----
 function openSailPanel() {
+  if (LUMI_MODE) return; // ルミ版では無効
   if (spectator || myState !== 'idle') return;
   if (onBoat()) { leaveBoat(); return; } // 船の上では「降りる」
   renderSailPanel();
@@ -10375,6 +10480,7 @@ function applyTeleport(x, z, rotY) {
   }
 }
 async function diveBoat() {
+  if (LUMI_MODE) return; // ルミ版では無効
   if (!nearWhirlpool()) return;
   const { status, data } = await action('dive');
   if (status !== 200 || !data.ok) {
@@ -10392,6 +10498,7 @@ async function diveBoat() {
   updateChips();
 }
 async function surfaceBoat() {
+  if (LUMI_MODE) return; // ルミ版では無効
   const fromAbyss = inAbyssZone(myPos.x, myPos.z);
   if ((!inDeepZone(myPos.x, myPos.z) && !fromAbyss) || onBoat() || myState !== 'idle') return;
   const { status, data } = await action('surface', { boatId: save.boatId });
@@ -10425,6 +10532,7 @@ async function surfaceBoat() {
   updateChips();
 }
 function openEnchant(msg) {
+  if (LUMI_MODE) return; // ルミ版では無効
   if (!inDeepZone(myPos.x, myPos.z) || !nearAltar()) return;
   renderEnchant(msg);
   $('enchantoverlay').classList.remove('hidden');
@@ -10907,7 +11015,8 @@ if (enchantOf(rod.id)) nameNodes.push(badge(enchantBadgeText(rod.id)));
       `${shopIsland.name}で買える餌だけ購入できるよ（装備はバッグから）`));
     for (const bait of BAITS) {
       const n = save.baitStock[bait.id] || 0;
-      const cost = bait.price * 5;
+      // ルミ版は20個パック価格、コイン版は1個価格×5個
+      const cost = LUMI_MODE ? bait.price : bait.price * 5;
       const soldHere = shopIsland.shop.baits.includes(bait.id);
       const locked = save.level < (bait.level || 1);
       const short = !locked && coinsNow() < cost;
@@ -10920,15 +11029,16 @@ if (enchantOf(rod.id)) nameNodes.push(badge(enchantBadgeText(rod.id)));
         equipped: save.baitId === bait.id,
         nameNodes,
         sub: `${bait.desc}。キャストごとに1個消費`,
-        chips: [['在庫', `×${n}`], ['1個', `🪙 ${bait.price}`]],
+        chips: [['在庫', `×${n}`],
+          [LUMI_MODE ? '20個' : '1個', `🪙 ${bait.price}`]],
         action: !soldHere ? {
-          label: `5個 🪙 ${cost.toLocaleString()}`,
+          label: `${BAIT_PACK_SIZE}個 🪙 ${cost.toLocaleString()}`,
           disabled: true, cls: 'ghost', reason: `${soldAtNames('bait', bait.id).join('・')}で買えるよ`,
         } : locked ? {
-          label: `5個 🪙 ${cost.toLocaleString()}`,
+          label: `${BAIT_PACK_SIZE}個 🪙 ${cost.toLocaleString()}`,
           disabled: true, cls: 'ghost', reason: `Lv${bait.level}で解放`,
         } : {
-          label: `5個 🪙 ${cost.toLocaleString()}`,
+          label: `${BAIT_PACK_SIZE}個 🪙 ${cost.toLocaleString()}`,
           disabled: short, cls: 'gold',
           reason: short ? `あと ${(cost - coinsNow()).toLocaleString()} コイン足りない` : null,
           onClick: async () => {
@@ -10942,9 +11052,9 @@ if (enchantOf(rod.id)) nameNodes.push(badge(enchantBadgeText(rod.id)));
             } else {
               save.coins -= cost;
             }
-            save.baitStock[bait.id] = (save.baitStock[bait.id] || 0) + 5;
+            save.baitStock[bait.id] = (save.baitStock[bait.id] || 0) + BAIT_PACK_SIZE;
             persist(); updateChips(); renderBaitIndicator(); sfx.buy();
-            openShop('bait', `${bait.name}を5個買った！装備はバッグからしてね`);
+            openShop('bait', `${bait.name}を${BAIT_PACK_SIZE}個買った！装備はバッグからしてね`);
           },
         },
       }));
@@ -10972,7 +11082,8 @@ function selectBoat(boat, msg) {
 let bagTab = 'fish'; // 最後に開いたタブを覚える
 const BAG_TABS = [
   ['fish', '🐟 魚'], ['rods', '🎣 竿'], ['baits', '🪱 餌'],
-  ['items', '✨ アイテム'], ['gifts', '🎁 受け取り'],
+  ...(LUMI_MODE ? [] : [['items', '✨ アイテム']]),
+  ['gifts', '🎁 受け取り'],
 ];
 function openBag(tab) {
   if (BAG_TABS.some(([id]) => id === tab)) bagTab = tab;
@@ -11180,8 +11291,11 @@ chips: [
   } else {
     for (const f of bag) {
       const held = !!(myHolding && myHolding.fish === f);
-      // 鑑定料はサーバーと同じ式（価格の12%・最低10、1匹3回まで）
-      const fee = Math.max(10, Math.ceil(f.price * 0.12));
+      // 鑑定料はサーバーと同じ式（コイン版: 価格の12%・最低10。
+      // ルミ版: 価格の5%・最低1。1匹3回まで）
+      const fee = LUMI_MODE
+        ? Math.max(1, Math.ceil(f.price * 0.05))
+        : Math.max(10, Math.ceil(f.price * 0.12));
       const appraiseBlocked = appraiseBlockReason(f);
       const appraiseMaxed = (f.appraised || 0) >= 3;
       box.appendChild(fishCard(f, null, [
@@ -11682,6 +11796,7 @@ function nearAbyssVortex() {
   return Math.hypot(bp.x - ABYSS_VORTEX.x, bp.z - ABYSS_VORTEX.z) <= ABYSS_VORTEX.r;
 }
 async function diveAbyss() {
+  if (LUMI_MODE) return; // ルミ版では無効
   if (!nearAbyssVortex()) return;
   const { status, data } = await action('dive_abyss');
   if (status !== 200 || !data.ok) {
@@ -12813,7 +12928,70 @@ function animateFrame() {
 }
 
 // ================= 起動 =================
+// ルミ版の表示差し替え（入室画面・ヘルプ・管理パネル等）
+function applyLumiUi() {
+  if (!LUMI_MODE) return;
+  document.body.classList.add('lumi');
+  document.title = 'よりみち釣り桟橋 ルミ版';
+  const title = $('jointitle');
+  if (title) title.textContent = '🎣 よりみち釣り桟橋 ルミ版';
+  const intro = $('joinintro');
+  if (intro) {
+    intro.innerHTML = '新世界の釣り場だよ。魚を釣って売るとルミがもらえるよ。<br>'
+      + 'Discordの <b>#新世界</b> のボタンから入ってね。';
+  }
+  const sub = $('joinsub');
+  if (sub) {
+    sub.innerHTML = 'PC：WASD・矢印キーで移動（Shift長押しで走る／短く押すとシフトロック切替）、右ドラッグ・左ドラッグで視点、ホイールでズーム<br>'
+      + 'スマホ：左下スティックで移動、右側ドラッグで視点<br>'
+      + '釣りは水がある場所ならどこでも（海・ため池）。水に向かって長押しでパワーを溜めて投げ、Shakeでアタリを早め、リールバーで魚を追う。池では淡水魚が釣れるよ。<br>'
+      + '釣った魚は広場の商人に売って、竿や餌を買おう。';
+  }
+  const help = $('helppanel');
+  if (help) {
+    help.innerHTML = '<h2>遊び方（ルミ版）</h2>'
+      + '<p>1. 水辺（海・ため池）で水に向かってボタン／Spaceを<b>長押し</b>してパワーを溜め、離して投げる（遠投でレア魚率アップ）<br>'
+      + '2. 待っている間に現れる<b>Shake!</b>ボタンを押すとアタリが早まる（SpaceでもOK）<br>'
+      + '3. 「！」が出たらすぐ合わせる（早すぎ・遅すぎは逃げられる）<br>'
+      + '4. <b>リールバー</b>：長押しで白バーが右、離すと左。魚アイコンに重ね続けると進捗が溜まり、外れると減る</p>'
+      + '<p>魚にはたまに<b>変異</b>が付く。変異が付くと売却額が上がるよ（ルミ版では上がり方が緩やかだよ）。'
+      + 'バッグの魚は<b>鑑定</b>（1匹3回まで・鑑定料は価格の5%・最低1ルミ）で変異が付いたり一段上がったりすることがあるよ。</p>'
+      + '<p>釣った魚はバッグ（40匹まで）に入る。広場の商人に売ると<b>ルミ</b>がもらえるよ。'
+      + '竿や餌（20個パック）を買うと、もっといい魚が釣れるようになる。'
+      + '大事な魚はバッグで🔒保存しておくと間違えて売らないよ。手紙で友達に魚を送ることもできるよ。</p>'
+      + '<p>桟橋と後ろの大きな島（丘やため池があるよ）を自由に歩き回れるよ。'
+      + 'PCはWASD・矢印キーで移動（Shift長押しで走る）、右ドラッグで視点、ホイールでズーム。'
+      + 'スマホは左下スティックで移動、右側ドラッグで視点。</p>'
+      + '<p><b>天候</b>：晴れ・曇り・雨・嵐・霧が3分ごとに切り替わるよ（全員同じ）。雨はLuck+15、嵐はLuck+35、霧はLure+15。</p>'
+      + '<p><b>魚影ポイント</b>：水面に魚影と波紋の輪が1か所出るよ（4分ごとに移動。海にもため池にも出る）。'
+      + 'ウキが輪の中に入るとLuck+15・Lure+10。</p>'
+      + '<p><b>依頼・注文・図鑑</b>：商人や住人の依頼、注文掲示板、図鑑コンプリートや実績でもルミがもらえるよ。'
+      + '週間ランキングは進捗画面で見られるよ。</p>'
+      + '<p class="sub">ルミはDiscord新世界のルミと統一です。魚を売るとルミが増え、竿・餌を買うと減ります（反映まで最大30秒ほど）。'
+      + 'レベル・竿・餌・図鑑は自動で保存されるよ。</p>'
+      + '<button class="dangerbtn" id="resetbtn">セーブデータをリセット</button>'
+      + '<button class="bigbtn closebtn" data-close="helpoverlay">閉じる</button>';
+    // 閉じる・リセットの配線は bindInput（boot後半）で張られる
+  }
+  // 管理パネル：巨大魚・オート・エンチャント石の行を隠し、付与額をルミ規模へ
+  for (const id of ['adminstonesbtn', 'admingiantstartbtn', 'adminautograntbtn']) {
+    const el = $(id);
+    const row = el && el.closest('.adminrow');
+    if (row) row.classList.add('lumi-hide');
+  }
+  for (const id of ['adminautonow']) {
+    const el = $(id);
+    if (el) el.classList.add('lumi-hide');
+  }
+  document.querySelectorAll('[data-admincoin]').forEach((btn) => {
+    const v = Number(btn.dataset.admincoin);
+    const nv = v >= 10000 ? 1000 : 100;
+    btn.dataset.admincoin = String(nv);
+    btn.textContent = '+' + nv.toLocaleString();
+  });
+}
 async function boot() {
+  applyLumiUi();
   await loadWorld();
   updateChips();
   renderBaitIndicator();

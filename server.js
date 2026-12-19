@@ -10,6 +10,44 @@ const PORT = Number(process.env.PORT || 3000);
 const MAX_PLAYERS = 30;
 // 管理者専用スペクテーターモードを使えるDiscord ID（セッションで判定）
 const ADMIN_DISCORD_ID = '1113729501692698644';
+// ================= ルミ版モード（新世界） =================
+// FISHING_MODE=lumi のときだけ、Discord新世界（通貨ルミ）専用の
+// 別サーバーとして動く。未設定／その他は従来コイン版で完全同一挙動。
+// ルミ版はよりみち島1島だけ・船／ポータル／深海／巨大魚／水中
+// エンチャント／オート釣りなし・金額はルミ規模へ圧縮する。
+// コイン同期プロトコル（/api/coin-sync/*）はそのまま使い、Bot側が
+// currency:"lumi" でルミ残高へ適用する（金額がルミ規模になるだけ）。
+// ワンタイムリンクの署名ペイロードに "w2": true があるセッション
+// だけ入室できる（Botが新世界メンバー確認済みの場合のみ付ける）。
+// セーブ等の保存先は Turso テーブル名／メモリキーへ lumi_ を付けて
+// コイン版と分離する（コイン版は従来テーブル名のまま）。
+const LUMI_MODE = (process.env.FISHING_MODE || '').trim() === 'lumi';
+const FISHING_MODE = LUMI_MODE ? 'lumi' : 'coin';
+const CURRENCY_NAME = LUMI_MODE ? 'ルミ' : 'コイン';
+const TABLE_PREFIX = LUMI_MODE ? 'lumi_' : '';
+const tableName = (name) => TABLE_PREFIX + name;
+// メモリストア（テスト専用）のキー分離。ルミ版では内部キーが
+// lumi_<id> になり、列挙時は元のキーへ戻して返す。コイン版は素通し。
+class PrefixedMap extends Map {
+  _k(key) { return typeof key === 'string' ? TABLE_PREFIX + key : key; }
+  _u(key) {
+    return (typeof key === 'string' && TABLE_PREFIX
+      && key.startsWith(TABLE_PREFIX)) ? key.slice(TABLE_PREFIX.length) : key;
+  }
+  get(key) { return super.get(this._k(key)); }
+  set(key, value) { return super.set(this._k(key), value); }
+  has(key) { return super.has(this._k(key)); }
+  delete(key) { return super.delete(this._k(key)); }
+  *entries() { for (const [k, v] of super.entries()) yield [this._u(k), v]; }
+  *keys() { for (const k of super.keys()) yield this._u(k); }
+  [Symbol.iterator]() { return this.entries(); }
+}
+class PrefixedSet extends Set {
+  _k(key) { return typeof key === 'string' ? TABLE_PREFIX + key : key; }
+  add(key) { return super.add(this._k(key)); }
+  has(key) { return super.has(this._k(key)); }
+  delete(key) { return super.delete(this._k(key)); }
+}
 // ================= ワールド定義（島・魚。データ駆動） =================
 // 島と魚の定義はサーバーが正本として持ち、GET /api/world とSSEの
 // snapshot／worldイベントでクライアントへ配る。クライアントは受け取った
@@ -555,6 +593,34 @@ const BUILTIN_ISLAND_IDS = new Set(BUILTIN_ISLANDS.map((i) => i.id));
 // 組み込み16島＋管理者追加10島まで（旧: 組み込み10＋追加10）
 const MAX_ISLANDS = 26;
 const MAX_FISH_PER_ISLAND = 40;
+// ルミ版の魚価格（基本価格・整数ルミ）と品揃え。売却額は makeFish の
+// ルミ式（サイズ係数0.85〜1.15×変異の緩和係数）で決まる。
+// 期待値（Luck0・変異込み・厳密計算は lumiFishPriceEV）:
+// 海 約1.43ルミ/匹、ため池 約1.60ルミ/匹。コモン／アンコモンは
+// 売却1ルミが基本で、レア2〜3、エピック4〜5、レジェンダリー8、
+// ミシック15、シークレット35（変異なし・中サイズで約35ルミ）。
+// 時給目安: 40〜50匹/時で序盤 約57〜71ルミ/時、上位装備（Luck80＋
+// サンゴエビ）でも50匹/時で約87−餌代約20＝約67ルミ/時。
+const LUMI_FISH_VALUES = {
+  '長靴': 1, 'コハダ': 1, 'イワシ': 1, 'アジ': 1, 'サバ': 1, 'サンマ': 1,
+  'イカ': 1, 'カニ': 1, 'フグ': 2, 'スズキ': 2, 'タイ': 2, 'ヒラメ': 3,
+  'タコ': 4, 'ブリ': 5, 'マグロ': 8, '金の魚': 15, '伝説のクマ魚': 35,
+  'フナ': 1, 'コイ': 1, 'ナマズ': 2, 'ブラックバス': 2, 'ライギョ': 3,
+  '錦鯉': 10,
+};
+const LUMI_ROD_IDS = ['wood', 'bamboo', 'carbon', 'yunagi', 'sky', 'coral'];
+const LUMI_BAIT_IDS = ['worm', 'shrimp', 'ami', 'squid', 'coralshrimp'];
+if (LUMI_MODE) {
+  const home = BUILTIN_ISLANDS.find((i) => i.id === 'home');
+  home.desc = '新世界の釣り場。海とため池で釣ってルミを稼ごう';
+  home.shop = { rods: LUMI_ROD_IDS.slice(), baits: LUMI_BAIT_IDS.slice(), boats: [] };
+  for (const f of home.fish) {
+    if (LUMI_FISH_VALUES[f.name] !== undefined) f.value = LUMI_FISH_VALUES[f.name];
+  }
+  for (const f of (POND_FISH_BY_ISLAND.home || [])) {
+    if (LUMI_FISH_VALUES[f.name] !== undefined) f.value = LUMI_FISH_VALUES[f.name];
+  }
+}
 
 // 管理者が追加した定義（Tursoから読み込む。未設定環境ではメモリのみ）
 let customIslands = []; // 島定義（fish込み）
@@ -616,11 +682,15 @@ const inAbyssZone = (x, z) => x >= ABYSS_ISLAND.ox - 34 && x <= ABYSS_ISLAND.ox 
   && z >= ABYSS_ISLAND.oz - 24 && z <= ABYSS_ISLAND.oz + 24;
 const DEEP_ALTAR = { x: 0, z: 2400 }; // エンチャントできる祭壇
 const DEEP_SPAWN = { x: 0, z: 2410 };
-const islandById = (id) => (id === DEEP_ISLAND.id
-  ? DEEP_ISLAND
-  : id === ABYSS_ISLAND.id
-    ? ABYSS_ISLAND
-    : ISLANDS.find((i) => i.id === id) || null);
+const islandById = (id) => {
+  // ルミ版では水中（隠し）・深海エリア自体が存在しない
+  if (LUMI_MODE && (id === DEEP_ISLAND.id || id === ABYSS_ISLAND.id)) return null;
+  return id === DEEP_ISLAND.id
+    ? DEEP_ISLAND
+    : id === ABYSS_ISLAND.id
+      ? ABYSS_ISLAND
+      : ISLANDS.find((i) => i.id === id) || null;
+};
 const inDeepZone = (x, z) => x >= DEEP_ISLAND.ox - 34 && x <= DEEP_ISLAND.ox + 34
   && z >= DEEP_ISLAND.oz - 24 && z <= DEEP_ISLAND.oz + 24;
 const dockPoint = (isl) => ({ x: isl.ox + DOCK_LOCAL.x, z: isl.oz + DOCK_LOCAL.z });
@@ -636,7 +706,7 @@ const PORTAL_USE_DIST = 4.5;
 const portalPoint = (isl) => ({ x: isl.ox + PORTAL_LOCAL.x, z: isl.oz + PORTAL_LOCAL.z });
 const portalArrivalPoint = (isl) => ({ x: isl.ox + PORTAL_ARRIVAL_LOCAL.x, z: isl.oz + PORTAL_ARRIVAL_LOCAL.z });
 const isPortalIsland = (isl) => !!(isl && isl.portal);
-const hasPortal = (isl) => !!isl && (isl.id === 'home' || !!isl.portal);
+const hasPortal = (isl) => !LUMI_MODE && !!isl && (isl.id === 'home' || !!isl.portal);
 // 地形（丘・ため池）の範囲: x±90 / z15..126（2026-12-18に島を約3倍へ拡大。
 // 旧 x±30 / z5..42 のローカル配置を3倍にスケールしたもの。建物・木・商人
 // などのオブジェクト自体の大きさは変えず、配置だけを広げている）。
@@ -1096,9 +1166,13 @@ const SEA_OBSTACLES = [
 // 通常海域（旧 x±360 / z-420..300 を中心展開と同じ2.5倍に拡張）
 const SEA_BOUNDS = { minX: -900, maxX: 900, minZ: -1050, maxZ: 750 };
 function rebuildWorld() {
-  ISLANDS = BUILTIN_ISLANDS.concat(customIslands).map((isl) => ({
+  // ルミ版はよりみち島1つだけ（管理者追加島・追加魚も取り込まない）
+  const sourceIslands = LUMI_MODE
+    ? BUILTIN_ISLANDS.filter((i) => i.id === 'home')
+    : BUILTIN_ISLANDS.concat(customIslands);
+  ISLANDS = sourceIslands.map((isl) => ({
     ...isl,
-    fish: (isl.fish || []).concat(customFish[isl.id] || []),
+    fish: (isl.fish || []).concat(LUMI_MODE ? [] : (customFish[isl.id] || [])),
     pondFish: (isl.pondFish && isl.pondFish.length)
       ? isl.pondFish
       : (POND_FISH_BY_ISLAND[isl.id] || DEFAULT_POND_FISH),
@@ -1122,25 +1196,25 @@ function rebuildWorld() {
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 51.6 - BOAT_RADIUS, maxX: isl.ox + 51.6 + BOAT_RADIUS, minZ: isl.oz - 4.2 - BOAT_RADIUS, maxZ: isl.oz + 16.2 + BOAT_RADIUS });
     LAND_RECTS.push({ island: isl.id, minX: isl.ox - 100.5 - BOAT_RADIUS, maxX: isl.ox + 100.5 + BOAT_RADIUS, minZ: isl.oz + 10.5 - BOAT_RADIUS, maxZ: isl.oz + 136.5 + BOAT_RADIUS });
   }
-  // 水中ゾーン（島一覧には無いが歩行範囲だけ共有する）
-  WALK_RECTS.push({
+  // 水中ゾーン（島一覧には無いが歩行範囲だけ共有する。ルミ版は無効）
+  if (!LUMI_MODE) WALK_RECTS.push({
     island: DEEP_ISLAND.id, pier: false,
     minX: DEEP_ISLAND.ox - 34, maxX: DEEP_ISLAND.ox + 34,
     minZ: DEEP_ISLAND.oz - 24, maxZ: DEEP_ISLAND.oz + 24,
   });
-  // 深海エリア（公開。歩行範囲は足場まわり）
-  WALK_RECTS.push({
+  // 深海エリア（公開。歩行範囲は足場まわり。ルミ版は無効）
+  if (!LUMI_MODE) WALK_RECTS.push({
     island: ABYSS_ISLAND.id, pier: false,
     minX: ABYSS_ISLAND.ox - 34, maxX: ABYSS_ISLAND.ox + 34,
     minZ: ABYSS_ISLAND.oz - 24, maxZ: ABYSS_ISLAND.oz + 24,
   });
-  OBSTACLES.push(
+  if (!LUMI_MODE) OBSTACLES.push(
     { x: ABYSS_ISLAND.ox - 12, z: ABYSS_ISLAND.oz - 2, r: 1.2 },
     { x: ABYSS_ISLAND.ox + 12, z: ABYSS_ISLAND.oz, r: 1.3 },
     { x: ABYSS_ISLAND.ox - 10, z: ABYSS_ISLAND.oz + 14, r: 1.0 },
     { x: ABYSS_ISLAND.ox + 10, z: ABYSS_ISLAND.oz + 15, r: 1.0 },
   );
-  OBSTACLES.push(
+  if (!LUMI_MODE) OBSTACLES.push(
     { x: DEEP_ALTAR.x, z: DEEP_ALTAR.z, r: 1.7 }, // 祭壇
     { x: DEEP_ISLAND.ox - 12, z: DEEP_ISLAND.oz - 8, r: 1.1 },
     { x: DEEP_ISLAND.ox + 13, z: DEEP_ISLAND.oz - 6, r: 1.3 },
@@ -1157,7 +1231,9 @@ const MAX_MOVE_SPEED = 10.6; // units/sec（走行9.0＋猶予。島拡大に合
 const FLY_MAX_SPEED = 34;
 const FLY_MAX_RISE = 14;
 const FLY_MAX_Y = 60;
-const FLY_BOUNDS = { minX: -1300, maxX: 1300, minZ: -1050, maxZ: 2050 }; // ポータル海域まで（管理者Fly用）
+const FLY_BOUNDS = LUMI_MODE
+  ? { minX: -280, maxX: 280, minZ: -280, maxZ: 340 } // ルミ版はよりみち島周辺だけ
+  : { minX: -1300, maxX: 1300, minZ: -1050, maxZ: 2050 }; // ポータル海域まで（管理者Fly用）
 function inRect(x, z, r) {
   return x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
 }
@@ -1507,12 +1583,17 @@ function normalizeAngle(a) {
   return r;
 }
 function allFishDefs() {
-  return ISLANDS.flatMap((isl) => isl.fish.concat(isl.pondFish || []))
-    .concat(ABYSS_FISH);
+  const base = ISLANDS.flatMap((isl) => isl.fish.concat(isl.pondFish || []));
+  return LUMI_MODE ? base : base.concat(ABYSS_FISH);
 }
 function worldDef() {
   return {
     version: worldVersion, islands: ISLANDS, catalog: catalogDef(),
+    mode: FISHING_MODE, currency: CURRENCY_NAME,
+    features: {
+      boats: !LUMI_MODE, portal: !LUMI_MODE, abyss: !LUMI_MODE,
+      giant: !LUMI_MODE, enchant: !LUMI_MODE, auto: !LUMI_MODE,
+    },
     weather: weatherAt(),
     tide: tideAt(),
     shadow: {
@@ -1521,7 +1602,7 @@ function worldDef() {
       spots: ISLANDS.map((isl) => shadowSpotAt(isl)),
     },
     npcs: npcDefs(),
-    abyss: {
+    abyss: LUMI_MODE ? null : {
       vortex: ABYSS_VORTEX, buoy: ABYSS_VORTEX, // buoyは旧クライアント互換
       island: ABYSS_ISLAND, fish: ABYSS_FISH,
     },
@@ -1723,6 +1804,16 @@ const NPC_TABLE = {
         'ここまで来た釣り人は滅多にいないよ。すごいね！'] },
   ],
 };
+const LUMI_NPC_LINES = {
+  '釣り人げん': ['桟橋の先は魚影が濃いぞ。遠くへ投げるほど良い魚が来るってもんだ。',
+    '雨の日は魚の警戒が緩む。いいのが寄ってくるよ。',
+    '大事な魚はバッグで🔒付けとけ。間違えて売っちまう前にさ。',
+    '腰がね、雨の前日だけ疼くんだ。今日は平気だよ。'],
+  'みなと': ['ため池の錦鯉、朝いちばんが一番きれいだよ。',
+    '霧の日はアタリが早いんだって。ほんとかな？',
+    'ねえ、感電した魚って見たことある？ビリビリ光るんだって。',
+    '魚を売るとルミがもらえるよ。竿を買うと、もっといい魚が釣れるんだって。'],
+};
 function npcDefs() {
   const out = [];
   for (const isl of ISLANDS) {
@@ -1731,7 +1822,8 @@ function npcDefs() {
       out.push({
         id: `${isl.id}-npc${i}`, islandId: isl.id, name: n.name, role: n.role,
         color: n.color, hat: n.hat, x: isl.ox + n.x * ISLAND_SCALE, z: isl.oz + n.z * ISLAND_SCALE,
-        quest: !!n.quest, lines: n.lines,
+        quest: !!n.quest,
+        lines: (LUMI_MODE && LUMI_NPC_LINES[n.name]) || n.lines,
       });
     });
   }
@@ -2059,9 +2151,34 @@ const BOATS = {
   adminboat:{ name: '🪽 運営の船',      icon: '🪽', price: 0,     level: 1,  speed: 64.8,   color: '#f7f3e8', accent: '#ffd166', emissive: '#6b5f3a', desc: '運営だけが乗れる天使の白い船。左右の大きな羽が羽ばたき、海をいちばん速く渡る' },
 };
 const CATALOGS = { rods: RODS, baits: BAITS, boats: BOATS };
+// ルミ版の価格上書き（竿は必要レベル据え置き、餌は20個パック価格）。
+// 船・管理者限定竿はカタログ自体から外す（購入も装備も不可）。
+const BAIT_PACK_SIZE = LUMI_MODE ? 20 : 5;
+if (LUMI_MODE) {
+  const lumiRodPrice = { bamboo: 80, carbon: 250, yunagi: 450, sky: 800, coral: 1400 };
+  for (const [id, price] of Object.entries(lumiRodPrice)) RODS[id].price = price;
+  const lumiBait = {
+    worm: { price: 2 }, shrimp: { price: 2 }, ami: { price: 4 },
+    squid: { price: 6 }, coralshrimp: { price: 8, level: 6 },
+  };
+  for (const [id, o] of Object.entries(lumiBait)) {
+    BAITS[id].price = o.price;
+    if (o.level !== undefined) BAITS[id].level = o.level;
+    BAITS[id].mutationMaxLevel = 99; // 島は1つ・必要レベル1なので常に有効
+    BAITS[id].desc = BAITS[id].desc.replace(/（Lv\d+までの島）/, '');
+  }
+}
 // クライアントへ配るカタログ（id付き配列）
 function catalogDef() {
-  const list = (cat) => Object.entries(cat).map(([id, v]) => ({ id, ...v }));
+  const list = (cat, ids) => Object.entries(cat)
+    .filter(([id]) => !ids || ids.includes(id))
+    .map(([id, v]) => ({ id, ...v }));
+  if (LUMI_MODE) {
+    return {
+      rods: list(RODS, LUMI_ROD_IDS), baits: list(BAITS, LUMI_BAIT_IDS),
+      boats: [],
+    };
+  }
   return { rods: list(RODS), baits: list(BAITS), boats: list(BOATS) };
 }
 // 島の品揃え（shop）の検証。未指定なら必要レベルに応じた既定の品揃え。
@@ -2109,9 +2226,18 @@ function soldAtIslands(kind, itemId) {
 }
 // テスト用に船の速度上限を上げる倍率（通常1）
 const BOAT_SPEED_MULT = Math.max(0.1, Number(process.env.FISHING_BOAT_SPEED_MULT || 1) || 1);
-function validRodId(id) { return Object.prototype.hasOwnProperty.call(RODS, id) ? id : 'wood'; }
-function validBaitId(id) { return Object.prototype.hasOwnProperty.call(BAITS, id) ? id : null; }
-function validBoatId(id) { return Object.prototype.hasOwnProperty.call(BOATS, id) ? id : null; }
+function validRodId(id) {
+  if (LUMI_MODE) return LUMI_ROD_IDS.includes(id) ? id : 'wood';
+  return Object.prototype.hasOwnProperty.call(RODS, id) ? id : 'wood';
+}
+function validBaitId(id) {
+  if (LUMI_MODE) return LUMI_BAIT_IDS.includes(id) ? id : null;
+  return Object.prototype.hasOwnProperty.call(BAITS, id) ? id : null;
+}
+function validBoatId(id) {
+  if (LUMI_MODE) return null; // ルミ版は船なし（申告があっても無効）
+  return Object.prototype.hasOwnProperty.call(BOATS, id) ? id : null;
+}
 // 運営限定船は管理者だけ使える（クライアント申告のboatIdを鵜呑みにしない）
 function usableBoatId(discordId, id) {
   const boatId = validBoatId(id);
@@ -2195,6 +2321,45 @@ const size = Math.min(hi, lo + Math.floor(sizeRoll * (hi - lo + 1)));
   }
   return makeFish(def, mutations, size);
 }
+// ルミ版の売却額：基本価格×サイズ係数（0.85〜1.15）×変異緩和係数
+// （変異倍率の超過分の30%だけ効く。黄金5倍→2.2倍、宇宙15倍→5.2倍、
+// 二重上限30倍→9.7倍）。整数ルミで最低1ルミ。
+function lumiFishPrice(value, sizeRatio, totalMult) {
+  const sizeFactor = 0.85 + 0.3 * sizeRatio;
+  const mutFactor = 1 + (Math.min(totalMult, MUTATION_TOTAL_CAP) - 1) * 0.3;
+  return Math.max(1, Math.round(value * sizeFactor * mutFactor));
+}
+// ルミ版の1匹あたり期待売却額（サイズ一様・変異分布・二重変異・
+// 餌の変異倍率込みの厳密計算。図鑑報酬と経済検証に使う）
+function lumiFishPriceEV(def, mutationMult = 1) {
+  const mutMult = Math.max(1, Math.min(12, Number(mutationMult) || 1));
+  const firstWeights = VARIANTS.map(
+    (v) => v[2] * (v[0] === 'なし' ? 1 : mutMult));
+  const firstTotal = firstWeights.reduce((a, w) => a + w, 0);
+  const sizeSteps = 20;
+  const priceAt = (totalMult) => {
+    let sum = 0;
+    for (let i = 0; i < sizeSteps; i++) {
+      sum += lumiFishPrice(def.value, (i + 0.5) / sizeSteps, totalMult);
+    }
+    return sum / sizeSteps;
+  };
+  let ev = 0;
+  VARIANTS.forEach((v, i) => {
+    const pFirst = firstWeights[i] / firstTotal;
+    if (v[0] === 'なし') { ev += pFirst * priceAt(1); return; }
+    ev += pFirst * (1 - MUTATION_SECOND_RATE) * priceAt(v[1]);
+    const seconds = VARIANTS.filter(
+      (v2) => v2[0] !== 'なし' && v2[0] !== v[0]);
+    const secondTotal = seconds.reduce((a, v2) => a + v2[2] * mutMult, 0);
+    for (const v2 of seconds) {
+      const pSecond = (v2[2] * mutMult) / secondTotal;
+      ev += pFirst * MUTATION_SECOND_RATE * pSecond
+        * priceAt(Math.min(MUTATION_TOTAL_CAP, v[1] * v2[1]));
+    }
+  });
+  return ev;
+}
 // 定義・変異・サイズから釣果オブジェクトを作る（通常抽選と管理者パネルの
 // 魚付与／次回釣果固定で共通。価格・重さ・XPの計算式はここが正本）。
 // variant は VARIANTS要素1つでも、変異名／要素の配列（最大2つ）でもよい。
@@ -2205,9 +2370,11 @@ function makeFish(def, variant, size) {
   // 単体のVARIANTS要素・変異名・それらの配列のどれでも正規化できる
   const entries = normalizeMutations(variant);
   const totalMult = mutationTotalMult(entries);
-  const price = Math.max(1, Math.round(def.value * sizeFactor * totalMult));
+  const price = LUMI_MODE
+    ? lumiFishPrice(def.value, (size - lo) / Math.max(1, hi - lo), totalMult)
+    : Math.max(1, Math.round(def.value * sizeFactor * totalMult));
   const weightKg = Math.max(0.01, Math.round(def.weightCoef * (size / 100) ** 3 * 1000) / 1000);
-  const xp = Math.round(8 + price / 10);
+  const xp = LUMI_MODE ? Math.round(6 + price * 0.8) : Math.round(8 + price / 10);
   const fish = {
     name: def.name, value: def.value, size,
     sizeFactor: Math.round(sizeFactor * 100) / 100,
@@ -2221,7 +2388,7 @@ function makeFish(def, variant, size) {
 
 // 魚の強さ（リール戦の難しさと最低所要時間）。価格とサイズで決まる。
 function fishPower(fish) {
-  const p = Math.min(3, fish.price / 250) + Math.min(1, fish.size / 120);
+  const p = Math.min(3, fish.price / (LUMI_MODE ? 12 : 250)) + Math.min(1, fish.size / 120);
   return Math.round(p * 100) / 100; // 0〜4程度
 }
 function minReelMs(fish) {
@@ -2268,7 +2435,8 @@ const MAX_REEL_MS = 60000;
 // 旧0.5%から引き上げ）。「石拾い」系エンチャントの stoneMult が
 // この確率に掛かる（石拾いIで1.6%、石探しIで2.8%、石の磁石Iで4.8%）。
 // 魚とは別枠のアイテムで、売却はできない（エンチャント専用）。
-const STONE_RATE = Math.max(0, Math.min(1,
+// ルミ版は祭壇（水中エンチャント）無効のため石もドロップしない
+const STONE_RATE = LUMI_MODE ? 0 : Math.max(0, Math.min(1,
   Number(process.env.FISHING_STONE_RATE ?? 0.008) || 0));
 // ---- 巨大魚イベント ----
 // 海のどこか（島から離れた沖）に巨大魚が現れ、10分間だけ船上から
@@ -2343,6 +2511,7 @@ glow: Math.min(10, (ENCHANT_RARITY_RANK[def.rarity] || 1) + tier - 1),
  };
 }
 const validEnchantLevel = (v) => {
+if (LUMI_MODE) return 0; // ルミ版はエンチャントなし
 const n = Math.floor(Number(v));
 return Number.isFinite(n)? Math.max(0, Math.min(10, n)): 0;
  };
@@ -2460,7 +2629,7 @@ const giantAutoDelay = () => GIANT_AUTO_MIN_MS
   + Math.random() * (GIANT_AUTO_MAX_MS - GIANT_AUTO_MIN_MS);
 let giantNextAutoAt = Date.now() + giantAutoDelay();
 function publicGiantEvent() {
-  if (!giantEvent) return null;
+  if (LUMI_MODE || !giantEvent) return null;
   const near = nearestDockIsland(giantEvent.x, giantEvent.z);
   return {
     id: giantEvent.id, x: giantEvent.x, z: giantEvent.z,
@@ -2511,6 +2680,7 @@ function giantDirectionText(x, z) {
   return `${near.island.name}の${dirs[idx]}の沖`;
 }
 function startGiantEvent(auto) {
+  if (LUMI_MODE) return null; // ルミ版は巨大魚イベントなし
   if (giantEvent) return null;
   const spot = pickGiantSpot();
   if (!spot) return null;
@@ -2948,6 +3118,9 @@ function b64url(buf) {
 function signSession(user, secret) {
   const payload = b64url(JSON.stringify({
     id: user.id, name: user.name, exp: Date.now() + SESSION_TTL_MS,
+    // ルミ版: 新世界メンバー確認済み（w2）のセッションだけ遊べる。
+    // w2 が無い既存セッション形式はそのまま読める（後方互換）
+    ...(user.w2 === true ? { w2: true } : {}),
   }));
   const sig = crypto.createHmac('sha256', secret).update(payload).digest();
   return `${payload}.${b64url(sig)}`;
@@ -2967,7 +3140,10 @@ function verifySession(token, secret) {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (!data || typeof data.id !== 'string' || !/^\d{5,25}$/.test(data.id)) return null;
     if (!Number.isFinite(data.exp) || data.exp <= Date.now()) return null;
-    return { id: data.id, name: sanitizeText(data.name, 32) || 'ゲスト' };
+    return {
+      id: data.id, name: sanitizeText(data.name, 32) || 'ゲスト',
+      w2: data.w2 === true,
+    };
   } catch (_) {
     return null;
   }
@@ -2978,6 +3154,13 @@ function sessionUser(req) {
   if (!cfg.configured) return null;
   return verifySession(parseCookies(req)[SESSION_COOKIE], cfg.sessionSecret);
 }
+// ルミ版の入室資格: 認証設定済み環境では w2 セッションだけ。
+// ゲスト環境（認証未設定）は従来通り入れる（開発・テスト用）。
+function lumiAccessDenied(session) {
+  return LUMI_MODE && authConfig().configured
+    && !(session && session.w2 === true);
+}
+const LUMI_W2_ERROR = '新世界のメンバー専用だよ。Discordの#新世界のボタンから入ってね';
 
 // ---- ワンタイムログインリンク（Discordの /3d釣り から発行） ----
 // カジノ方式: Botが共有秘密 COIN_SYNC_SECRET で HMAC 署名した短命トークンを
@@ -2986,7 +3169,7 @@ function sessionUser(req) {
 // 有効期限5分・nonceで1回限り（再利用は拒否）。署名対象に用途文字列を
 // 含めるので、コイン同期APIの秘密そのものとは互換にならない。
 const LOGIN_LINK_TTL_SEC = 300;
-const usedLoginNonces = new Map(); // nonce -> exp(ms)（メモリ用・掃除つき）
+const usedLoginNonces = new PrefixedMap(); // nonce -> exp(ms)（メモリ用・掃除つき）
 let loginNoncesTableReady = null;
 function loginLinkSignature(payload, secret) {
   return b64url(crypto.createHmac('sha256', secret)
@@ -3028,6 +3211,8 @@ function inspectLoginLinkToken(token, secret) {
         name: sanitizeText(data.name, 32) || 'ゲスト',
         nonce: data.nonce,
         expMs: data.exp * 1000,
+        // Botが新世界メンバー確認済みの場合のみ "w2": true が入る
+        w2: data.w2 === true,
       },
     };
   } catch (_) {
@@ -3106,8 +3291,9 @@ function escapeHtmlText(s) {
 function loginLinkPage({ token, name, error }) {
   const body = error
     ? `<p class="err">${escapeHtmlText(error)}</p>
-       <p class="sub">Discordの株価ボード「🎮遊ぶ」→「🎣 釣り」か、<br>
-       <code>/3d釣り</code> から新しいリンクをもらってね。</p>
+       <p class="sub">${LUMI_MODE
+        ? 'Discordの <code>#新世界</code> のボタンから<br>新しいリンクをもらってね。'
+        : 'Discordの株価ボード「🎮遊ぶ」→「🎣 釣り」か、<br>\n       <code>/3d釣り</code> から新しいリンクをもらってね。'}</p>
        <a class="btn ghost" href="/">トップへ戻る</a>`
     : `<p class="sub">${escapeHtmlText(name)} さんとしてログインするよ。<br>
        下のボタンを押すと釣り桟橋に入れるよ。</p>
@@ -3167,6 +3353,14 @@ function tursoValue(cell) {
 }
 
 async function tursoExec(cfg, sql, args) {
+  // ルミ版は全テーブルへ lumi_ 接頭辞を付けてコイン版と分離する
+  // （例: fishing_wallets -> lumi_fishing_wallets）。
+  // コイン版は従来テーブル名のまま（既存データ互換）。
+  if (LUMI_MODE) {
+    sql = String(sql).replace(
+      /\bfishing_(accounts|positions|auto_grants|wallets|ledger|bag|quests|gifts|stats|world_defs|login_nonces)\b/g,
+      'lumi_fishing_$1');
+  }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 5000);
   let data;
@@ -3219,7 +3413,7 @@ function ensureAccountsTable(cfg) {
 // メモリストア（FISHING_WALLET_STORE=memory）ではメモリ。ゲストは保存しない。
 // 位置はサーバーが把握している通常位置だけを保存する（スペクテーターの
 // 飛行位置はクライアント側だけのものなので、そもそもサーバーに来ない）。
-const memoryPositionStore = new Map(); // discord_id -> {island,x,z,rotY,at}
+const memoryPositionStore = new PrefixedMap(); // discord_id -> {island,x,z,rotY,at}
 let positionsTableReady = null;
 function ensurePositionsTable(cfg) {
   if (!positionsTableReady) {
@@ -3306,7 +3500,7 @@ async function loadPosition(discordId) {
 // 永続化は位置保存と同じ方式：本番はTurso（fishing_auto_grants）、
 // テスト用メモリストアではメモリ。判定の正本はサーバー側のこの集合で、
 // クライアント申告は信用しない。
-const memoryAutoGrants = new Set(); // discord_id
+const memoryAutoGrants = new PrefixedSet(); // discord_id
 let autoGrantsTableReady = null;
 function ensureAutoGrantsTable(cfg) {
   if (!autoGrantsTableReady) {
@@ -3320,6 +3514,7 @@ function ensureAutoGrantsTable(cfg) {
   return autoGrantsTableReady;
 }
 async function loadAutoGrant(discordId) {
+  if (LUMI_MODE) return false; // ルミ版はオート釣り無効
   if (!discordId) return false;
   if (memoryAutoGrants.has(discordId)) return true;
   const cfg = authConfig();
@@ -3334,6 +3529,7 @@ async function loadAutoGrant(discordId) {
   return false;
 }
 async function saveAutoGrant(discordId, granted, grantedBy) {
+  if (LUMI_MODE) return; // ルミ版はオート釣り無効（付与もしない）
   if (granted) memoryAutoGrants.add(discordId);
   else memoryAutoGrants.delete(discordId);
   const cfg = authConfig();
@@ -3356,7 +3552,7 @@ async function saveAutoGrant(discordId, granted, grantedBy) {
 // 増減させる（クライアントは譲渡前にクラウド保存をflushし、結果の所持数を
 // 受け取って自分のセーブへ反映する）。テスト用メモリストアではメモリに
 // セーブを保持する（/api/save も同じ場所を使う）。
-const memoryAccountSaves = new Map(); // discord_id -> {save, updatedAt}
+const memoryAccountSaves = new PrefixedMap(); // discord_id -> {save, updatedAt}
 function memorySaveMode() {
   return (process.env.FISHING_WALLET_STORE || '').trim() === 'memory';
 }
@@ -3446,6 +3642,11 @@ function findSafeSpotNear(x, z) {
 }
 function validateSavedPosition(raw) {
   if (!raw || typeof raw !== 'object') return null;
+  // ルミ版: 保存位置がよりみち島以外なら広場へ寄せる
+  if (LUMI_MODE && raw.island && raw.island !== 'home') {
+    const spot = plazaPoint(islandById('home'));
+    return { island: 'home', x: spot.x, z: spot.z, rotY: 0 };
+  }
   let x = Number(raw.x);
   let z = Number(raw.z);
   if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
@@ -3594,9 +3795,9 @@ function walletStoreKind(cfg) {
 
 // ---- インメモリストア（テスト専用） ----
 const memoryWalletStore = {
-  wallets: new Map(), // discord_id -> row
-  ledger: new Map(), // tx_id -> entry
-  bag: new Map(), // id -> record
+  wallets: new PrefixedMap(), // discord_id -> row
+  ledger: new PrefixedMap(), // tx_id -> entry
+  bag: new PrefixedMap(), // id -> record
 };
 const memoryStore = {
   async getWallet(user) {
@@ -4053,9 +4254,15 @@ async function walletBuy(store, user, body, ctx) {
     const item = catalog ? catalog[itemId] : null;
     const packs = kind === 'bait'
       ? Math.max(1, Math.min(20, Math.floor(Number(body.packs) || 1))) : 1;
-    const price = item ? (kind === 'bait' ? item.price * 5 * packs : item.price) : 0;
+    // ルミ版の餌は20個パック価格（price がそのままパック価格）。
+    // コイン版は1個価格×5個単位のまま
+    const price = item
+      ? (kind === 'bait'
+        ? (LUMI_MODE ? item.price * packs : item.price * 5 * packs)
+        : item.price)
+      : 0;
     const detail = item
-      ? (kind === 'bait' ? `${item.name}×${packs * 5}` : item.name) : '';
+      ? (kind === 'bait' ? `${item.name}×${packs * BAIT_PACK_SIZE}` : item.name) : '';
     const fingerprint = `buy:${kind}:${itemId}:${packs}`;
     const replay = await txReplay(store, txId, user.id, {
       kind: 'buy', fingerprint,
@@ -4065,6 +4272,9 @@ async function walletBuy(store, user, body, ctx) {
     if (replay) return txConflict();
     if (!item || item.price <= 0) {
       return { status: 400, data: { ok: false, error: '買えない商品だよ' } };
+    }
+    if (LUMI_MODE && kind === 'boat') {
+      return { status: 400, data: { ok: false, error: 'ルミ版では船は売っていないよ' } };
     }
     // 販売島チェック：今いる島の品揃えに無い商品は買えない
     const shopKey = kind === 'rod' ? 'rods' : kind === 'boat' ? 'boats' : 'baits';
@@ -4108,7 +4318,7 @@ async function walletBuy(store, user, body, ctx) {
       return {
         status: 400,
         data: {
-          ok: false, error: 'コインが足りないよ',
+          ok: false, error: `${CURRENCY_NAME}が足りないよ`,
           balance: before.balance, price,
         },
       };
@@ -4154,7 +4364,7 @@ async function walletInit(store, user, body) {
 // クエストと贈り物（受け取り箱）はサーバー保存（Turso / テスト用メモリ）。
 // 報酬コインは売却と同じ台帳経由でDiscordコインへ同期される。
 const QUEST_MAX_ACTIVE = 3;
-const memoryFeatureStore = { quests: new Map(), gifts: new Map() };
+const memoryFeatureStore = { quests: new PrefixedMap(), gifts: new PrefixedMap() };
 let featureTablesReady = null;
 function ensureFeatureTables(cfg) {
   if (!featureTablesReady) {
@@ -4336,8 +4546,11 @@ const QUEST_PHRASES = {
     '%sで釣れる%sを%d匹、頼めないかな'],
   rarity: ['レア以上の魚を%d匹釣ってきてほしい', 'いい魚が見たいんだ。レア以上を%d匹頼むよ',
     'レア以上を%d匹釣れたら、腕前を認めるよ'],
-  sell: ['魚を売って合計%dコイン稼いでほしい', '商売の勉強だ。魚を売って%dコイン稼いでみて',
-    '合計%dコイン分の魚を売ってきてくれ'],
+  sell: LUMI_MODE
+    ? ['魚を売って合計%dルミ稼いでほしい', '商売の勉強だ。魚を売って%dルミ稼いでみて',
+      '合計%dルミ分の魚を売ってきてくれ']
+    : ['魚を売って合計%dコイン稼いでほしい', '商売の勉強だ。魚を売って%dコイン稼いでみて',
+      '合計%dコイン分の魚を売ってきてくれ'],
   count: ['どんな魚でもいいから%d匹釣ってきてほしい', '数で勝負だ。魚を%d匹釣ってきて',
     '魚なら何でもいい。%d匹頼んだよ'],
 };
@@ -4361,7 +4574,9 @@ function generateQuest(user, giver, island, level) {
       type, target_name: def.name, need,
       title: `${def.name}を${need}匹`,
       desc: questDesc('fish', isl.name, def.name, need),
-      reward_coins: Math.round((def.value * need * 0.8 + 60) * scale),
+      reward_coins: LUMI_MODE
+        ? Math.round(def.value * need * 0.8) + 5
+        : Math.round((def.value * need * 0.8 + 60) * scale),
       reward_xp: Math.round(30 * scale + need * 8),
     };
   } else if (type === 'rarity') {
@@ -4370,16 +4585,20 @@ function generateQuest(user, giver, island, level) {
       type, target_tier: 2, need,
       title: `レア以上を${need}匹`,
       desc: questDesc('rarity', need),
-      reward_coins: Math.round(220 * scale),
+      reward_coins: LUMI_MODE ? Math.round(12 * scale) : Math.round(220 * scale),
       reward_xp: Math.round(45 * scale),
     };
   } else if (type === 'sell') {
-    const need = Math.round((300 + Math.random() * 500) * scale / 10) * 10;
+    const need = LUMI_MODE
+      ? Math.round((20 + Math.random() * 30) * scale)
+      : Math.round((300 + Math.random() * 500) * scale / 10) * 10;
     q = {
       type, need,
-      title: `合計${need}コイン分売る`,
+      title: `合計${need}${CURRENCY_NAME}分売る`,
       desc: questDesc('sell', need),
-      reward_coins: Math.round(need * 0.25 + 50),
+      reward_coins: LUMI_MODE
+        ? Math.round(need * 0.25 + 5)
+        : Math.round(need * 0.25 + 50),
       reward_xp: Math.round(35 * scale),
     };
   } else {
@@ -4388,7 +4607,7 @@ function generateQuest(user, giver, island, level) {
       type: 'count', need,
       title: `魚を${need}匹釣る`,
       desc: questDesc('count', need),
-      reward_coins: Math.round(150 * scale),
+      reward_coins: LUMI_MODE ? Math.round(10 * scale) : Math.round(150 * scale),
       reward_xp: Math.round(40 * scale),
     };
   }
@@ -4517,7 +4736,7 @@ async function questAbandon(fs2, user, body) {
 // クエスト達成数は fishing_quests の claimed 件数をそのまま使う。
 // レベルだけは従来通りセーブ／profile同期の値を補助条件として使う
 // （レベル単独では解放できず、必ずミッション系条件が要る）。
-const memoryStatsStore = new Map(); // discord_id -> stats
+const memoryStatsStore = new PrefixedMap(); // discord_id -> stats
 let statsTableReady = null;
 function ensureStatsTable(cfg) {
   if (!statsTableReady) {
@@ -4780,11 +4999,32 @@ function poolExpectedValue(pool) {
   let tw = 0, sum = 0;
   for (const f of pool || []) {
     tw += f.weight;
-    sum += f.weight * f.value * (f.maxCm > f.minCm ? 1.15 : 0.7);
+    sum += LUMI_MODE
+      ? f.weight * lumiFishPriceEV(f)
+      : f.weight * f.value * (f.maxCm > f.minCm ? 1.15 : 0.7);
   }
-  return tw > 0 ? sum / tw * 1.4198 : 0;
+  if (!(tw > 0)) return 0;
+  return LUMI_MODE ? sum / tw : sum / tw * 1.4198;
 }
-const ACHIEVEMENTS = [
+const ACHIEVEMENTS = LUMI_MODE ? [
+  // ルミ版実績（合計1,685ルミの一回限り。図鑑報酬237ルミと合わせても約1,922ルミ）
+  ...[[10, 5], [50, 15], [100, 30], [300, 80], [1000, 200], [3000, 500]]
+    .map(([need, coins]) => ({
+      metric: 'totalCatches', need, coins, icon: '🎣', label: `累計${need}匹`,
+    })),
+  ...[[1, 5], [10, 20], [50, 60], [200, 200]]
+    .map(([need, coins]) => ({
+      metric: 'mutantCatches', need, coins, icon: '✨', label: `変異魚${need}匹`,
+    })),
+  ...[[5, 20], [10, 50], [15, 120], [21, 300]]
+    .map(([need, coins]) => ({
+      metric: 'mutantSpecies', need, coins, icon: '🌈', label: `変異${need}種`,
+    })),
+  ...[[50, 5], [100, 15], [200, 60]]
+    .map(([need, coins]) => ({
+      metric: 'maxSizeCm', need, coins, icon: '📏', label: `最大${need}cm`,
+    })),
+] : [
   // [metric, need, coins, icon, label]
   ...[[10, 100], [50, 300], [100, 800], [300, 2000], [1000, 6000], [3000, 15000]]
     .map(([need, coins]) => ({
@@ -4816,7 +5056,7 @@ function rewardDefs(st) {
     pool: isl.fish.concat(isl.pondFish || []),
     seaPool: isl.fish,
   }));
-  dexPools.push({
+  if (!LUMI_MODE) dexPools.push({
     id: ABYSS_ISLAND.id, name: ABYSS_ISLAND.name, icon: ABYSS_ISLAND.icon,
     requiredLevel: ABYSS_ISLAND.requiredLevel,
     pool: ABYSS_FISH, seaPool: ABYSS_FISH,
@@ -4826,9 +5066,11 @@ function rewardDefs(st) {
     const names = [...new Set(d.pool.map((f) => f.name))];
     totalSpecies += names.length;
     const found = names.filter((n) => (st.species || {})[n] > 0).length;
-    // 島コンプ報酬はその島の期待値の約5匹分（一回限り）
-    const coins = Math.max(100,
-      Math.round(poolExpectedValue(d.seaPool) * 5 / 10) * 10);
+    // 島コンプ報酬はその島の期待値の約5匹分（一回限り）。
+    // ルミ版は期待値約1.6ルミ/匹なので約10ルミ
+    const coins = LUMI_MODE
+      ? Math.max(5, Math.round(poolExpectedValue(d.seaPool) * 5))
+      : Math.max(100, Math.round(poolExpectedValue(d.seaPool) * 5 / 10) * 10);
     defs.push({
       id: `dex:${d.id}`, kind: 'dex', icon: d.icon,
       label: `${d.name}の図鑑コンプリート`,
@@ -4837,8 +5079,9 @@ function rewardDefs(st) {
     });
   }
   const dexFound = Object.keys(st.species || {}).length;
-  for (const [need, coins] of [[25, 500], [50, 1000], [100, 2500],
-    [150, 5000], [200, 10000]]) {
+  for (const [need, coins] of (LUMI_MODE
+    ? [[10, 20], [20, 60]]
+    : [[25, 500], [50, 1000], [100, 2500], [150, 5000], [200, 10000]])) {
     if (need >= totalSpecies) continue;
     defs.push({
       id: `dexmilestone:${need}`, kind: 'dexmilestone', icon: '📖',
@@ -4849,7 +5092,7 @@ function rewardDefs(st) {
   defs.push({
     id: 'dex:all', kind: 'dex', icon: '👑',
     label: '全図鑑コンプリート', current: dexFound, need: totalSpecies,
-    coins: 30000, xp: 500,
+    coins: LUMI_MODE ? 150 : 30000, xp: LUMI_MODE ? 200 : 500,
   });
   for (const a of ACHIEVEMENTS) {
     defs.push({
@@ -4900,7 +5143,11 @@ function dailyOrders(now = Date.now()) {
     if (f.value > 1200) continue;
     eligible.push(f);
   }
-  const bands = [
+  const bands = LUMI_MODE ? [
+    { min: 0, max: 2, label: '手軽な注文' },
+    { min: 2, max: 4, label: 'こだわり注文' },
+    { min: 4, max: 1201, label: '高級注文' },
+  ] : [
     { min: 0, max: 100, label: '手軽な注文' },
     { min: 100, max: 400, label: 'こだわり注文' },
     { min: 400, max: 1201, label: '高級注文' },
@@ -4916,13 +5163,14 @@ function dailyOrders(now = Date.now()) {
     return {
       id: `${date}:${i}`, date, index: i, label: band.label,
       fishName: def.name, rarity: def.rarity, value: def.value,
-      xp: Math.min(80, 20 + Math.round(def.value / 20)),
+      xp: LUMI_MODE ? 10 + def.value * 2
+        : Math.min(80, 20 + Math.round(def.value / 20)),
     };
   }).filter(Boolean);
 }
 function orderReward(price, value) {
   const p = Math.max(0, Math.floor(Number(price)) || 0);
-  const cap = Math.round((Number(value) || 0) * 2.2) + 200;
+  const cap = Math.round((Number(value) || 0) * 2.2) + (LUMI_MODE ? 3 : 200);
   return Math.max(p, Math.min(Math.round(p * 1.35), cap));
 }
 // 進捗ビュー（純粋組み立て。ランキングは別途付ける）
@@ -5365,7 +5613,13 @@ const APPRAISE_FROM_NONE = [
 ];
 const APPRAISE_MAX = 3;
 const APPRAISE_UP_RATE = 0.40;
-function appraiseFee(price) { return Math.max(10, Math.ceil(price * 0.12)); }
+function appraiseFee(price) {
+  // ルミ版は価格が小さいため最低1ルミ・5%（緩和価格式では鑑定の
+  // 期待上昇が約+4〜5%のため、現行12%・最低10は過大）
+  return LUMI_MODE
+    ? Math.max(1, Math.ceil(price * 0.05))
+    : Math.max(10, Math.ceil(price * 0.12));
+}
 // 鑑定で上げる対象（entries は倍率降順）。戻り値は entries 内の位置、
 // 上げられるものが無ければ -1。変異なしは対象外として -1（付与抽選側）。
 function appraiseTargetPos(entries) {
@@ -5408,7 +5662,7 @@ async function walletAppraise(store, user, body) {
     const fee = appraiseFee(rec.price);
     const before = await walletView(store, user);
     if (before.balance < fee) {
-      return { status: 400, data: { ok: false, error: 'コインが足りないよ', balance: before.balance, price: fee } };
+      return { status: 400, data: { ok: false, error: `${CURRENCY_NAME}が足りないよ`, balance: before.balance, price: fee } };
     }
     let nextEntries = curEntries;
     const r = Math.random();
@@ -5430,7 +5684,11 @@ async function walletAppraise(store, user, body) {
     const oldMult = mutationTotalMult(curEntries);
     const newMult = applyMutationsToFish(fish, nextEntries);
     fish.appraised = (fish.appraised || 0) + 1;
-    const newPrice = Math.max(1, Math.round(rec.price * newMult / oldMult));
+    // ルミ版は変異緩和係数の比で価格を更新する（makeFish と整合）
+    const lumiFactor = (m) => 1 + (Math.min(m, MUTATION_TOTAL_CAP) - 1) * 0.3;
+    const newPrice = LUMI_MODE
+      ? Math.max(1, Math.round(rec.price * lumiFactor(newMult) / lumiFactor(oldMult)))
+      : Math.max(1, Math.round(rec.price * newMult / oldMult));
     fish.price = newPrice;
     const fromNames = curEntries.map((v) => v[0]);
     const toNames = nextEntries.map((v) => v[0]);
@@ -5583,7 +5841,7 @@ function coinSyncAuth(req) {
 // 追加した島・魚はTurso（fishing_world_defs）に保存し、再起動後も残る。
 // テスト用メモリストア（FISHING_WALLET_STORE=memory）ではメモリに保持。
 // どちらも無い環境（ゲスト開発）ではメモリのみで、再起動で消える。
-const memoryWorldStore = { islands: new Map(), fish: new Map() }; // fish: islandId\nname -> {islandId, def}
+const memoryWorldStore = { islands: new PrefixedMap(), fish: new PrefixedMap() }; // fish: islandId\nname -> {islandId, def}
 let worldTableReady = null;
 function ensureWorldTable(cfg) {
   if (!worldTableReady) {
@@ -5686,6 +5944,7 @@ let worldLoadPromise = null;
 function ensureWorldLoaded() {
   if (!worldLoadPromise) {
     worldLoadPromise = (async () => {
+      if (LUMI_MODE) return; // ルミ版は組み込みのよりみち島だけ（追加島・魚なし）
       const cfg = authConfig();
       if (worldStoreKind(cfg) !== 'turso') return;
       try {
@@ -5896,6 +6155,15 @@ function validateSaveData(v) {
 
 const indexHtml = () => fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
 const adminHtml = () => fs.readFileSync(path.join(__dirname, 'public', 'admin.html'));
+// 配信HTMLへモードを注入する。ルミ版は通貨表記「コイン」を全て
+// 「ルミ」へ置換する（クライアントの表示文言・ヘルプ含む）。
+// コイン版はトークン置換のみで従来と同一表示。
+function serveHtml(buf) {
+  let html = buf.toString('utf8')
+    .replaceAll('__FISHING_MODE_VALUE__', FISHING_MODE);
+  if (LUMI_MODE) html = html.replaceAll('コイン', 'ルミ');
+  return html;
+}
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -5903,17 +6171,20 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      return res.end(indexHtml());
+      return res.end(serveHtml(indexHtml()));
     }
     // 管理画面（別ページ）。HTML自体は誰でも開けるが、データ取得・保存は
     // /api/admin/world/* が管理者セッション（または共有秘密）で守る。
     // 未ログイン・管理者以外には画面側でその旨を表示する。
     if (req.method === 'GET' && (url.pathname === '/admin' || url.pathname === '/admin.html')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      return res.end(adminHtml());
+      return res.end(serveHtml(adminHtml()));
     }
     if (req.method === 'GET' && url.pathname === '/api/health') {
-      return sendJson(res, 200, { ok: true, players: visibleCount() });
+      return sendJson(res, 200, {
+        ok: true, players: visibleCount(),
+        mode: FISHING_MODE, currency: CURRENCY_NAME,
+      });
     }
 
     // ---- 観戦用公開API（認証なし・読み取り専用）----
@@ -5946,6 +6217,7 @@ const server = http.createServer(async (req, res) => {
       const cfg = authConfig();
       return sendJson(res, 200, {
         ok: true, configured: cfg.configured,
+        mode: FISHING_MODE, currency: CURRENCY_NAME,
         user: cfg.configured ? sessionUser(req) : null,
       });
     }
@@ -6130,6 +6402,11 @@ const server = http.createServer(async (req, res) => {
         }));
       }
       const user = inspected.user;
+      // ルミ版は新世界メンバー確認済み（w2）のリンクだけ入れる。
+      // w2なしリンクは nonce を消費せず案内を出す
+      if (LUMI_MODE && user.w2 !== true) {
+        return sendPage(loginLinkPage({ error: LUMI_W2_ERROR }));
+      }
       if (req.method === 'GET') {
         // 先読み・プレビュー対策: ここではnonceを消費しない
         if (await isLoginNonceUsed(cfg, user.nonce)) {
@@ -6173,6 +6450,9 @@ const server = http.createServer(async (req, res) => {
       const cfg = authConfig();
       const user = cfg.configured ? sessionUser(req) : null;
       if (!user) return sendJson(res, 401, { ok: false, error: 'ログインが必要です' });
+      if (lumiAccessDenied(user)) {
+        return sendJson(res, 403, { ok: false, error: LUMI_W2_ERROR, code: 'w2_required' });
+      }
       if (memorySaveMode()) {
         const rec = await readAccountSave(user.id);
         return sendJson(res, 200, {
@@ -6204,6 +6484,9 @@ const server = http.createServer(async (req, res) => {
       const cfg = authConfig();
       const user = cfg.configured ? sessionUser(req) : null;
       if (!user) return sendJson(res, 401, { ok: false, error: 'ログインが必要です' });
+      if (lumiAccessDenied(user)) {
+        return sendJson(res, 403, { ok: false, error: LUMI_W2_ERROR, code: 'w2_required' });
+      }
       let raw;
       try {
         raw = await readRawBody(req, SAVE_BODY_LIMIT);
@@ -6255,6 +6538,9 @@ const server = http.createServer(async (req, res) => {
       if (cfg.configured && !user) {
         return sendJson(res, 401, { ok: false, error: 'ログインが必要です' });
       }
+      if (lumiAccessDenied(user)) {
+        return sendJson(res, 403, { ok: false, error: LUMI_W2_ERROR, code: 'w2_required' });
+      }
       const me = user
         ? [...players.values()].find((q) => q.discordId === user.id && !q.spectator)
         : null;
@@ -6290,6 +6576,11 @@ const server = http.createServer(async (req, res) => {
       await ensureWorldLoaded();
       if (!adminAuth(req)) {
         return sendJson(res, 403, { ok: false, error: '管理者だけが使える' });
+      }
+      if (LUMI_MODE && req.method !== 'GET') {
+        return sendJson(res, 403, {
+          ok: false, error: 'ルミ版では島・魚の追加はできないよ（よりみち島だけ）',
+        });
       }
       const cfg = authConfig();
       try {
@@ -6514,6 +6805,9 @@ const server = http.createServer(async (req, res) => {
         const body = await readBody(req);
         // 巨大魚イベントの即時発生／終了（パネル版と同一処理）
         if (req.method === 'POST' && url.pathname === '/api/admin/space/giant-event') {
+          if (LUMI_MODE) {
+            return sendJson(res, 403, { ok: false, error: 'ルミ版では巨大魚イベントはないよ' });
+          }
           if (body && body.action === 'end') {
             if (!endGiantEvent('admin')) {
               return sendJson(res, 409, { ok: false, error: '巨大魚イベントは開催中じゃないよ' });
@@ -6534,6 +6828,9 @@ const server = http.createServer(async (req, res) => {
         }
         // オート釣りの付与／取り消し（パネル版と同じ永続化・本人通知）
         if (req.method === 'POST' && url.pathname === '/api/admin/space/auto-grant') {
+          if (LUMI_MODE) {
+            return sendJson(res, 403, { ok: false, error: 'ルミ版ではオート釣りはないよ' });
+          }
           const target = players.get(body && body.playerId);
           if (!target || !target.discordId) {
             return sendJson(res, 400, { ok: false, error: 'その人はいないよ' });
@@ -6582,8 +6879,12 @@ const server = http.createServer(async (req, res) => {
           }
           if (body.kind === 'coins') {
             const delta = Math.floor(Number(body.delta));
-            if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > 10000000) {
-              return sendJson(res, 400, { ok: false, error: '金額が不正だよ（±1000万まで）' });
+            const adminCoinCap = LUMI_MODE ? 100000 : 10000000;
+            if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > adminCoinCap) {
+              return sendJson(res, 400, {
+                ok: false,
+                error: LUMI_MODE ? '金額が不正だよ（±10万ルミまで）' : '金額が不正だよ（±1000万まで）',
+              });
             }
             const txId = validTxId(body.txId)
               || ('space-admin:' + crypto.randomBytes(8).toString('hex'));
@@ -6657,6 +6958,9 @@ const server = http.createServer(async (req, res) => {
         const body = await readBody(req);
         // 巨大魚イベントの即時発生／終了（管理者のみ。同時に複数は不可）
         if (req.method === 'POST' && url.pathname === '/api/admin/panel/giant-event') {
+          if (LUMI_MODE) {
+            return sendJson(res, 403, { ok: false, error: 'ルミ版では巨大魚イベントはないよ' });
+          }
           if (body && body.action === 'end') {
             if (!endGiantEvent('admin')) {
               return sendJson(res, 409, { ok: false, error: '巨大魚イベントは開催中じゃないよ' });
@@ -6735,6 +7039,9 @@ const server = http.createServer(async (req, res) => {
         // ここでは管理者判定と個数の検証だけして、クライアントが加算して
         // persist→/api/save で保存する）
         if (req.method === 'POST' && url.pathname === '/api/admin/panel/stones') {
+          if (LUMI_MODE) {
+            return sendJson(res, 403, { ok: false, error: 'ルミ版ではエンチャント石はないよ' });
+          }
           const count = Math.floor(Number(body && body.count));
           if (!Number.isFinite(count) || count < 1 || count > 999) {
             return sendJson(res, 400, { ok: false, error: '個数が不正だよ（1〜999個）' });
@@ -6744,6 +7051,9 @@ const server = http.createServer(async (req, res) => {
         // オート釣りの付与／剥奪（入室中プレイヤーから選ぶ。自分も可）。
         // 永続化し、対象本人へ即時通知する（剥奪で実行中オートは止まる）。
         if (req.method === 'POST' && url.pathname === '/api/admin/panel/auto-grant') {
+          if (LUMI_MODE) {
+            return sendJson(res, 403, { ok: false, error: 'ルミ版ではオート釣りはないよ' });
+          }
           const target = players.get(body && body.playerId);
           if (!target || !target.discordId) {
             return sendJson(res, 400, { ok: false, error: 'その人はいないよ' });
@@ -6769,8 +7079,12 @@ const server = http.createServer(async (req, res) => {
         // コイン付与・没収（台帳経由でDiscordコインへ同期される）
         if (req.method === 'POST' && url.pathname === '/api/admin/panel/coins') {
           const delta = Math.floor(Number(body && body.delta));
-          if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > 10000000) {
-            return sendJson(res, 400, { ok: false, error: '金額が不正だよ（±1000万まで）' });
+          const adminCoinCap = LUMI_MODE ? 100000 : 10000000;
+          if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > adminCoinCap) {
+            return sendJson(res, 400, {
+              ok: false,
+              error: LUMI_MODE ? '金額が不正だよ（±10万ルミまで）' : '金額が不正だよ（±1000万まで）',
+            });
           }
           const store = walletStore(cfg);
           if (!store) return sendJson(res, 503, { ok: false, error: '財布が使えません' });
@@ -6822,7 +7136,7 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname.startsWith('/api/coin-sync')) {
         const auth = coinSyncAuth(req);
         if (auth === 'unconfigured') {
-          return sendJson(res, 503, { ok: false, error: 'コイン同期は未設定です' });
+          return sendJson(res, 503, { ok: false, error: CURRENCY_NAME + '同期は未設定です' });
         }
         if (auth !== 'ok') return sendJson(res, 401, { ok: false, error: 'unauthorized' });
         if (!store) return sendJson(res, 503, { ok: false, error: '財布が使えません' });
@@ -6864,9 +7178,12 @@ const server = http.createServer(async (req, res) => {
         }
         return sendJson(res, 404, { ok: false, error: 'not found' });
       }
-      // /api/wallet* はログイン必須
+      // /api/wallet* はログイン必須（ルミ版は w2 セッションだけ）
       const user = cfg.configured ? sessionUser(req) : null;
       if (!user) return sendJson(res, 401, { ok: false, error: 'ログインが必要です' });
+      if (lumiAccessDenied(user)) {
+        return sendJson(res, 403, { ok: false, error: LUMI_W2_ERROR, code: 'w2_required' });
+      }
       // スペクテーター中・船の上（運転/同乗）は売却・購入不可（サーバーでも拒否）
       const tradePath = ['/api/wallet/sell', '/api/wallet/buy',
         '/api/wallet/appraise', '/api/quests/accept', '/api/quests/claim',
@@ -7071,6 +7388,10 @@ const server = http.createServer(async (req, res) => {
       if (cfg.configured && !session) {
         return sendJson(res, 401, { ok: false, error: 'Discordログインが必要です' });
       }
+      // ルミ版は w2 セッションだけ入室可（OAuthログインだけでは不可）
+      if (lumiAccessDenied(session)) {
+        return sendJson(res, 403, { ok: false, error: LUMI_W2_ERROR, code: 'w2_required' });
+      }
       // 同じDiscordアカウントの既存プレイヤー（別端末・別タブ）は
       // 新規入室で置き換えて切断する。同一人物が2体表示されるのを防ぐ。
       const olds = session
@@ -7163,7 +7484,7 @@ const server = http.createServer(async (req, res) => {
         name, color, x, z, rotY, moving: false, running: false,
         state: 'idle', fish: null, bobber: null,
         rodId: validRodId(body.rodId), level: joinLevel, shakeCount: 0,
-        enchantLevel: validEnchantLevel(body.enchantLevel),
+        enchantLevel: LUMI_MODE ? 0 : validEnchantLevel(body.enchantLevel),
         boatId: usableBoatId(session ? session.id : null, body.boatId), boat: null, riding: null, spectator: false,
         autoGranted, castAuto: false,
         flying: false, flyY: 0,
@@ -7220,6 +7541,12 @@ const server = http.createServer(async (req, res) => {
       }
       p.lastSeen = Date.now();
       const type = body.type;
+      // ルミ版で無効な機能はサーバー側でも拒否する
+      if (LUMI_MODE && ['portal', 'boat_launch', 'boat_move', 'boat_board',
+        'boat_leave', 'dive', 'dive_abyss', 'surface', 'enchant',
+        'hold_stone', 'give_stone'].includes(type)) {
+        return sendJson(res, 403, { ok: false, error: 'ルミ版では使えないよ' });
+      }
 
       if (type === 'heartbeat') {
         // 現在いるプレイヤーのID一覧を返し、クライアントが定期照合して
@@ -7892,6 +8219,11 @@ const server = http.createServer(async (req, res) => {
         // オート釣りは運営付与された人だけ。付与なしのオート申告は拒否する
         // （通常釣りとして扱うと抽選制限を回避できてしまうため）。
         const autoCast = body.auto === true;
+        if (LUMI_MODE && autoCast) {
+          return sendJson(res, 403, {
+            ok: false, error: 'ルミ版ではオート釣りはないよ',
+          });
+        }
         if (autoCast && !p.autoGranted) {
           return sendJson(res, 403, {
             ok: false, error: 'オート釣りは運営の付与が必要だよ',
@@ -7930,7 +8262,7 @@ const server = http.createServer(async (req, res) => {
         p.castRod = rod;
         p.castUnderLevel = underLevel;
         p.castLevelDiff = levelDiff;
-         const enchRef = sanitizeEnchantRef(body.enchant);
+         const enchRef = LUMI_MODE ? null : sanitizeEnchantRef(body.enchant);
 const ench = enchRef? enchRef.effects: { };
 p.castEnchant = ench;
 p.enchantLevel = enchRef? enchRef.glow: 0;
@@ -8570,6 +8902,10 @@ if (require.main === module) {
   });
 }
 module.exports = {
+  LUMI_MODE, FISHING_MODE, CURRENCY_NAME, TABLE_PREFIX, tableName,
+  BAIT_PACK_SIZE, LUMI_ROD_IDS, LUMI_BAIT_IDS, LUMI_FISH_VALUES,
+  lumiFishPrice, lumiFishPriceEV, inspectLoginLinkToken, lumiAccessDenied,
+  catalogDef,
   server, drawFish, VARIANTS, RODS, BAITS, BOATS,
   BUILTIN_ISLANDS, RARITIES, FISH_MODELS,
   get ISLANDS() { return ISLANDS; },

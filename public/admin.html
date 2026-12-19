@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>よりみち釣り 管理画面</title>
+<script>window.__FISHING_MODE__ = '__FISHING_MODE_VALUE__';</script>
 <style>
   /* Unityエディタ風ダークテーマ（グレー基調＋水色アクセント） */
   :root{
@@ -1512,6 +1513,12 @@ async function init() {
   else schedulePreview();
 }
 $('#newIslandBtn').addEventListener('click', newIsland);
+// ルミ版はよりみち島1島だけ（島・魚の追加はサーバーでも拒否される）
+if (window.__FISHING_MODE__ === 'lumi') {
+  document.title = 'よりみち釣り 管理画面（ルミ版）';
+  const btn = $('#newIslandBtn');
+  if (btn) btn.hidden = true;
+}
 $('#saveBtn').addEventListener('click', saveIsland);
 $('#reloadBtn').addEventListener('click', async () => {
   if (dirty && !confirm('保存していない変更があります。破棄して再読み込みしますか？')) return;
