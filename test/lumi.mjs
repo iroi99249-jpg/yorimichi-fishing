@@ -142,11 +142,16 @@ const layout = await new Promise((resolve, reject) => {
       ladderEndsFree: s.islandLadders('home').every((lad) =>
         free(lad.bottom.x, lad.bottom.z) && free(lad.top.x, lad.top.z)),
       lanterns: s.islandPropSpots('home').lanterns.length,
+      crates: s.islandPropSpots('home').crates.length,
+      barrels: s.islandPropSpots('home').barrels.length,
+      localObstacles: s.OBSTACLES_LOCAL.length,
       rocks: s.islandRockSpots('home').length,
       trees: s.scatterTreeSpots('home').length,
       stallObstacles: s.OBSTACLES_LOCAL.filter((o) => o.r === 2.3).length,
       spotsFree: [[0, 8.5], [-11, 21], [0, 12], [-19, 39.5],
         [-27.5, 33], [-13, 37.5], [-25, 28.5]].every(([x, z]) => free(x, z)),
+      formerSitesFree: [[-23, 17], [22, 12], [12, 28], [18, 37]]
+        .every(([x, z]) => free(x, z)),
       npcsFree: s.npcDefs().every((n) => free(n.x, n.z)),
       route: [[-11, 21], [0, 12], [-19, 39.5], [-27.5, 33],
         [0, 43.5], [31, 5]].every(([x, z]) => route(x, z)),
@@ -191,17 +196,15 @@ check('島が1/3サイズ（LAYOUT_K・歩行範囲・ため池・商人・広�
   && layout.sea.minZ === -170 && layout.sea.maxZ === 200
   && layout.fly.minX === -170 && layout.fly.maxZ === 200,
   JSON.stringify(layout));
-check('建物5棟の手配置・はしご2か所・小物の数・屋台障害物なし',
+check('建物は商人の店のみ・はしご2か所・装飾小物なし・散らし最小・跡地が歩ける',
   JSON.stringify(layout.buildings) === JSON.stringify([
     ['shop', -4, 29, 12, 8.5, 5.4, 0],
-    ['warehouse', 12, 28, 11.5, 8.5, 4.8, 0],
-    ['house', -23, 17, 9.5, 7.5, 4.6, 0.3],
-    ['house', 22, 12, 9, 7.5, 4.4, -0.3],
-    ['shed', 18, 37, 8.5, 6.5, 3.9, 0.15],
   ])
   && layout.ladders.length === 2 && layout.ladderEndsFree === true
-  && layout.lanterns === 8 && layout.rocks === 12 && layout.trees === 14
-  && layout.stallObstacles === 0,
+  && layout.lanterns === 0 && layout.crates === 0 && layout.barrels === 0
+  && layout.rocks === 6 && layout.trees === 8
+  && layout.localObstacles === 7 && layout.stallObstacles === 0
+  && layout.formerSitesFree === true,
   JSON.stringify({ buildings: layout.buildings, ladders: layout.ladders,
     lanterns: layout.lanterns, rocks: layout.rocks, trees: layout.trees }));
 check('スポーン・商人・NPC・ため池岸が障害物外で魚影候補が水面にある',

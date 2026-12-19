@@ -946,14 +946,10 @@ function islandBuildings(islandId) {
   if (!ISLAND_VILLAGE_STYLE[islandId]) return [];
   const cacheKey = 'b:' + islandId;
   if (villageLayoutCache[cacheKey]) return villageLayoutCache[cacheKey];
-  // ルミ版は縮小した島に合わせ5棟の手配置（オブジェクトの大きさは不変・
-  // 島ごとのずらしもなし）。商人(-11,21)の真後ろが店、東に倉庫。
+  // ルミ版は縮小した島に合わせ商人の店だけの手配置（オブジェクトの大きさは不変・
+  // 島ごとのずらしもなし。家・倉庫・物置は置かない）。商人(-11,21)の真後ろが店。
   const tpl = LUMI_MODE ? [
     ['shop', -4, 29, 12, 8.5, 5.4, 0],
-    ['warehouse', 12, 28, 11.5, 8.5, 4.8, 0],
-    ['house', -23, 17, 9.5, 7.5, 4.6, 0.3],
-    ['house', 22, 12, 9, 7.5, 4.4, -0.3],
-    ['shed', 18, 37, 8.5, 6.5, 3.9, 0.15],
   ] : [
     ['shop', -33, 77, 14, 9.5, 5.4, 0],
     ['warehouse', 34, 77, 11.5, 8.5, 4.8, 0],
@@ -1049,7 +1045,8 @@ function islandLadders(islandId) {
 }
 // 小物（ランタン・木箱・樽）の配置。道沿いと建物の脇に置く。
 function islandPropSpots(islandId) {
-  if (!ISLAND_VILLAGE_STYLE[islandId]) return { lanterns: [], crates: [], barrels: [] };
+  // ルミ版は必要なものだけ（ランタン・木箱・樽等の装飾小物なし）
+  if (LUMI_MODE || !ISLAND_VILLAGE_STYLE[islandId]) return { lanterns: [], crates: [], barrels: [] };
   const cacheKey = 'p:' + islandId;
   if (villageLayoutCache[cacheKey]) return villageLayoutCache[cacheKey];
   const lanternTpl = [
@@ -1090,9 +1087,9 @@ function islandRockSpots(islandId) {
   };
   const buildings = islandBuildings(islandId);
   const spots = [];
-  // ルミ版は12個。境界と除外中心はLAYOUT_K倍、動線距離のしきい値は約半分
+  // ルミ版は6個。境界と除外中心はLAYOUT_K倍、動線距離のしきい値は約半分
   const exclK = LUMI_MODE ? 0.5 : 1;
-  const rockGoal = LUMI_MODE ? 12 : 30;
+  const rockGoal = LUMI_MODE ? 6 : 30;
   for (let i = 0; i < (LUMI_MODE ? 2000 : 500) && spots.length < rockGoal; i++) {
     const x = -94 * LAYOUT_K + villageHash01(`${islandId}:rkx:${i}`) * 188 * LAYOUT_K;
     const z = 17 * LAYOUT_K + villageHash01(`${islandId}:rkz:${i}`) * 116 * LAYOUT_K;
@@ -1187,7 +1184,7 @@ function scatterTreeSpots(islandId) {
     return true;
   };
   const spots = [];
-  const treeGoal = LUMI_MODE ? 14 : 36;
+  const treeGoal = LUMI_MODE ? 8 : 36;
   for (let i = 0; i < 900 && spots.length < treeGoal; i++) {
     const x = -90 * LAYOUT_K + rnd() * 180 * LAYOUT_K;
     const z = 20 * LAYOUT_K + rnd() * 108 * LAYOUT_K;
@@ -1223,9 +1220,11 @@ const OBSTACLES_LOCAL = [
   { x: -72, z: 30, r: 0.6 }, { x: 72, z: 31.5, r: 0.6 }, { x: 81, z: 60, r: 0.6 },
   { x: -82.5, z: 72, r: 0.6 }, { x: 63, z: 99, r: 0.6 }, { x: 18, z: 105, r: 0.6 },
   { x: -24, z: 114, r: 0.6 }, { x: 81, z: 114, r: 0.8 }, // 外側の木・岩
-  // 位置だけLAYOUT_K倍（半径不変）。ルミ版は屋台の障害物（±33,66.6,r2.3）を
-  // 除外する（縮小すると商人(-11,21)と重なり、店建物が真後ろにあるため）。
-].filter((o) => !(LUMI_MODE && Math.abs(o.x) === 33 && o.z === 66.6))
+  // 位置だけLAYOUT_K倍（半径不変）。ルミ版は必要なものだけ残すため、
+  // 残した固定の木・岩の障害物だけを残し、装飾小物（屋台・ベンチ・木箱・
+  // 樽・ランタン・看板・桟橋ランプ・船着き場の柱）の障害物は外す。
+].filter((o) => !LUMI_MODE
+    || [[-39,25.5],[-48,48],[48,24],[-72,30],[81,60],[18,105],[81,114]].some(([kx, kz]) => o.x === kx && o.z === kz))
   .map((o) => ({ x: o.x * LAYOUT_K, z: o.z * LAYOUT_K, r: o.r }));
 const PLAYER_RADIUS = 0.38;
 let OBSTACLES = [];
@@ -1261,7 +1260,8 @@ function rebuildWorld() {
     WALK_RECTS.push({ island: isl.id, pier: true, minX: isl.ox - 46.5 * LAYOUT_K, maxX: isl.ox + 46.5 * LAYOUT_K, minZ: isl.oz - 0.6 * LAYOUT_K, maxZ: isl.oz + 15 * LAYOUT_K });
     WALK_RECTS.push({ island: isl.id, pier: false, minX: isl.ox + WALK_LOCAL.minX, maxX: isl.ox + WALK_LOCAL.maxX, minZ: isl.oz + WALK_LOCAL.minZ, maxZ: isl.oz + WALK_LOCAL.maxZ });
     for (const o of OBSTACLES_LOCAL) OBSTACLES.push({ x: isl.ox + o.x, z: isl.oz + o.z, r: o.r });
-    for (const [, px, pz, pr] of (ISLAND_FEATURE_PROPS[isl.id] || [])) {
+    for (const [pk, px, pz, pr] of (ISLAND_FEATURE_PROPS[isl.id] || [])) {
+      if (LUMI_MODE && (pk === 'pillar' || pk === 'arch')) continue; // ルミ版は柱・アーチなし
       // 表は原文のまま、当たり判定位置だけLAYOUT_K倍（半径・高さ不変）
       if (pr > 0) OBSTACLES.push({ x: isl.ox + px * LAYOUT_K, z: isl.oz + pz * LAYOUT_K, r: pr });
     }
