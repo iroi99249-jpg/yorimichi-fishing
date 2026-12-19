@@ -1847,7 +1847,7 @@ function applyCatalog(catalog) {
   const baits = list(catalog.baits);
   if (rods) RODS = rods.map((r) => ({ ...r, color: hexNum(r.color, 0x5b4632), emissive: hexNum(r.emissive, 0) }));
   if (LUMI_MODE && Array.isArray(catalog.boats)) BOATS = [];
-  if (boats) BOATS = boats.map((b) => ({
+  else if (boats) BOATS = boats.map((b) => ({
     ...b, color: hexNum(b.color, 0x9a6b42), accent: hexNum(b.accent, 0xf5f0e0),
     emissive: hexNum(b.emissive, 0),
   }));
@@ -3264,7 +3264,9 @@ function renderAuthBox() {
   nameInput.maxLength = 32;
   $('logoutbtn').classList.add('hidden');
   if (account.checkFailed) {
-    $('authstatus').textContent = 'ログイン状態を確認できませんでした。通信を確認してもう一度試してね';
+    $('authstatus').textContent = LUMI_MODE
+      ? 'ログイン状態を確認できませんでした。通信を確認して、Discordの#新世界のボタンから入り直してね'
+      : 'ログイン状態を確認できませんでした。通信を確認してもう一度試してね';
     loginBtn.textContent = 'もう一度確認する';
     loginBtn.style.display = '';
     nameInput.value = '';
@@ -8778,7 +8780,7 @@ function updateChips() {
     $('objbody').textContent = '🫧 水中を探索中…';
   } else if (save.level < isl.requiredLevel) {
     $('objbody').textContent = `${isl.name}はLv${isl.requiredLevel}〜。レベル不足だと${underLevelNote(isl.requiredLevel - save.level)}（今Lv${save.level}）`;
-  } else if (!save.ownedBoats.length && coinsNow() >= BOATS[0].price) {
+  } else if (BOATS[0] && !save.ownedBoats.length && coinsNow() >= BOATS[0].price) {
     $('objbody').textContent = `船を買って別の島へ行こう（${isl.merchant}）`;
   } else if (isl.id !== 'home') {
     $('objbody').textContent = `${isl.name}の水辺で釣ろう（海・ため池）`;
@@ -12993,8 +12995,10 @@ function applyLumiUi() {
 async function boot() {
   applyLumiUi();
   await loadWorld();
-  updateChips();
-  renderBaitIndicator();
+  // UI初期化で例外が出てもログイン確認まで進める
+  // （ここで止まると「ログイン状態を確認中…」のままになる）
+  try { updateChips(); } catch (_) {}
+  try { renderBaitIndicator(); } catch (_) {}
   renderAuthBox(); // 確認中表示＋入室ボタン無効の初期状態
   $('discordlogin').addEventListener('click', () => {
     if (account.checkFailed) { initAccount(); return; } // 再試行

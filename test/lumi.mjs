@@ -148,6 +148,12 @@ try {
     !page.includes('コイン') && page.includes('ルミ')
     && page.includes("window.__FISHING_MODE__ = 'lumi'"),
     `coin=${page.includes('コイン')}`);
+  // 起動時に updateChips が空の船カタログを参照して例外→
+  // ログイン確認（initAccount）まで進まず「確認中…」で止まる回帰防止
+  check('船なしでも目標表示が例外にならずログイン確認へ進む',
+    page.includes('BOATS[0] && !save.ownedBoats.length')
+    && page.includes('try { updateChips(); } catch')
+    && page.includes('#新世界のボタンから入り直してね'));
   const adminPage = await (await fetch(BASE + '/admin')).text();
   check('管理画面にも「コイン」表記がない',
     !adminPage.includes('コイン') && adminPage.includes('ルミ'));
